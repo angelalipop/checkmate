@@ -22,7 +22,7 @@ services:
       context: ../server
       dockerfile: Dockerfile
     env_file:
-      - ../server/.env
+      - .env
     container_name: checkmate-api
     restart: unless-stopped
     environment: 

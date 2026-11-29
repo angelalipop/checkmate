@@ -125,6 +125,9 @@ class _ExamsScreenState extends State<ExamsScreen> {
               ListTile(
                 leading: const Icon(Icons.key_outlined),
                 title: const Text('Add Answer Key and Create Answer Sheets'),
+                subtitle: const Text(
+                  'Set up answer keys and printable answer sheets without a questionnaire.',
+                ),
                 onTap: () => Navigator.pop(sheetContext, 'answer_key'),
               ),
               ListTile(

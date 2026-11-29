@@ -786,6 +786,7 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
               imageBytes: originalBytes,
               timeout: remaining,
             );
+            debugPrint('[CheckMate][OCR] Q$number attempt 1: "$text"');
 
             // Second attempt: enhanced crop, only if the first
             // attempt returned no recognizable text.
@@ -825,7 +826,8 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
             } else {
               failed++;
             }
-          } catch (_) {
+          } catch (e) {
+            debugPrint('[CheckMate][OCR] Q$number error: $e');
             failed++;
           }
         }

@@ -15,7 +15,7 @@ import '../services/my_subjects_api_service.dart';
 import '../services/question_paper_import_service.dart';
 import '../services/question_paper_pdf_service.dart';
 import 'teacher_dashboard.dart'
-    show openTeacherScansForExam, TeacherShell, TeacherPage;
+    show examHeaderTitle, openTeacherScansForExam, TeacherShell, TeacherPage;
 import 'my_subjects_screen.dart' show MySubjectsScreen;
 
 // =============================================================
@@ -2183,6 +2183,175 @@ class _UploadQuestionnaireDialogState
   }
 }
 
+const int _kMinBatchItems = 1;
+const int _kMaxBatchItems = 100;
+const Icon _kDropdownChevron = Icon(
+  Icons.expand_more,
+  color: CmTheme.slateText,
+);
+
+String? _validateBatchItemCount(
+  String? input, {
+  required String overflowMessage,
+}) {
+  final value = int.tryParse(input?.trim() ?? '', radix: 10);
+  if (value == null || value < _kMinBatchItems) {
+    return 'Use a whole number from $_kMinBatchItems to $_kMaxBatchItems.';
+  }
+  if (value > _kMaxBatchItems) {
+    return overflowMessage;
+  }
+  return null;
+}
+
+class _BatchItemCountField extends StatelessWidget {
+  const _BatchItemCountField({
+    required this.label,
+    required this.controller,
+    required this.overflowMessage,
+    this.enabled = true,
+    this.autofocus = false,
+    this.onPicked,
+    this.onSubmitted,
+  });
+
+  final String label;
+  final TextEditingController controller;
+  final String overflowMessage;
+  final bool enabled;
+  final bool autofocus;
+  final VoidCallback? onPicked;
+  final VoidCallback? onSubmitted;
+
+  @override
+  Widget build(BuildContext context) {
+    return _Field(
+      label,
+      TextFormField(
+        controller: controller,
+        enabled: enabled,
+        autofocus: autofocus,
+        keyboardType: TextInputType.number,
+        textInputAction: TextInputAction.done,
+        onFieldSubmitted: onSubmitted == null ? null : (_) => onSubmitted!(),
+        style: _inputText,
+        validator: (input) =>
+            _validateBatchItemCount(input, overflowMessage: overflowMessage),
+        decoration: _deco('$_kMinBatchItems').copyWith(
+          errorMaxLines: 3,
+          suffixIcon: PopupMenuButton<int>(
+            enabled: enabled,
+            tooltip: 'Choose ${label.toLowerCase()}',
+            icon: _kDropdownChevron,
+            color: CmTheme.surfaceWhite,
+            surfaceTintColor: CmTheme.transparent,
+            position: PopupMenuPosition.under,
+            constraints: const BoxConstraints(minWidth: 96, maxHeight: 288),
+            onSelected: (value) {
+              controller.text = value.toString();
+              onPicked?.call();
+            },
+            itemBuilder: (_) => [
+              for (
+                var value = _kMinBatchItems;
+                value <= _kMaxBatchItems;
+                value++
+              )
+                PopupMenuItem(
+                  value: value,
+                  child: Text('$value', style: _inputText),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+Future<int?> showAddItemsDialog(
+  BuildContext context, {
+  bool answerKeyOnly = false,
+}) async {
+  final navigator = Navigator.of(context, rootNavigator: true);
+  final route = DialogRoute<int>(
+    context: context,
+    barrierDismissible: true,
+    barrierColor:
+        DialogTheme.of(context).barrierColor ?? CmTheme.dialogBackdrop,
+    themes: InheritedTheme.capture(from: context, to: navigator.context),
+    builder: (_) => _AddItemsDialog(answerKeyOnly: answerKeyOnly),
+  );
+  final count = await navigator.push(route);
+  await route.completed;
+  return count;
+}
+
+class _AddItemsDialog extends StatefulWidget {
+  const _AddItemsDialog({required this.answerKeyOnly});
+
+  final bool answerKeyOnly;
+
+  @override
+  State<_AddItemsDialog> createState() => _AddItemsDialogState();
+}
+
+class _AddItemsDialogState extends State<_AddItemsDialog> {
+  final _formKey = GlobalKey<FormState>();
+  final _itemsController = TextEditingController(text: '$_kMinBatchItems');
+
+  @override
+  void dispose() {
+    _itemsController.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    if (!_formKey.currentState!.validate()) return;
+    final count = int.parse(_itemsController.text.trim(), radix: 10);
+    Navigator.of(context).pop(count);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final noun = widget.answerKeyOnly ? 'items' : 'questions';
+    final label = widget.answerKeyOnly ? 'Items' : 'Questions';
+    final actionLabel = widget.answerKeyOnly ? 'Add item' : 'Add question';
+
+    return _CmDialog(
+      title: widget.answerKeyOnly ? 'Add items' : 'Add questions',
+      subtitle: 'Add up to $_kMaxBatchItems $noun at a time',
+      maxWidth: 380,
+      actions: [
+        OutlinedButton(
+          style: _outlineStyle,
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          style: _primaryStyle,
+          onPressed: _submit,
+          child: const Text('Add'),
+        ),
+      ],
+      child: Form(
+        key: _formKey,
+        autovalidateMode: AutovalidateMode.onUserInteraction,
+        child: _BatchItemCountField(
+          label: label,
+          controller: _itemsController,
+          autofocus: true,
+          overflowMessage:
+              'You can add up to $_kMaxBatchItems $noun at a time. '
+              "Use '$actionLabel' again to add more.",
+          onPicked: () => _formKey.currentState?.validate(),
+          onSubmitted: _submit,
+        ),
+      ),
+    );
+  }
+}
+
 Future<({int sectionId, String questionType, int itemCount})?>
 showExamSectionDialog(
   BuildContext context, {
@@ -2231,12 +2400,8 @@ class _ExamSectionDialog extends StatefulWidget {
 }
 
 class _ExamSectionDialogState extends State<_ExamSectionDialog> {
-  static const _minValue = 1;
-  static const _maxValue = 99;
-  static const _chevron = Icon(Icons.expand_more, color: CmTheme.slateText);
-
   final _formKey = GlobalKey<FormState>();
-  final _itemsController = TextEditingController(text: '$_minValue');
+  final _itemsController = TextEditingController(text: '$_kMinBatchItems');
   late final TextEditingController _nameController;
   late final TextEditingController _pointsController;
   late String _questionType;
@@ -2257,7 +2422,7 @@ class _ExamSectionDialogState extends State<_ExamSectionDialog> {
       text: name.isEmpty ? _automaticName : name,
     );
     _pointsController = TextEditingController(
-      text: section?['default_points']?.toString() ?? '$_minValue',
+      text: section?['default_points']?.toString() ?? '1',
     );
   }
 
@@ -2269,43 +2434,27 @@ class _ExamSectionDialogState extends State<_ExamSectionDialog> {
     super.dispose();
   }
 
-  String? _validateWholeNumber(String? input) {
-    final value = int.tryParse(input?.trim() ?? '', radix: 10);
-    if (value == null || value < _minValue || value > _maxValue) {
-      return 'Use a whole number from $_minValue to $_maxValue.';
+  String? _validatePoints(String? input) {
+    final points = num.tryParse(input?.trim() ?? '');
+    if (points == null || !points.isFinite || points <= 0) {
+      return 'Enter points greater than zero.';
     }
     return null;
   }
 
-  Widget _numberField(String label, TextEditingController controller) {
+  Widget _pointsField(String label) {
     return _Field(
       label,
       TextFormField(
-        controller: controller,
+        controller: _pointsController,
         enabled: !_saving,
-        keyboardType: TextInputType.number,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        inputFormatters: [
+          FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*$')),
+        ],
         style: _inputText,
-        validator: _validateWholeNumber,
-        decoration: _deco('$_minValue').copyWith(
-          errorMaxLines: 3,
-          suffixIcon: PopupMenuButton<int>(
-            enabled: !_saving,
-            tooltip: 'Choose ${label.toLowerCase()}',
-            icon: _chevron,
-            color: CmTheme.surfaceWhite,
-            surfaceTintColor: CmTheme.transparent,
-            position: PopupMenuPosition.under,
-            constraints: const BoxConstraints(minWidth: 96, maxHeight: 288),
-            onSelected: (value) => controller.text = value.toString(),
-            itemBuilder: (_) => [
-              for (var value = _minValue; value <= _maxValue; value++)
-                PopupMenuItem(
-                  value: value,
-                  child: Text('$value', style: _inputText),
-                ),
-            ],
-          ),
-        ),
+        decoration: _deco('1').copyWith(errorMaxLines: 3),
+        validator: _validatePoints,
       ),
     );
   }
@@ -2313,10 +2462,7 @@ class _ExamSectionDialogState extends State<_ExamSectionDialog> {
   Future<void> _save() async {
     if (_saving || !_formKey.currentState!.validate()) return;
     final name = _nameController.text.trim();
-    final pointsText = _pointsController.text.trim();
-    final points = _editing
-        ? num.parse(pointsText)
-        : int.parse(pointsText, radix: 10);
+    final points = num.parse(_pointsController.text.trim());
     final itemCount = _editing
         ? 0
         : int.parse(_itemsController.text.trim(), radix: 10);
@@ -2409,7 +2555,7 @@ class _ExamSectionDialogState extends State<_ExamSectionDialog> {
                 DropdownButtonFormField<String>(
                   initialValue: _questionType,
                   isExpanded: true,
-                  icon: _chevron,
+                  icon: _kDropdownChevron,
                   style: _inputText,
                   decoration: _deco('Question type'),
                   items: [
@@ -2428,38 +2574,30 @@ class _ExamSectionDialogState extends State<_ExamSectionDialog> {
                               name.isEmpty || name == _automaticName;
                           setState(() {
                             _questionType = value;
-                            if (useAutomaticName)
+                            if (useAutomaticName) {
                               _nameController.text = _automaticName;
+                            }
                           });
                         },
                 ),
               ),
               if (_editing)
-                _Field(
-                  'Default points per item',
-                  TextFormField(
-                    controller: _pointsController,
-                    enabled: !_saving,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    style: _inputText,
-                    decoration: _deco('$_minValue'),
-                    validator: (input) {
-                      final points = num.tryParse(input?.trim() ?? '');
-                      return points == null || !points.isFinite || points <= 0
-                          ? 'Enter points greater than zero.'
-                          : null;
-                    },
-                  ),
-                )
+                _pointsField('Default points per item')
               else
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(child: _numberField('Items', _itemsController)),
+                    Expanded(
+                      child: _BatchItemCountField(
+                        label: 'Items',
+                        controller: _itemsController,
+                        enabled: !_saving,
+                        overflowMessage: "Use the 'Add Item' button if 100 items are not enough.",
+                        onPicked: () => _formKey.currentState?.validate(),
+                      ),
+                    ),
                     const SizedBox(width: 12),
-                    Expanded(child: _numberField('Points', _pointsController)),
+                    Expanded(child: _pointsField('Points')),
                   ],
                 ),
               if (_error != null) _ErrorText(_error!),
@@ -4114,10 +4252,21 @@ class _ExamsTabState extends State<ExamsTab> {
   bool _loading = true;
   String? _error;
 
+  void _syncHeaderTitle() {
+    examHeaderTitle.value = _openExamId != null ? 'Exam Builder' : 'Exams';
+  }
+
   @override
   void initState() {
     super.initState();
+    _syncHeaderTitle();
     _loadData();
+  }
+
+  @override
+  void dispose() {
+    examHeaderTitle.value = 'Exams';
+    super.dispose();
   }
 
   Future<void> _loadData() async {
@@ -4143,6 +4292,7 @@ class _ExamsTabState extends State<ExamsTab> {
               .firstOrNull;
           if (initial != null && initial['creation_mode'] != 'manual') {
             _openExamId = widget.initialExamId;
+            _syncHeaderTitle();
           }
           if (initial?['creation_mode'] == 'manual') {
             WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -4310,6 +4460,9 @@ class _ExamsTabState extends State<ExamsTab> {
               ListTile(
                 leading: const Icon(Icons.key_outlined, color: CmTheme.navy),
                 title: const Text('Add Answer Key and Create Answer Sheets'),
+                subtitle: const Text(
+                  'Set up answer keys and printable answer sheets without a questionnaire.',
+                ),
                 onTap: () => Navigator.pop(sheetContext, 'answer_key'),
               ),
               ListTile(
@@ -4382,6 +4535,7 @@ class _ExamsTabState extends State<ExamsTab> {
           setState(() {
             _openedFromUpload = false;
             _openExamId = createdId;
+            _syncHeaderTitle();
           });
         }
         _toast(
@@ -4424,6 +4578,7 @@ class _ExamsTabState extends State<ExamsTab> {
           setState(() {
             _openedFromUpload = true;
             _openExamId = createdId;
+            _syncHeaderTitle();
           });
           _toast(
             context,
@@ -4455,6 +4610,7 @@ class _ExamsTabState extends State<ExamsTab> {
       _openedFromUpload = false;
       _openExamId = id;
     });
+    _syncHeaderTitle();
   }
 
   void _closeBuilder() {
@@ -4467,6 +4623,7 @@ class _ExamsTabState extends State<ExamsTab> {
       _openExamId = null;
       _openedFromUpload = false;
     });
+    _syncHeaderTitle();
     _loadData();
   }
 
@@ -4690,22 +4847,14 @@ class _ExamsTabState extends State<ExamsTab> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Wrap(
-                spacing: 10,
-                runSpacing: 4,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Text(
-                    typeLabel,
-                    style: const TextStyle(
-                      fontSize: 11,
-                      letterSpacing: 0.8,
-                      fontWeight: FontWeight.w700,
-                      color: CmTheme.slateText,
-                    ),
-                  ),
-                  _StatusPill(status),
-                ],
+              Text(
+                typeLabel,
+                style: const TextStyle(
+                  fontSize: 11,
+                  letterSpacing: 0.8,
+                  fontWeight: FontWeight.w700,
+                  color: CmTheme.slateText,
+                ),
               ),
               const SizedBox(height: 4),
               Text(
@@ -4754,8 +4903,8 @@ class _ExamsTabState extends State<ExamsTab> {
                   : 'Open builder',
             ),
           ),
-          SizedBox(width: 6),
-          Icon(Icons.arrow_forward, size: 16),
+          const SizedBox(width: 6),
+          const Icon(Icons.arrow_forward, size: 16),
         ],
       ),
     );
@@ -4763,7 +4912,7 @@ class _ExamsTabState extends State<ExamsTab> {
         status == 'published' &&
         examId != null &&
         _examsWithPendingScans.contains(examId);
-    final actions = showScan
+    final actionButtons = showScan
         ? Wrap(
             spacing: 8,
             runSpacing: 6,
@@ -4771,6 +4920,12 @@ class _ExamsTabState extends State<ExamsTab> {
             children: [open, _scanNowButton(() => _scanFromList(examId))],
           )
         : open;
+
+    final trailing = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [_StatusPill(status), const SizedBox(height: 8), actionButtons],
+    );
 
     return InkWell(
       borderRadius: BorderRadius.circular(14),
@@ -4782,21 +4937,21 @@ class _ExamsTabState extends State<ExamsTab> {
                 children: [
                   info,
                   const SizedBox(height: 12),
-                  Align(alignment: Alignment.centerRight, child: actions),
+                  Align(alignment: Alignment.centerRight, child: trailing),
                 ],
               )
             : Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(child: info),
                   const SizedBox(width: 12),
-                  actions,
+                  trailing,
                 ],
               ),
       ),
     );
   }
 }
-
 // =============================================================
 // PERSISTENT DRAFT ENTRY MODEL FOR BULK QUESTION ENTRY
 // =============================================================
@@ -5177,6 +5332,14 @@ class _ExamBuilderPaneState extends State<_ExamBuilderPane> {
     }
   }
 
+  Future<void> _promptAddDrafts(int sectionId, String questionType) async {
+    final count = await showAddItemsDialog(
+      context,
+      answerKeyOnly: _answerKeyOnly,
+    );
+    if (count == null || count <= 0 || !mounted) return;
+    _addDrafts(sectionId, questionType, count: count);
+  }
   // ---------- derived ----------
 
   int get _totalDraftCount =>
@@ -6739,9 +6902,9 @@ class _ExamBuilderPaneState extends State<_ExamBuilderPane> {
                                 CmTheme.background,
                               ),
                             ),
-                            onPressed: _savingBulk
+                            onPressed: _savingBulk || sid == null
                                 ? null
-                                : () => _addDrafts(sid, type),
+                                : () => _promptAddDrafts(sid, type),
                             icon: const Icon(Icons.add, size: 16),
                             label: Text(
                               _answerKeyOnly ? 'Add item' : 'Add question',
@@ -7468,26 +7631,38 @@ class _ExamBuilderPaneState extends State<_ExamBuilderPane> {
           ),
           if (_answerKeyOnly && answerSheet) ...[
             const SizedBox(height: 12),
-            DropdownButtonFormField<int>(
-              key: ValueKey(_answerSheetClassId),
-              initialValue:
-                  _answerSheetClasses.any(
-                    (entry) => _id(entry['id']) == _answerSheetClassId,
-                  )
-                  ? _answerSheetClassId
-                  : null,
-              isExpanded: true,
-              decoration: _floatingDeco('Class section'),
-              items: [
-                for (final entry in _answerSheetClasses)
-                  DropdownMenuItem(
-                    value: _id(entry['id']),
-                    child: Text(entry['section']?.toString() ?? 'Section'),
-                  ),
-              ],
-              onChanged: (classId) =>
-                  setState(() => _answerSheetClassId = classId),
-            ),
+            if (_answerSheetClasses.length > 1)
+              DropdownButtonFormField<int>(
+                key: ValueKey(_answerSheetClassId),
+                initialValue:
+                    _answerSheetClasses.any(
+                      (entry) => _id(entry['id']) == _answerSheetClassId,
+                    )
+                    ? _answerSheetClassId
+                    : null,
+                isExpanded: true,
+                icon: _kDropdownChevron,
+                style: _inputText,
+                decoration: _floatingDeco('Class section'),
+                items: [
+                  for (final entry in _answerSheetClasses)
+                    DropdownMenuItem(
+                      value: _id(entry['id']),
+                      child: Text(entry['section']?.toString() ?? 'Section'),
+                    ),
+                ],
+                onChanged: (classId) =>
+                    setState(() => _answerSheetClassId = classId),
+              )
+            else if (_answerSheetClasses.length == 1)
+              InputDecorator(
+                decoration: _floatingDeco('Class section', locked: true),
+                child: Text(
+                  _answerSheetClasses.first['section']?.toString() ?? 'Section',
+                  overflow: TextOverflow.ellipsis,
+                  style: _inputText.copyWith(color: CmTheme.slateText),
+                ),
+              ),
           ],
           const SizedBox(height: 12),
           SizedBox(

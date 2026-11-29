@@ -553,7 +553,6 @@ class _MySubjectsScreenState extends State<MySubjectsScreen> {
   }
 
   Widget _buildList() {
-    final narrow = MediaQuery.sizeOf(context).width < _kDesktop;
     final filtered = _filtered;
 
     return _PageScroll(
@@ -575,13 +574,6 @@ class _MySubjectsScreenState extends State<MySubjectsScreen> {
             style: TextStyle(fontSize: 14, color: CmTheme.slateText),
           ),
           const SizedBox(height: 16),
-          if (narrow) ...[
-            _SearchField(
-              controller: _searchC,
-              onChanged: (v) => mySubjectsSearch.value = v,
-            ),
-            const SizedBox(height: 12),
-          ],
           if (_loading)
             const _Centered(
               child: CircularProgressIndicator(color: CmTheme.navy),
@@ -597,6 +589,11 @@ class _MySubjectsScreenState extends State<MySubjectsScreen> {
                   'administrator assigns you to a subject and section.',
             )
           else ...[
+            _SearchField(
+              controller: _searchC,
+              onChanged: (v) => mySubjectsSearch.value = v,
+            ),
+            const SizedBox(height: 12),
             _buildFilters(),
             const SizedBox(height: 20),
             if (filtered.isEmpty)

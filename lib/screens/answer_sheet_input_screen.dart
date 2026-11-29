@@ -327,18 +327,6 @@ class _AnswerSheetInputScreenState extends State<AnswerSheetInputScreen> {
     }
   }
 
-  // NEW — Consistent back navigation for pushed routes or TeacherShell embedding
-  void _handleBack() {
-    if (Navigator.of(context).canPop()) {
-      Navigator.of(context).pop();
-      return;
-    }
-    final shell = context.findAncestorWidgetOfExactType<TeacherShell>();
-    if (shell != null) {
-      shell.onSelect(TeacherPage.exams);
-    }
-  }
-
   // =========================
   // INLINE SCANNER
   // =========================
@@ -419,32 +407,9 @@ class _AnswerSheetInputScreenState extends State<AnswerSheetInputScreen> {
         !_isLoadingSections &&
         _selectedExam != null &&
         _selectedExamSections.isNotEmpty;
-
+    
     return Scaffold(
       backgroundColor: CmTheme.pageBackground(context),
-      appBar: AppBar(
-        toolbarHeight: CmTheme.scannerAppBarHeight,
-        automaticallyImplyLeading: false,
-        backgroundColor: CmTheme.cardSurface(context),
-        foregroundColor: CmTheme.primaryInk(context),
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        surfaceTintColor: CmTheme.transparent,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-          onPressed: _handleBack,
-        ),
-        titleSpacing: CmTheme.spaceXs,
-        title: Text(
-          'Answer Sheet Scanner',
-          style: CmTheme.appBarTitleStyle(context),
-        ),
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(1),
-          child: Container(height: 1, color: CmTheme.hairline(context)),
-        ),
-      ),
       body: RefreshIndicator(
         color: CmTheme.brandColor(context),
         onRefresh: () async {

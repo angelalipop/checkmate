@@ -600,6 +600,21 @@ class CmTheme {
     visualDensity: VisualDensity.compact,
     fontFamily: fontFamily,
     scaffoldBackgroundColor: background,
+    appBarTheme: const AppBarTheme(
+      toolbarHeight: 64,
+      backgroundColor: surfaceWhite,
+      foregroundColor: navy,
+      surfaceTintColor: transparent,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      titleTextStyle: TextStyle(
+        fontFamily: fontFamily,
+        fontSize: 17,
+        fontWeight: FontWeight.w700,
+        letterSpacing: -0.2,
+        color: navy,
+      ),
+    ),
     colorScheme: const ColorScheme.light(
       primary: navy,
       onPrimary: surfaceWhite,
@@ -672,6 +687,21 @@ class CmTheme {
     fontFamily: fontFamily,
     brightness: Brightness.dark,
     scaffoldBackgroundColor: backgroundDark,
+    appBarTheme: const AppBarTheme(
+      toolbarHeight: 64,
+      backgroundColor: surfaceDark,
+      foregroundColor: textPrimaryDark,
+      surfaceTintColor: transparent,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      titleTextStyle: TextStyle(
+        fontFamily: fontFamily,
+        fontSize: 17,
+        fontWeight: FontWeight.w700,
+        letterSpacing: -0.2,
+        color: textPrimaryDark,
+      ),
+    ),
     colorScheme: const ColorScheme.dark(
       primary: brandIndigoDark,
       onPrimary: surfaceWhite,

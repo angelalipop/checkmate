@@ -43,6 +43,7 @@ class AnswerSheetCameraScreen extends StatefulWidget {
 
 class _AnswerSheetCameraScreenState extends State<AnswerSheetCameraScreen> {
   CameraController? _cameraController;
+  int _sensorOrientation = 90;
   final TransformationController _zoomController = TransformationController();
 
   Size? _scannerViewportSize;
@@ -92,7 +93,12 @@ class _AnswerSheetCameraScreenState extends State<AnswerSheetCameraScreen> {
   }
 
   Future<void> _startLiveMarkerDetection(CameraController controller) async {
-    if (defaultTargetPlatform != TargetPlatform.iOS ||
+    final bool isSupportedMobile =
+        !kIsWeb &&
+        (defaultTargetPlatform == TargetPlatform.iOS ||
+            defaultTargetPlatform == TargetPlatform.android);
+
+    if (!isSupportedMobile ||
         !controller.value.isInitialized ||
         controller.value.isStreamingImages) {
       return;
@@ -104,21 +110,11 @@ class _AnswerSheetCameraScreenState extends State<AnswerSheetCameraScreen> {
     _markerStatus = 'Position the answer sheet';
 
     try {
-      debugPrint('CHECKMATE: Attempting to start iPhone image stream');
       await controller.startImageStream((CameraImage image) {
-        debugPrint(
-          'CHECKMATE: Camera frame received '
-          '${image.width}x${image.height}, '
-          'format: ${image.format.group}',
-        );
-
         _analyzeCameraFrame(image);
       });
-
-      debugPrint('CHECKMATE: Live camera stream started');
     } catch (e) {
       debugPrint('CHECKMATE LIVE DETECTION ERROR: $e');
-
       if (mounted) {
         setState(() {
           _markerStatus = 'Automatic capture unavailable. Use the shutter.';
@@ -127,60 +123,105 @@ class _AnswerSheetCameraScreenState extends State<AnswerSheetCameraScreen> {
     }
   }
 
-  img.Image? _convertBgraFrame(CameraImage cameraImage) {
-    if (cameraImage.format.group != ImageFormatGroup.bgra8888 ||
+  img.Image? _convertCameraFrame(CameraImage cameraImage) {
+    if (cameraImage.width <= 0 ||
+        cameraImage.height <= 0 ||
         cameraImage.planes.isEmpty) {
       return null;
     }
 
-    final plane = cameraImage.planes.first;
-    final bytesPerPixel = plane.bytesPerPixel ?? 4;
-
-    if (bytesPerPixel < 4) return null;
-
     const maxDimension = 640;
-
     final scale = math.max(
       cameraImage.width / maxDimension,
       cameraImage.height / maxDimension,
     );
-
     final targetWidth = (cameraImage.width / scale).round().clamp(
       1,
       maxDimension,
     );
-
     final targetHeight = (cameraImage.height / scale).round().clamp(
       1,
       maxDimension,
     );
 
-    final result = img.Image(
-      width: targetWidth,
-      height: targetHeight,
-      numChannels: 3,
-    );
+    img.Image? result;
 
-    for (int y = 0; y < targetHeight; y++) {
-      final sourceY = (y * cameraImage.height / targetHeight).floor();
+    switch (cameraImage.format.group) {
+      case ImageFormatGroup.bgra8888:
+        final plane = cameraImage.planes.first;
+        final bytesPerPixel = plane.bytesPerPixel ?? 4;
+        if (bytesPerPixel < 4) return null;
 
-      for (int x = 0; x < targetWidth; x++) {
-        final sourceX = (x * cameraImage.width / targetWidth).floor();
+        result = img.Image(
+          width: targetWidth,
+          height: targetHeight,
+          numChannels: 3,
+        );
+        for (int y = 0; y < targetHeight; y++) {
+          final sourceY = (y * cameraImage.height / targetHeight).floor();
+          for (int x = 0; x < targetWidth; x++) {
+            final sourceX = (x * cameraImage.width / targetWidth).floor();
+            final offset =
+                sourceY * plane.bytesPerRow + sourceX * bytesPerPixel;
+            if (offset + 2 >= plane.bytes.length) return null;
 
-        final offset = sourceY * plane.bytesPerRow + sourceX * bytesPerPixel;
+            result.setPixelRgb(
+              x,
+              y,
+              plane.bytes[offset + 2],
+              plane.bytes[offset + 1],
+              plane.bytes[offset],
+            );
+          }
+        }
 
-        if (offset + 2 >= plane.bytes.length) return null;
+      case ImageFormatGroup.yuv420:
+      case ImageFormatGroup.nv21:
+        // Plane 0 is always the Y (luminance) plane on all Android versions.
+        final plane = cameraImage.planes.first;
+        final bytes = plane.bytes;
+        final bytesPerRow = plane.bytesPerRow > 0
+            ? plane.bytesPerRow
+            : cameraImage.width;
+        final bytesPerPixel = plane.bytesPerPixel ?? 1;
 
-        final blue = plane.bytes[offset];
-        final green = plane.bytes[offset + 1];
-        final red = plane.bytes[offset + 2];
+        result = img.Image(
+          width: targetWidth,
+          height: targetHeight,
+          numChannels: 3,
+        );
+        for (int y = 0; y < targetHeight; y++) {
+          final sourceY = (y * cameraImage.height / targetHeight).floor();
+          for (int x = 0; x < targetWidth; x++) {
+            final sourceX = (x * cameraImage.width / targetWidth).floor();
+            final offset = sourceY * bytesPerRow + sourceX * bytesPerPixel;
+            if (offset >= bytes.length) return null;
 
-        result.setPixelRgb(x, y, red, green, blue);
-      }
+            final luma = bytes[offset];
+            result.setPixelRgb(x, y, luma, luma, luma);
+          }
+        }
+
+      case ImageFormatGroup.jpeg:
+        final decoded = img.decodeImage(cameraImage.planes.first.bytes);
+        if (decoded == null) return null;
+        result = img.copyResize(
+          img.bakeOrientation(decoded),
+          width: targetWidth,
+          height: targetHeight,
+        );
+
+      default:
+        return null;
     }
 
     if (result.width > result.height) {
-      return img.copyRotate(result, angle: 90);
+      final angle =
+          defaultTargetPlatform == TargetPlatform.android &&
+              _sensorOrientation == 270
+          ? 270
+          : 90;
+      return img.copyRotate(result, angle: angle);
     }
 
     return result;
@@ -206,7 +247,7 @@ class _AnswerSheetCameraScreenState extends State<AnswerSheetCameraScreen> {
     _isAnalyzingFrame = true;
 
     try {
-      final frame = _convertBgraFrame(cameraImage);
+      final frame = _convertCameraFrame(cameraImage);
 
       if (frame == null) {
         _stableFrameCount = 0;
@@ -324,13 +365,15 @@ class _AnswerSheetCameraScreenState extends State<AnswerSheetCameraScreen> {
         }
       }
 
+      _sensorOrientation = selectedCamera.sensorOrientation;
+
       controller = CameraController(
         selectedCamera,
         ResolutionPreset.high,
         enableAudio: false,
         imageFormatGroup: defaultTargetPlatform == TargetPlatform.iOS
             ? ImageFormatGroup.bgra8888
-            : ImageFormatGroup.jpeg,
+            : ImageFormatGroup.yuv420,
       );
 
       await controller.initialize();
@@ -554,6 +597,9 @@ class _AnswerSheetCameraScreenState extends State<AnswerSheetCameraScreen> {
       setState(() => _isTakingPicture = true);
       if (controller.value.isStreamingImages) {
         await controller.stopImageStream();
+        if (defaultTargetPlatform == TargetPlatform.android) {
+          await Future.delayed(const Duration(milliseconds: 120));
+        }
       }
 
       debugPrint('CHECKMATE: Stopped image stream. Taking picture...');
@@ -600,9 +646,13 @@ class _AnswerSheetCameraScreenState extends State<AnswerSheetCameraScreen> {
       }
       await _openUploadVerification();
     } catch (e) {
+      _autoCaptureTriggered = false;
       if (!mounted) return;
 
-      setState(() => _isTakingPicture = false);
+      setState(() {
+        _isTakingPicture = false;
+        _markerStatus = 'Position the answer sheet';
+      });
 
       ScaffoldMessenger.of(context).showSnackBar(
         CmTheme.feedbackSnackBar(
@@ -610,6 +660,10 @@ class _AnswerSheetCameraScreenState extends State<AnswerSheetCameraScreen> {
           color: CmTheme.redDanger,
         ),
       );
+
+      if (!controller.value.isStreamingImages) {
+        await _startLiveMarkerDetection(controller);
+      }
     }
   }
 

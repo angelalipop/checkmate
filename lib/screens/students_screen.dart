@@ -13,6 +13,7 @@ import '../services/auth_storage.dart';
 import '../services/section_api_service.dart';
 import '../services/student_import_service.dart' show StudentValidation;
 import '../services/student_email_excel_service.dart';
+import 'teacher_dashboard.dart' show TeacherShell;
 import 'import_students_screen.dart';
 
 class StudentsScreen extends StatefulWidget {
@@ -2832,12 +2833,21 @@ class _StudentsScreenState extends State<StudentsScreen> {
   );
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    backgroundColor: CmTheme.background,
-    appBar: AppBar(title: const Text('Students')),
-    body: RefreshIndicator(onRefresh: _loadData, child: _buildBody()),
-  );
+  Widget build(BuildContext context) {
+    final inTeacherShell =
+        context.findAncestorWidgetOfExactType<TeacherShell>() != null;
+    final isMobileOrTablet = MediaQuery.sizeOf(context).width < 1024;
+    final hideAppBar = inTeacherShell || isMobileOrTablet;
 
+    return Scaffold(
+      backgroundColor: CmTheme.background,
+      appBar: hideAppBar ? null : AppBar(title: const Text('Students')),
+      body: RefreshIndicator(
+        onRefresh: _loadData,
+        child: _buildBody(showTitle: hideAppBar),
+      ),
+    );
+  }
   Widget _studentTile(Map<String, dynamic> student) {
     final lastName = (student['last_name']?.toString() ?? '').trim();
     final firstName = (student['first_name']?.toString() ?? '').trim();
@@ -3144,7 +3154,7 @@ class _StudentsScreenState extends State<StudentsScreen> {
     );
   }
 
-  Widget _buildBody() {
+  Widget _buildBody({bool showTitle = false}) {
     final groups = _loading || _error != null
         ? <_SubjectGroup>[]
         : _buildSubjectGroups();
@@ -3153,8 +3163,20 @@ class _StudentsScreenState extends State<StudentsScreen> {
         final columns = constraints.maxWidth >= 900 ? 2 : 1;
         return ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 40),
+          padding: const EdgeInsets.fromLTRB(20, 24, 20, 40),
           children: [
+            if (showTitle) ...[
+              const Text(
+                'Students',
+                style: TextStyle(
+                  fontSize: 28,
+                  fontWeight: FontWeight.w800,
+                  color: CmTheme.navy,
+                  letterSpacing: -0.4,
+                ),
+              ),
+              const SizedBox(height: 16),
+            ],
             _searchBar(),
             if (_loading)
               const Padding(

@@ -32,6 +32,7 @@ class _Pal {
 }
 
 final ValueNotifier<bool> _sidebarCollapsed = ValueNotifier<bool>(false);
+final ValueNotifier<String> examHeaderTitle = ValueNotifier<String>('Exams');
 Route<dynamic>? _teacherDashboardRoute;
 void Function(TeacherPage page)? _dashboardNavigate;
 
@@ -300,21 +301,21 @@ class _ModuleShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isSubjects = page == TeacherPage.subjects;
-    final hasHeader = page == TeacherPage.exams || isSubjects;
+    final isExams = page == TeacherPage.exams;
+    final title = page == TeacherPage.scans
+        ? 'Answer Sheet Scanner'
+        : page.label;
     return TeacherShell(
       current: page,
       onSelect: (p) => _select(context, p),
       onLogout: () => _performLogout(context),
-      desktopHeader: isSubjects
-          ? _DesktopTopBar(
-              hint: 'Search subjects by name or code',
-              onSearchChanged: (v) => mySubjectsSearch.value = v,
+      desktopHeader: isExams
+          ? ValueListenableBuilder<String>(
+              valueListenable: examHeaderTitle,
+              builder: (_, t, _) => _DesktopTopBar(title: t),
             )
-          : (hasHeader ? const _DesktopTopBar() : null),
-      mobileActions: hasHeader
-          ? const [_NotificationBell(onDark: true)]
-          : const [],
+          : _DesktopTopBar(title: title),
+      mobileActions: const [_NotificationBell(onDark: true)],
       child: child,
     );
   }
@@ -1193,7 +1194,7 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
       current: _page,
       onSelect: _select,
       onLogout: _logout,
-      desktopHeader: const _DesktopTopBar(),
+      desktopHeader: _DesktopTopBar(title: _page.label),
       mobileActions: const [_NotificationBell(onDark: true)],
       child: _body(),
     );
@@ -1202,10 +1203,12 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
 
 class _DesktopTopBar extends StatelessWidget {
   const _DesktopTopBar({
+    this.title,
     this.hint = 'Search classes, exams, students',
     this.onSearchChanged,
   });
 
+  final String? title;
   final String hint;
   final ValueChanged<String>? onSearchChanged;
 
@@ -1235,45 +1238,60 @@ class _DesktopTopBar extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           Expanded(
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 480),
-                child: TextField(
-                  onChanged: onSearchChanged,
-                  style: const TextStyle(color: CmTheme.navy),
-                  decoration: InputDecoration(
-                    hintText: hint,
-                    hintStyle: const TextStyle(
-                      color: CmTheme.slateText,
-                      fontSize: 14,
-                    ),
-                    prefixIcon: const Icon(
-                      Icons.search,
-                      color: CmTheme.slateText,
-                    ),
-                    isDense: true,
-                    filled: true,
-                    fillColor: CmTheme.background,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                      borderSide: const BorderSide(color: CmTheme.lineBorder),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                      borderSide: const BorderSide(color: CmTheme.lineBorder),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                      borderSide: const BorderSide(
-                        color: _Pal.sidebar,
-                        width: 1.5,
+            child: title != null
+                ? Text(
+                    title!,
+                    style:
+                        Theme.of(context).appBarTheme.titleTextStyle ??
+                        Theme.of(context).textTheme.titleLarge?.copyWith(
+                          fontFamily: CmTheme.fontFamily,
+                          fontWeight: FontWeight.w700,
+                          color: CmTheme.navy,
+                        ),
+                  )
+                : Align(
+                    alignment: Alignment.centerLeft,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 480),
+                      child: TextField(
+                        onChanged: onSearchChanged,
+                        style: const TextStyle(color: CmTheme.navy),
+                        decoration: InputDecoration(
+                          hintText: hint,
+                          hintStyle: const TextStyle(
+                            color: CmTheme.slateText,
+                            fontSize: 14,
+                          ),
+                          prefixIcon: const Icon(
+                            Icons.search,
+                            color: CmTheme.slateText,
+                          ),
+                          isDense: true,
+                          filled: true,
+                          fillColor: CmTheme.background,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10),
+                            borderSide: const BorderSide(
+                              color: CmTheme.lineBorder,
+                            ),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10),
+                            borderSide: const BorderSide(
+                              color: CmTheme.lineBorder,
+                            ),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10),
+                            borderSide: const BorderSide(
+                              color: _Pal.sidebar,
+                              width: 1.5,
+                            ),
+                          ),
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ),
-            ),
           ),
           const _NotificationBell(),
           const SizedBox(width: 8),
