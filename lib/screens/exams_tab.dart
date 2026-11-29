@@ -277,6 +277,15 @@ final ButtonStyle _primaryStyle = FilledButton.styleFrom(
   ),
 );
 
+Widget _scanNowButton(VoidCallback onPressed) {
+  return FilledButton.icon(
+    style: _primaryStyle,
+    onPressed: onPressed,
+    icon: const Icon(Icons.document_scanner_outlined, size: 16),
+    label: const Text('Scan Now'),
+  );
+}
+
 final ButtonStyle _compactPrimaryStyle = FilledButton.styleFrom(
   backgroundColor: CmTheme.navy,
   foregroundColor: CmTheme.surfaceWhite,
@@ -4094,6 +4103,8 @@ class _ExamsTabState extends State<ExamsTab> {
   List<_Json> _exams = [];
   List<_Json> _classes = [];
   final Map<String, _Counts> _counts = {};
+  Set<int> _examsWithPendingScans = {};
+  int _loadId = 0;
 
   String? _selectedSection;
   int? _openExamId;
@@ -4110,9 +4121,11 @@ class _ExamsTabState extends State<ExamsTab> {
   }
 
   Future<void> _loadData() async {
+    final loadId = ++_loadId;
     setState(() {
       _loading = true;
       _error = null;
+      _examsWithPendingScans = {};
     });
     try {
       final token = await _token();
@@ -4120,7 +4133,7 @@ class _ExamsTabState extends State<ExamsTab> {
         ApiService.getExams(token),
         ApiService.getClasses(token),
       ]);
-      if (!mounted) return;
+      if (!mounted || loadId != _loadId) return;
       setState(() {
         _exams = results[0];
         if (!_initialTargetResolved) {
@@ -4141,13 +4154,77 @@ class _ExamsTabState extends State<ExamsTab> {
         _loading = false;
       });
       _loadCounts(token, results[0]);
+      await _refreshPendingScans(token, results[0], loadId);
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || loadId != _loadId) return;
       setState(() {
         _error = _err(e);
         _loading = false;
       });
     }
+  }
+
+  Set<int> _assignedClassIds(_Json exam) {
+    final linked = exam['class_ids'];
+    return {
+      ?_examClassId(exam),
+      if (linked is List) ...linked.map(_id).whereType<int>(),
+    };
+  }
+
+  Future<void> _refreshPendingScans(
+    String token,
+    List<_Json> exams,
+    int loadId,
+  ) async {
+    final examsByClass = <int, Set<int>>{};
+    for (final exam in exams) {
+      final examId = _id(exam['id']);
+      if (examId == null ||
+          exam['status'] != 'published' ||
+          exam['creation_mode'] == 'manual') {
+        continue;
+      }
+      for (final classId in _assignedClassIds(exam)) {
+        examsByClass.putIfAbsent(classId, () => <int>{}).add(examId);
+      }
+    }
+
+    final pendingByClass = await Future.wait(
+      examsByClass.entries.map((entry) async {
+        final pending = <int>{};
+        try {
+          final scorebook = await MySubjectsApi.scorebook(token, entry.key);
+          final students = scorebook['students'];
+          if (students is! List) return pending;
+          for (final student in students.whereType<Map>()) {
+            final cells = student['cells'];
+            if (cells is! List) continue;
+            for (final cell in cells.whereType<Map>()) {
+              final examId = _id(cell['exam_id']);
+              if (examId != null &&
+                  entry.value.contains(examId) &&
+                  cell['status'] == 'pending') {
+                pending.add(examId);
+              }
+            }
+          }
+        } catch (_) {
+          // Other sections can still provide scan progress.
+        }
+        return pending;
+      }),
+    );
+    if (!mounted || loadId != _loadId) return;
+    setState(() {
+      _examsWithPendingScans = {for (final ids in pendingByClass) ...ids};
+    });
+  }
+
+  Future<void> _scanFromList(int examId) async {
+    await openTeacherScansForExam(context, examId, returnToCaller: true);
+    if (!mounted) return;
+    await _loadData();
   }
 
   /// Section / question totals for the list cards (loaded in the background).
@@ -4188,15 +4265,15 @@ class _ExamsTabState extends State<ExamsTab> {
     if (_selectedSection == null) return _exams;
     final classIds = _classes
         .where((c) => _sectionOf(c) == _selectedSection)
-        .map((c) => c['id']?.toString())
+        .map((c) => _id(c['id']))
+        .whereType<int>()
         .toSet();
     return _exams.where((exam) {
       final linked = exam['class'];
       if (linked is Map && linked['section']?.toString() == _selectedSection) {
         return true;
       }
-      return classIds.contains(exam['class_id']?.toString()) ||
-          (linked is Map && classIds.contains(linked['id']?.toString()));
+      return _assignedClassIds(exam).any(classIds.contains);
     }).toList();
   }
 
@@ -4575,9 +4652,22 @@ class _ExamsTabState extends State<ExamsTab> {
 
   Widget _examCard(_Json exam, bool narrow) {
     final title = exam['title']?.toString() ?? 'Untitled Exam';
+    final examId = _id(exam['id']);
     final status = exam['creation_mode'] == 'manual'
         ? 'manual'
         : exam['status']?.toString() ?? 'draft';
+    final assessmentType = AssessmentValidator.normalizeAssessmentType(
+      exam['assessment_type']?.toString(),
+      title: title,
+      description: exam['description']?.toString(),
+    );
+    final typeLabel = switch (assessmentType) {
+      'quiz' || 'short_quiz' || 'long_quiz' => 'QUIZ',
+      'other' => 'ASSESSMENT',
+      _ => AssessmentValidator.assessmentTypeLabel(
+        assessmentType,
+      ).toUpperCase(),
+    };
     final counts = _counts[exam['id']?.toString() ?? ''];
 
     final info = Row(
@@ -4600,6 +4690,24 @@ class _ExamsTabState extends State<ExamsTab> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              Wrap(
+                spacing: 10,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(
+                    typeLabel,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      letterSpacing: 0.8,
+                      fontWeight: FontWeight.w700,
+                      color: CmTheme.slateText,
+                    ),
+                  ),
+                  _StatusPill(status),
+                ],
+              ),
+              const SizedBox(height: 4),
               Text(
                 title,
                 style: const TextStyle(
@@ -4639,16 +4747,30 @@ class _ExamsTabState extends State<ExamsTab> {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            exam['creation_mode'] == 'manual'
-                ? 'Open Scorebook'
-                : 'Open builder',
+          Flexible(
+            child: Text(
+              exam['creation_mode'] == 'manual'
+                  ? 'Open Scorebook'
+                  : 'Open builder',
+            ),
           ),
           SizedBox(width: 6),
           Icon(Icons.arrow_forward, size: 16),
         ],
       ),
     );
+    final showScan =
+        status == 'published' &&
+        examId != null &&
+        _examsWithPendingScans.contains(examId);
+    final actions = showScan
+        ? Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            alignment: WrapAlignment.end,
+            children: [open, _scanNowButton(() => _scanFromList(examId))],
+          )
+        : open;
 
     return InkWell(
       borderRadius: BorderRadius.circular(14),
@@ -4660,16 +4782,14 @@ class _ExamsTabState extends State<ExamsTab> {
                 children: [
                   info,
                   const SizedBox(height: 12),
-                  Row(children: [_StatusPill(status), const Spacer(), open]),
+                  Align(alignment: Alignment.centerRight, child: actions),
                 ],
               )
             : Row(
                 children: [
                   Expanded(child: info),
                   const SizedBox(width: 12),
-                  _StatusPill(status),
-                  const SizedBox(width: 12),
-                  open,
+                  actions,
                 ],
               ),
       ),
@@ -6219,12 +6339,12 @@ class _ExamBuilderPaneState extends State<_ExamBuilderPane> {
               ),
               const SizedBox(width: 10),
               if (isPublished)
-                FilledButton.icon(
-                  style: _primaryStyle,
-                  onPressed: () =>
-                      openTeacherScansForExam(context, widget.examId),
-                  icon: const Icon(Icons.document_scanner_outlined, size: 16),
-                  label: const Text('Scan Now'),
+                _scanNowButton(
+                  () => openTeacherScansForExam(
+                    context,
+                    widget.examId,
+                    returnToCaller: true,
+                  ),
                 )
               else
                 Wrap(

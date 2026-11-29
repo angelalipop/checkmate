@@ -37,7 +37,8 @@ class AnswerService {
     final correctAnswer = question[3]?.toString().trim();
     final answer = rawAnswer.trim();
 
-    final isCorrect = correctAnswer != null &&
+    final isCorrect =
+        correctAnswer != null &&
         answer.toLowerCase() == correctAnswer.toLowerCase();
 
     final points = question[2];

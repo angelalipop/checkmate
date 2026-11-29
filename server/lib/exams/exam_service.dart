@@ -13,13 +13,13 @@ class ExamValidationException implements Exception {
   final ExamValidationResult? validation;
 
   Map<String, dynamic> toResponseBody() => <String, dynamic>{
-        'status': 'error',
-        'message': message,
-        if (validation != null) ...<String, dynamic>{
-          'errors': validation!.errors,
-          'validation': validation!.toJson(),
-        },
-      };
+    'status': 'error',
+    'message': message,
+    if (validation != null) ...<String, dynamic>{
+      'errors': validation!.errors,
+      'validation': validation!.toJson(),
+    },
+  };
 
   @override
   String toString() => message;
@@ -294,8 +294,11 @@ class ExamService {
     }
 
     String? period;
-    try { period = GradingCalculator.validatePeriod(gradingPeriod, cleanType); }
-    on ArgumentError catch (e) { throw ExamValidationException(e.message.toString()); }
+    try {
+      period = GradingCalculator.validatePeriod(gradingPeriod, cleanType);
+    } on ArgumentError catch (e) {
+      throw ExamValidationException(e.message.toString());
+    }
 
     if (normalizedStatus == 'published') {
       final validation = ExamValidator.validate(
@@ -315,8 +318,7 @@ class ExamService {
     final targetClassIds = <int>{
       classId,
       if (classIds != null) ...classIds,
-    }.toList()
-      ..sort();
+    }.toList()..sort();
 
     return Database.pool.runTx<Map<String, dynamic>>((tx) async {
       final result = await tx.execute(
@@ -352,10 +354,12 @@ class ExamService {
         parameters: {
           'class_id': classId,
           'title': title.trim(),
-          'description':
-              description?.trim().isEmpty ?? false ? null : description?.trim(),
-          'instructions':
-              instructions?.trim().isEmpty ?? false ? null : instructions?.trim(),
+          'description': description?.trim().isEmpty ?? false
+              ? null
+              : description?.trim(),
+          'instructions': instructions?.trim().isEmpty ?? false
+              ? null
+              : instructions?.trim(),
           'status': normalizedStatus,
           'assessment_type': cleanType,
           'grading_period': period,
@@ -435,8 +439,9 @@ class ExamService {
     }
 
     final statusText = status?.trim().toLowerCase();
-    final requestedStatus =
-        (statusText == null || statusText.isEmpty) ? null : statusText;
+    final requestedStatus = (statusText == null || statusText.isEmpty)
+        ? null
+        : statusText;
     const allowedStatuses = {'draft', 'published', 'archived'};
     if (requestedStatus != null && !allowedStatuses.contains(requestedStatus)) {
       throw ExamValidationException(
@@ -567,11 +572,20 @@ class ExamService {
         finalIds = requested;
       }
 
-      if (cur[7] == 'manual') throw ExamValidationException('Edit manual scores from the scorebook. Manual assessments cannot enter publishing.');
+      if (cur[7] == 'manual')
+        throw ExamValidationException(
+          'Edit manual scores from the scorebook. Manual assessments cannot enter publishing.',
+        );
       final effectiveType = type ?? currentAssessmentType;
       String? period;
-      try { period = GradingCalculator.validatePeriod(gradingPeriod ?? cur[6]?.toString(), effectiveType); }
-      on ArgumentError catch(e) { throw ExamValidationException(e.message.toString()); }
+      try {
+        period = GradingCalculator.validatePeriod(
+          gradingPeriod ?? cur[6]?.toString(),
+          effectiveType,
+        );
+      } on ArgumentError catch (e) {
+        throw ExamValidationException(e.message.toString());
+      }
       final effectiveStatus = requestedStatus ?? currentStatus;
 
       final validation = await validateExamInDb(

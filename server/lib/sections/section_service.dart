@@ -11,16 +11,16 @@ class SectionService {
   ''';
 
   static Map<String, dynamic> _json(ResultRow r) => {
-        'id': r[0],
-        'name': r[1],
-        'program_id': r[2],
-        'program_code': r[3],
-        'program_level': r[4],
-        'year_level': r[5],
-        'school_year': r[6],
-        'semester': r[7],
-        'created_at': r[8].toString(),
-      };
+    'id': r[0],
+    'name': r[1],
+    'program_id': r[2],
+    'program_code': r[3],
+    'program_level': r[4],
+    'year_level': r[5],
+    'school_year': r[6],
+    'semester': r[7],
+    'created_at': r[8].toString(),
+  };
 
   static Future<List<Map<String, dynamic>>> getAll() async {
     final result = await Database.pool.execute(
@@ -94,7 +94,8 @@ class SectionService {
   }) async {
     final cleanNames = names.map((e) => e.trim()).where((e) => e.isNotEmpty);
     final unique = cleanNames.toSet().toList();
-    if (unique.isEmpty) throw ArgumentError('At least one section is required.');
+    if (unique.isEmpty)
+      throw ArgumentError('At least one section is required.');
     if (unique.length > 26) throw ArgumentError('Too many sections at once.');
     if (!RegExp(r'^\d{4}-\d{4}$').hasMatch(schoolYear)) {
       throw ArgumentError('School year must look like 2026-2027.');

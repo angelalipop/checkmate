@@ -4,9 +4,9 @@ import 'package:postgres/postgres.dart';
 import 'package:server/sections/section_service.dart';
 
 Response _error(int status, String message) => Response.json(
-      statusCode: status,
-      body: {'status': 'error', 'message': message},
-    );
+  statusCode: status,
+  body: {'status': 'error', 'message': message},
+);
 
 Future<Response> onRequest(RequestContext context) async {
   try {

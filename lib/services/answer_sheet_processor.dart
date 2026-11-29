@@ -62,13 +62,13 @@ class AnswerSheetProcessor {
   static const double _darkThreshold = 125.0;
 
   static List<RegistrationPoint>? detectLiveMarkers(img.Image image) {
-  try {
-    return _detectRegistrationMarkers(image, verbose: false);
-  } catch (_) {
-    // A partially visible sheet is normal while the user is positioning it.
-    return null;
+    try {
+      return _detectRegistrationMarkers(image, verbose: false);
+    } catch (_) {
+      // A partially visible sheet is normal while the user is positioning it.
+      return null;
+    }
   }
-}
 
   // ---------------------------------------------------------------------------
   // PUBLIC PROCESSOR
@@ -128,9 +128,9 @@ class AnswerSheetProcessor {
   // ---------------------------------------------------------------------------
 
   static List<RegistrationPoint> _detectRegistrationMarkers(
-      img.Image image, {
-      bool verbose = true,
-    }) {
+    img.Image image, {
+    bool verbose = true,
+  }) {
     final int width = image.width;
     final int height = image.height;
 
@@ -183,7 +183,11 @@ class AnswerSheetProcessor {
         <List<_MarkerCandidate>>[];
 
     for (final _CornerRegion region in regions) {
-      final List<_MarkerCandidate> candidates = _findCandidates(image, region, verbose: verbose);
+      final List<_MarkerCandidate> candidates = _findCandidates(
+        image,
+        region,
+        verbose: verbose,
+      );
 
       if (candidates.isEmpty) {
         throw Exception(
@@ -231,10 +235,10 @@ class AnswerSheetProcessor {
   }
 
   static List<_MarkerCandidate> _findCandidates(
-  img.Image image,
-  _CornerRegion region, {
-  bool verbose = true,
-}) {
+    img.Image image,
+    _CornerRegion region, {
+    bool verbose = true,
+  }) {
     final int minX = math.max(0, region.minX.floor());
 
     final int maxX = math.min(image.width - 1, region.maxX.ceil());
@@ -276,12 +280,10 @@ class AnswerSheetProcessor {
         if (component.area < 20) {
           continue;
         }
-        
-        final double componentWidth =
-    component.maxX - component.minX + 1.0;
 
-        final double componentHeight =
-            component.maxY - component.minY + 1.0;
+        final double componentWidth = component.maxX - component.minX + 1.0;
+
+        final double componentHeight = component.maxY - component.minY + 1.0;
 
         // Reject components that are excessively large for a registration marker.
         if (componentWidth > image.width * 0.12 ||
@@ -295,7 +297,6 @@ class AnswerSheetProcessor {
           continue;
         }
 
-        
         if (componentWidth < 3 || componentHeight < 3) {
           continue;
         }
@@ -432,8 +433,12 @@ class AnswerSheetProcessor {
 
       debugPrint('TL: (${best.topLeft.centerX}, ${best.topLeft.centerY})');
       debugPrint('TR: (${best.topRight.centerX}, ${best.topRight.centerY})');
-      debugPrint('BR: (${best.bottomRight.centerX}, ${best.bottomRight.centerY})');
-      debugPrint('BL: (${best.bottomLeft.centerX}, ${best.bottomLeft.centerY})');
+      debugPrint(
+        'BR: (${best.bottomRight.centerX}, ${best.bottomRight.centerY})',
+      );
+      debugPrint(
+        'BL: (${best.bottomLeft.centerX}, ${best.bottomLeft.centerY})',
+      );
 
       debugPrint('======================================\n');
     } else {

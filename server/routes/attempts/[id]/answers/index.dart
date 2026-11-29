@@ -51,9 +51,7 @@ Future<Response> onRequest(
 
     final rawAnswer = body['answer']?.toString();
 
-    if (questionId == null ||
-        rawAnswer == null ||
-        rawAnswer.trim().isEmpty) {
+    if (questionId == null || rawAnswer == null || rawAnswer.trim().isEmpty) {
       return Response.json(
         statusCode: 400,
         body: {

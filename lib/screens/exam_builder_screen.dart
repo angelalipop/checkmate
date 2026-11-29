@@ -524,10 +524,7 @@ class _ExamBuilderScreenState extends State<ExamBuilderScreen> {
                   padding: const EdgeInsets.only(bottom: 4),
                   child: Text(
                     '• $err',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      color: CmTheme.redDanger,
-                    ),
+                    style: TextStyle(fontSize: 12.5, color: CmTheme.redDanger),
                   ),
                 ),
             ],

@@ -221,16 +221,24 @@ Route<void> _shellRoute(TeacherPage page, Widget screen) {
   );
 }
 
-void openTeacherScansForExam(BuildContext context, int examId) {
-  Navigator.of(context).pushReplacement(
-    _shellRoute(
-      TeacherPage.scans,
-      AnswerSheetInputScreen(
-        key: ValueKey('scan-exam-$examId'),
-        initialExamId: examId,
-      ),
+Future<void> openTeacherScansForExam(
+  BuildContext context,
+  int examId, {
+  bool returnToCaller = false,
+}) async {
+  final navigator = Navigator.of(context);
+  final route = _shellRoute(
+    TeacherPage.scans,
+    AnswerSheetInputScreen(
+      key: ValueKey('scan-exam-$examId'),
+      initialExamId: examId,
     ),
   );
+  if (returnToCaller) {
+    await navigator.push(route);
+  } else {
+    navigator.pushReplacement(route);
+  }
 }
 
 Future<void> _performLogout(BuildContext context) async {

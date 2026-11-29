@@ -98,8 +98,7 @@ Future<Response> onRequest(
           statusCode: 400,
           body: {
             'status': 'error',
-            'message':
-                'question_number and valid points are required',
+            'message': 'question_number and valid points are required',
           },
         );
       }

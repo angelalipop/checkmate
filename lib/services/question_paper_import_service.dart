@@ -347,105 +347,106 @@ class QuestionPaperImportService {
     'htm',
   ];
 
-  static const List<QuestionnaireTemplatePreset> templatePresets =
-      <QuestionnaireTemplatePreset>[
-        QuestionnaireTemplatePreset(
-          id: 'default',
-          label: 'Default \u00B7 35 Multiple Choice',
-          sections: <QuestionnaireTemplateSectionConfig>[
-            QuestionnaireTemplateSectionConfig(
-              questionType: 'multiple_choice',
-              itemCount: 35,
-              pointsPerItem: 1,
-            ),
-          ],
+  static const List<QuestionnaireTemplatePreset>
+  templatePresets = <QuestionnaireTemplatePreset>[
+    QuestionnaireTemplatePreset(
+      id: 'default',
+      label: 'Default \u00B7 35 Multiple Choice',
+      sections: <QuestionnaireTemplateSectionConfig>[
+        QuestionnaireTemplateSectionConfig(
+          questionType: 'multiple_choice',
+          itemCount: 35,
+          pointsPerItem: 1,
         ),
-        QuestionnaireTemplatePreset(
-          id: 'mixed',
-          label: 'Mixed \u00B7 20 MC / 10 T\u2013F / 5 ID',
-          sections: <QuestionnaireTemplateSectionConfig>[
-            QuestionnaireTemplateSectionConfig(
-              questionType: 'multiple_choice',
-              itemCount: 20,
-              pointsPerItem: 1,
-            ),
-            QuestionnaireTemplateSectionConfig(
-              questionType: 'true_false',
-              itemCount: 10,
-              pointsPerItem: 1,
-            ),
-            QuestionnaireTemplateSectionConfig(
-              questionType: 'identification',
-              itemCount: 5,
-              pointsPerItem: 1,
-            ),
-          ],
+      ],
+    ),
+    QuestionnaireTemplatePreset(
+      id: 'mixed',
+      label: 'Mixed \u00B7 20 MC / 10 T\u2013F / 5 ID',
+      sections: <QuestionnaireTemplateSectionConfig>[
+        QuestionnaireTemplateSectionConfig(
+          questionType: 'multiple_choice',
+          itemCount: 20,
+          pointsPerItem: 1,
         ),
-        QuestionnaireTemplatePreset(
-          id: 'uploaded-exam',
-          label: 'Uploaded STI Midterm \u00B7 35 MC \u00D7 2 pts',
-          sections: <QuestionnaireTemplateSectionConfig>[
-            QuestionnaireTemplateSectionConfig(
-              questionType: 'multiple_choice',
-              itemCount: 35,
-              pointsPerItem: 2,
-            ),
-          ],
+        QuestionnaireTemplateSectionConfig(
+          questionType: 'true_false',
+          itemCount: 10,
+          pointsPerItem: 1,
         ),
-        QuestionnaireTemplatePreset(
-          id: 'sti',
-          label: 'STI example \u00B7 Two Multiple Choice sections',
-          sections: <QuestionnaireTemplateSectionConfig>[
-            QuestionnaireTemplateSectionConfig(
-              questionType: 'multiple_choice',
-              itemCount: 15,
-              pointsPerItem: 2,
-            ),
-            QuestionnaireTemplateSectionConfig(
-              questionType: 'multiple_choice',
-              itemCount: 20,
-              pointsPerItem: 3,
-            ),
-          ],
+        QuestionnaireTemplateSectionConfig(
+          questionType: 'identification',
+          itemCount: 5,
+          pointsPerItem: 1,
         ),
-        QuestionnaireTemplatePreset(
-          id: 'sti-mixed',
-          label: 'Mixed STI \u00B7 15 MC (2 pts) / 20 MC (3 pts) / 5 ID / 5 T\u2013F',
-          sections: <QuestionnaireTemplateSectionConfig>[
-            QuestionnaireTemplateSectionConfig(
-              questionType: 'multiple_choice',
-              itemCount: 15,
-              pointsPerItem: 2,
-            ),
-            QuestionnaireTemplateSectionConfig(
-              questionType: 'multiple_choice',
-              itemCount: 20,
-              pointsPerItem: 3,
-            ),
-            QuestionnaireTemplateSectionConfig(
-              questionType: 'identification',
-              itemCount: 5,
-              pointsPerItem: 1,
-            ),
-            QuestionnaireTemplateSectionConfig(
-              questionType: 'true_false',
-              itemCount: 5,
-              pointsPerItem: 1,
-            ),
-          ],
+      ],
+    ),
+    QuestionnaireTemplatePreset(
+      id: 'uploaded-exam',
+      label: 'Uploaded STI Midterm \u00B7 35 MC \u00D7 2 pts',
+      sections: <QuestionnaireTemplateSectionConfig>[
+        QuestionnaireTemplateSectionConfig(
+          questionType: 'multiple_choice',
+          itemCount: 35,
+          pointsPerItem: 2,
         ),
-        QuestionnaireTemplatePreset(
-          id: 'mc-50',
-          label: '50 Multiple Choice \u00B7 50 MC \u00D7 1 pt',
-          sections: <QuestionnaireTemplateSectionConfig>[
-            QuestionnaireTemplateSectionConfig(
-              questionType: 'multiple_choice',
-              itemCount: 50,
-              pointsPerItem: 1,
-            ),
-          ],
+      ],
+    ),
+    QuestionnaireTemplatePreset(
+      id: 'sti',
+      label: 'STI example \u00B7 Two Multiple Choice sections',
+      sections: <QuestionnaireTemplateSectionConfig>[
+        QuestionnaireTemplateSectionConfig(
+          questionType: 'multiple_choice',
+          itemCount: 15,
+          pointsPerItem: 2,
         ),
-      ];
+        QuestionnaireTemplateSectionConfig(
+          questionType: 'multiple_choice',
+          itemCount: 20,
+          pointsPerItem: 3,
+        ),
+      ],
+    ),
+    QuestionnaireTemplatePreset(
+      id: 'sti-mixed',
+      label:
+          'Mixed STI \u00B7 15 MC (2 pts) / 20 MC (3 pts) / 5 ID / 5 T\u2013F',
+      sections: <QuestionnaireTemplateSectionConfig>[
+        QuestionnaireTemplateSectionConfig(
+          questionType: 'multiple_choice',
+          itemCount: 15,
+          pointsPerItem: 2,
+        ),
+        QuestionnaireTemplateSectionConfig(
+          questionType: 'multiple_choice',
+          itemCount: 20,
+          pointsPerItem: 3,
+        ),
+        QuestionnaireTemplateSectionConfig(
+          questionType: 'identification',
+          itemCount: 5,
+          pointsPerItem: 1,
+        ),
+        QuestionnaireTemplateSectionConfig(
+          questionType: 'true_false',
+          itemCount: 5,
+          pointsPerItem: 1,
+        ),
+      ],
+    ),
+    QuestionnaireTemplatePreset(
+      id: 'mc-50',
+      label: '50 Multiple Choice \u00B7 50 MC \u00D7 1 pt',
+      sections: <QuestionnaireTemplateSectionConfig>[
+        QuestionnaireTemplateSectionConfig(
+          questionType: 'multiple_choice',
+          itemCount: 50,
+          pointsPerItem: 1,
+        ),
+      ],
+    ),
+  ];
 
   static String normalizeQuestionType(String? rawType) {
     final lower = (rawType ?? '').trim().toLowerCase();
@@ -702,8 +703,7 @@ class QuestionPaperImportService {
       final qType = normalizeQuestionType(
         s['question_type']?.toString() ?? s['type']?.toString(),
       );
-      final pts =
-          double.tryParse(s['default_points']?.toString() ?? '') ?? 1.0;
+      final pts = double.tryParse(s['default_points']?.toString() ?? '') ?? 1.0;
       return QuestionnaireTemplateSectionConfig(
         questionType: qType,
         itemCount: 1,
@@ -929,9 +929,8 @@ class QuestionPaperImportService {
               final gutterGap = rightLeftEdge - leftRightEdge;
               final rightText = rightWords.map((w) => w.text).join(' ').trim();
               if (gutterGap >= 8.0 ||
-                  RegExp(
-                    r'^(?:\d{1,3}|[A-Da-d]|Part\s+[IVX\d]+)[\.\)]\s*',
-                  ).hasMatch(rightText)) {
+                  RegExp(r'^(?:\d{1,3}|[A-Da-d]|Part\s+[IVX\d]+)[\.\)]\s*')
+                      .hasMatch(rightText)) {
                 splitAcrossColumns = true;
                 final lSeg = _segmentFromWords(leftWords);
                 final rSeg = _segmentFromWords(rightWords);
@@ -1065,7 +1064,8 @@ class QuestionPaperImportService {
       final horizontalGap = prevBounds == null
           ? 0.0
           : (item.bounds.left - prevBounds.right);
-      final startsNewNumberedQuestion = RegExp(r'^\d{1,3}[\.\)]\s+').hasMatch(t);
+      final startsNewNumberedQuestion = RegExp(r'^\d{1,3}[\.\)]\s+')
+          .hasMatch(t);
       final startsNewOption =
           RegExp(r'^\*?\(?[A-Da-d][\.\)]\s+').hasMatch(t) &&
           horizontalGap > 4.0;
@@ -1206,15 +1206,16 @@ class QuestionPaperImportService {
       }
     }
 
-    final sheetFiles = archive.files
-        .where(
-          (f) =>
-              f.isFile &&
-              f.name.startsWith('xl/worksheets/sheet') &&
-              f.name.endsWith('.xml'),
-        )
-        .toList()
-      ..sort((a, b) => a.name.compareTo(b.name));
+    final sheetFiles =
+        archive.files
+            .where(
+              (f) =>
+                  f.isFile &&
+                  f.name.startsWith('xl/worksheets/sheet') &&
+                  f.name.endsWith('.xml'),
+            )
+            .toList()
+          ..sort((a, b) => a.name.compareTo(b.name));
 
     final rows = <List<String>>[];
     for (final sheetFile in sheetFiles) {
@@ -1229,10 +1230,7 @@ class QuestionPaperImportService {
           final cellType = cEl.getAttribute('t') ?? '';
           String value = '';
           if (cellType == 'inlineStr') {
-            value = cEl
-                .findAllElements('t')
-                .map((e) => e.innerText)
-                .join();
+            value = cEl.findAllElements('t').map((e) => e.innerText).join();
           } else {
             final vEl = cEl.findElements('v').firstOrNull;
             final rawVal = vEl?.innerText.trim() ?? '';
@@ -1492,7 +1490,10 @@ class QuestionPaperImportService {
             h == 'answer key' ||
             h == 'key') {
           colAnswer = c;
-        } else if (h == 'points' || h == 'point' || h == 'pts' || h == 'score') {
+        } else if (h == 'points' ||
+            h == 'point' ||
+            h == 'pts' ||
+            h == 'score') {
           colPoints = c;
         }
       }
@@ -1679,8 +1680,13 @@ class QuestionPaperImportService {
       final explicitAssessment = _detectExplicitAssessmentTypeFromHeader(line);
       if (explicitAssessment != null) {
         detectedType ??= explicitAssessment;
-        if (['quiz', 'short_quiz', 'long_quiz', 'performance_task', 'laboratory']
-            .contains(explicitAssessment)) {
+        if ([
+          'quiz',
+          'short_quiz',
+          'long_quiz',
+          'performance_task',
+          'laboratory',
+        ].contains(explicitAssessment)) {
           detectedQuizTitle ??= line;
         }
         continue;
@@ -1776,7 +1782,8 @@ class QuestionPaperImportService {
       }.contains(lower)) {
         return true;
       }
-      if (RegExp(r'^\d{5,}\s*[\u2013\u2014\-]\s*[A-Za-z0-9]+$').hasMatch(clean)) {
+      if (RegExp(r'^\d{5,}\s*[\u2013\u2014\-]\s*[A-Za-z0-9]+$')
+          .hasMatch(clean)) {
         return true;
       }
       return false;
@@ -2315,9 +2322,7 @@ class QuestionPaperImportService {
           questionText: rawQ.questionText,
           questionType: qType,
           points: itemPts,
-          choices: qType == 'multiple_choice'
-              ? rawQ.choices
-              : const <String>[],
+          choices: qType == 'multiple_choice' ? rawQ.choices : const <String>[],
           correctAnswer: rawQ.correctAnswer,
           classificationAmbiguous: rawQ.classificationAmbiguous,
         );
@@ -2625,9 +2630,10 @@ class QuestionPaperImportService {
       }
 
       final hasInvalidPointsSyntax =
-          RegExp(r'\b(?:pts?|points?)\b', caseSensitive: false).hasMatch(
-            remainder,
-          ) &&
+          RegExp(
+            r'\b(?:pts?|points?)\b',
+            caseSensitive: false,
+          ).hasMatch(remainder) &&
           pts == null;
 
       return _ParsedSectionHeader(
@@ -2907,9 +2913,9 @@ class QuestionPaperImportService {
   }
 
   static Map<String, String> _splitInlineChoices(String line) {
-    final matches = RegExp(
-      r'(?:^|\s{2,})([A-Da-d])[\.\)]\s+',
-    ).allMatches(line).toList();
+    final matches = RegExp(r'(?:^|\s{2,})([A-Da-d])[\.\)]\s+')
+        .allMatches(line)
+        .toList();
     if (matches.length <= 1) return const <String, String>{};
 
     final result = <String, String>{};

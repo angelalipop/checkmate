@@ -243,9 +243,8 @@ class ApiService {
       if (excludeSection != null && excludeSection.trim().isNotEmpty)
         'exclude_section': excludeSection.trim(),
     };
-    final uri = Uri.parse('$baseUrl/students').replace(
-      queryParameters: queryParams.isEmpty ? null : queryParams,
-    );
+    final uri = Uri.parse('$baseUrl/students')
+        .replace(queryParameters: queryParams.isEmpty ? null : queryParams);
 
     final response = await http.get(
       uri,
@@ -332,8 +331,9 @@ class ApiService {
       final list = await getStudents(token, classId: cid);
       for (final student in list) {
         final sid = student['id']?.toString() ?? '';
-        final snum =
-            (student['student_number']?.toString() ?? '').trim().toLowerCase();
+        final snum = (student['student_number']?.toString() ?? '')
+            .trim()
+            .toLowerCase();
         final dedupKey = sid.isNotEmpty ? 'id:$sid' : 'c:$cid:n:$snum';
         if (seenKeys.add(dedupKey)) {
           combined.add(student);
@@ -463,10 +463,7 @@ class ApiService {
       'Content-Type': 'application/json',
       'Authorization': 'Bearer $token',
     };
-    final payload = jsonEncode({
-      'section': section,
-      'updates': updates,
-    });
+    final payload = jsonEncode({'section': section, 'updates': updates});
 
     http.Response response = await http.put(
       uri,
@@ -474,18 +471,10 @@ class ApiService {
       body: payload,
     );
     if (response.statusCode == 405) {
-      response = await http.post(
-        uri,
-        headers: headers,
-        body: payload,
-      );
+      response = await http.post(uri, headers: headers, body: payload);
     }
     if (response.statusCode == 405) {
-      response = await http.patch(
-        uri,
-        headers: headers,
-        body: payload,
-      );
+      response = await http.patch(uri, headers: headers, body: payload);
     }
 
     final data = _decodeBody(response);

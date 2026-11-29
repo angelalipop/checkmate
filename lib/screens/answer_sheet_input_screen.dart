@@ -6,9 +6,10 @@ import 'package:printing/printing.dart';
 import '../services/answer_sheet_pdf_service.dart';
 import '../services/api_service.dart';
 import '../services/auth_storage.dart';
-import '../services/my_subjects_api_service.dart';
 import 'answer_sheet_upload_screen.dart';
 import 'teacher_dashboard.dart' show TeacherPage, TeacherShell;
+
+typedef _JsonMap = Map<String, dynamic>;
 
 // =============================================================
 // CheckMate Brand Palette & Tokens (Scanner Entry)
@@ -24,30 +25,21 @@ class AnswerSheetInputScreen extends StatefulWidget {
 }
 
 class _AnswerSheetInputScreenState extends State<AnswerSheetInputScreen> {
-  bool _isLoading = true;
-  bool _isLoadingAssessments = false;
+  bool _isLoading = false;
   bool _isLoadingSections = false;
   bool _isDownloadingSheet = false;
   bool _scannerBusy = false;
 
   bool get _selectionLocked =>
-      _isLoading ||
-      _isLoadingAssessments ||
-      _isLoadingSections ||
-      _isDownloadingSheet ||
-      _scannerBusy;
+      _isLoading || _isLoadingSections || _isDownloadingSheet || _scannerBusy;
 
-  // Cascading filter state: Subject -> Section -> Active/Published Assessment
-  List<Map<String, dynamic>> _subjects = [];
-  Map<String, dynamic>? _selectedSubject;
-  Map<String, dynamic>?
-  _selectedSection; // {'class_id': int, 'name': String, 'students': int}
-
-  List<Map<String, dynamic>> _allExams = [];
-  List<Map<String, dynamic>> _exams = [];
-  Map<String, dynamic>? _selectedExam;
-  List<Map<String, dynamic>> _selectedExamSections = [];
-  List<Map<String, dynamic>> _selectedExamStudents = [];
+  String? _setupError;
+  List<_JsonMap> _assignedSections = [];
+  _JsonMap? _selectedSubject;
+  _JsonMap? _selectedSection;
+  _JsonMap? _selectedExam;
+  List<_JsonMap> _selectedExamSections = [];
+  List<_JsonMap> _selectedExamStudents = [];
 
   @override
   void initState() {
@@ -60,256 +52,91 @@ class _AnswerSheetInputScreenState extends State<AnswerSheetInputScreen> {
   // =========================
 
   Future<void> _loadExams() async {
+    final examId = widget.initialExamId;
+    if (examId == null || _isLoading) return;
+
     setState(() {
       _isLoading = true;
+      _setupError = null;
     });
 
     try {
       final token = await AuthStorage.getToken();
-
       if (token == null || token.isEmpty) {
-        if (!mounted) return;
-        setState(() {
-          _isLoading = false;
-        });
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Session expired. Please log in again.'),
-          ),
-        );
-        return;
+        throw Exception('Session expired. Please log in again.');
       }
 
-      List<Map<String, dynamic>> subjects = [];
-      try {
-        subjects = await MySubjectsApi.subjects(token);
-      } catch (_) {
-        subjects = [];
+      final exam = await ApiService.getExamById(token, examId);
+      if (int.tryParse('${exam['id']}') != examId ||
+          exam['status'] != 'published' ||
+          exam['creation_mode'] == 'manual') {
+        throw Exception('Select a published assessment with an answer sheet.');
       }
 
-      List<Map<String, dynamic>> allExams = [];
-      try {
-        allExams = await ApiService.getExams(token);
-      } catch (_) {
-        allExams = [];
-      }
-
-      // Fallback: derive subject & section entries from exams if MySubjectsApi
-      // returned empty.
-      if (subjects.isEmpty && allExams.isNotEmpty) {
-        final bySubj = <String, Map<String, dynamic>>{};
-        for (final e in allExams) {
-          final cls = e['class'];
-          final subj = cls is Map ? cls['subject'] : e['subject'];
-          final code =
-              (subj is Map ? subj['code'] : e['subject_code'])
-                  ?.toString()
-                  .trim() ??
-              '';
-          final name =
-              (subj is Map ? subj['name'] : e['subject_name'])
-                  ?.toString()
-                  .trim() ??
-              '';
-          final classId = int.tryParse(
-            '${e['class_id'] ?? (cls is Map ? cls['id'] : '')}',
-          );
-          final secName =
-              (cls is Map ? cls['section'] : e['section'])?.toString().trim() ??
-              '';
-          if (code.isEmpty && name.isEmpty) continue;
-          final key = '$code|$name';
-          final card = bySubj.putIfAbsent(
-            key,
-            () => <String, dynamic>{
-              'key': key,
-              'code': code,
-              'name': name,
-              'sections': <Map<String, dynamic>>[],
+      final linkedClass = exam['class'];
+      final primaryClassId = int.tryParse(
+        '${exam['class_id'] ?? (linkedClass is Map ? linkedClass['id'] : '')}',
+      );
+      final rawClassIds = exam['class_ids'];
+      final assignedClassIds = {
+        ?primaryClassId,
+        if (rawClassIds is List)
+          ...rawClassIds.map((id) => int.tryParse('$id')).whereType<int>(),
+      };
+      final classes = await ApiService.getClasses(token);
+      final sections = <_JsonMap>[
+        for (final entry in classes)
+          if (assignedClassIds.contains(int.tryParse('${entry['id']}')))
+            {
+              'class_id': int.parse('${entry['id']}'),
+              'name': entry['section']?.toString().trim() ?? '',
+              'class': entry,
             },
-          );
-          if (classId != null && secName.isNotEmpty) {
-            final secList = card['sections'] as List<Map<String, dynamic>>;
-            if (!secList.any((s) => s['class_id'] == classId)) {
-              secList.add({
-                'class_id': classId,
-                'name': secName,
-                'students': 0,
-              });
-            }
-          }
-        }
-        subjects = bySubj.values.toList();
+      ]..sort((a, b) => '${a['name']}'.compareTo('${b['name']}'));
+      if (sections.isEmpty) {
+        throw Exception(
+          'No assigned sections are available for this assessment.',
+        );
       }
 
       if (!mounted) return;
-
       setState(() {
-        _subjects = subjects;
-        _allExams = allExams;
-        _selectedSubject = null;
-        _selectedSection = null;
-        _exams = [];
-        _selectedExam = null;
-        _selectedExamSections = [];
-        _selectedExamStudents = [];
-        _isLoading = widget.initialExamId != null;
-      });
-
-      // If an initialExamId was supplied, pre-select its Subject, Section, and Assessment.
-      if (widget.initialExamId != null) {
-        await _preselectInitialExam(widget.initialExamId!);
-        if (mounted) setState(() => _isLoading = false);
-      }
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
+        _assignedSections = sections;
+        _selectedSubject = linkedClass is Map && linkedClass['subject'] is Map
+            ? _JsonMap.from(linkedClass['subject'] as Map)
+            : null;
+        _selectedExam = exam;
+        _selectedSection = sections.length == 1 ? sections.single : null;
         _isLoading = false;
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        CmTheme.feedbackSnackBar(
-          'Failed to load subjects and exams: $e',
-          color: CmTheme.redDanger,
-        ),
-      );
+      if (_selectedSection != null) await _loadExamSections();
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _setupError = error.toString().replaceFirst('Exception: ', '');
+        _isLoading = false;
+      });
     }
   }
 
-  Future<void> _preselectInitialExam(int targetExamId) async {
-    Map<String, dynamic>? targetExam;
-    for (final e in _allExams) {
-      if (int.tryParse('${e['id']}') == targetExamId) {
-        targetExam = Map<String, dynamic>.from(e);
-        break;
-      }
-    }
-    try {
-      final token = await AuthStorage.getToken();
-      if (token != null && token.isNotEmpty) {
-        final fullExam = await ApiService.getExamById(token, targetExamId);
-        targetExam = <String, dynamic>{
-          if (targetExam != null) ...targetExam,
-          ...fullExam,
-        };
-        final idx = _allExams.indexWhere(
-          (e) => int.tryParse('${e['id']}') == targetExamId,
-        );
-        if (idx >= 0) {
-          _allExams[idx] = targetExam;
-        } else {
-          _allExams.add(targetExam);
-        }
-      }
-    } catch (_) {}
-    if (!mounted ||
-        targetExam == null ||
-        targetExam['creation_mode'] == 'manual') {
+  // =========================
+  // LOAD SELECTED EXAM DATA (SECTIONS, QUESTIONS, ACCEPTABLE ANSWERS, STUDENTS)
+  // =========================
+
+  Future<void> _loadExamSections() async {
+    final exam = _selectedExam;
+    final section = _selectedSection;
+    final examId = widget.initialExamId;
+    final classId = section?['class_id'] as int?;
+    if (exam == null ||
+        examId == null ||
+        classId == null ||
+        _isLoadingSections) {
       return;
     }
 
-    for (final subj in _subjects) {
-      final sections = _subjectSections(subj);
-      for (final sec in sections) {
-        final cid = int.tryParse('${sec['class_id']}');
-        final secName = (sec['name']?.toString() ?? '').trim();
-        if (cid != null && _examBelongsToClass(targetExam, cid, secName)) {
-          setState(() {
-            _selectedSubject = subj;
-            _selectedSection = sec;
-          });
-          await _loadAssessmentsForSection(sec, preferredExamId: targetExamId);
-          return;
-        }
-      }
-    }
-
-    final targetSubjId = int.tryParse(
-      '${targetExam['subject_id'] ?? (targetExam['class'] is Map ? (targetExam['class'] as Map)['subject_id'] : '')}',
-    );
-    final targetSubjCode = (targetExam['subject_code']?.toString() ?? '')
-        .trim()
-        .toLowerCase();
-    for (final subj in _subjects) {
-      final sid = int.tryParse('${subj['subject_id']}');
-      final scode = (subj['code']?.toString() ?? '').trim().toLowerCase();
-      final matchesSubject =
-          (targetSubjId != null && sid == targetSubjId) ||
-          (targetSubjCode.isNotEmpty && scode == targetSubjCode);
-      if (matchesSubject) {
-        final sections = _subjectSections(subj);
-        if (sections.isNotEmpty) {
-          final sec = sections.first;
-          setState(() {
-            _selectedSubject = subj;
-            _selectedSection = sec;
-          });
-          await _loadAssessmentsForSection(sec, preferredExamId: targetExamId);
-          return;
-        }
-      }
-    }
-  }
-
-  List<Map<String, dynamic>> _subjectSections(Map<String, dynamic>? subject) {
-    if (subject == null) return [];
-    final raw = subject['sections'];
-    if (raw is! List) return [];
-    return raw
-        .whereType<Map>()
-        .map((s) => Map<String, dynamic>.from(s))
-        .toList();
-  }
-
-  bool _isActiveAndPublished(Map<String, dynamic> exam) {
-    if (exam['creation_mode'] == 'manual') return false;
-    final status = (exam['status']?.toString() ?? '').trim().toLowerCase();
-    return status == 'published' || status == 'active';
-  }
-
-  bool _examBelongsToClass(
-    Map<String, dynamic> exam,
-    int classId,
-    String sectionName,
-  ) {
-    final directCid = int.tryParse('${exam['class_id'] ?? ''}');
-    if (directCid == classId) return true;
-
-    final cls = exam['class'];
-    if (cls is Map) {
-      final nestedCid = int.tryParse('${cls['id'] ?? ''}');
-      if (nestedCid == classId) return true;
-    }
-
-    if (exam['class_ids'] is List) {
-      for (final item in exam['class_ids'] as List) {
-        if (int.tryParse('$item') == classId) return true;
-      }
-    }
-
-    if (sectionName.isNotEmpty && exam['sections'] is List) {
-      for (final s in exam['sections'] as List) {
-        if (s is String &&
-            s.trim().toLowerCase() == sectionName.toLowerCase()) {
-          return true;
-        }
-      }
-    }
-
-    return false;
-  }
-
-  Future<void> _loadAssessmentsForSection(
-    Map<String, dynamic> section, {
-    int? preferredExamId,
-  }) async {
-    final int? classId = int.tryParse('${section['class_id']}');
-    final String sectionName = (section['name']?.toString() ?? '').trim();
-    if (classId == null) return;
-
     setState(() {
-      _isLoadingAssessments = true;
-      _exams = [];
-      _selectedExam = null;
+      _isLoadingSections = true;
       _selectedExamSections = [];
       _selectedExamStudents = [];
     });
@@ -320,222 +147,14 @@ class _AnswerSheetInputScreenState extends State<AnswerSheetInputScreen> {
         throw Exception('Session expired. Please log in again.');
       }
 
-      // 1. Fetch section-scoped assessments from /my-subjects/assessments.
-      List<Map<String, dynamic>> sectionAssessments = [];
-      try {
-        sectionAssessments = await MySubjectsApi.assessments(token, [classId]);
-      } catch (_) {
-        sectionAssessments = [];
-      }
-
-      // 2. Also load enrolled students and scorebook completion status for this
-      // exact section so the student count, roster, and "needed scanning" filter
-      // are immediately accurate.
-      List<Map<String, dynamic>> sectionStudents = [];
-      try {
-        sectionStudents = await ApiService.getStudents(token, classId: classId);
-      } catch (_) {
-        sectionStudents = [];
-      }
-
-      final Set<int> fullyCompletedExamIds = <int>{};
-      try {
-        final sb = await MySubjectsApi.scorebook(token, classId);
-        final sbStudents = (sb['students'] is List)
-            ? (sb['students'] as List)
-                  .whereType<Map>()
-                  .map((e) => Map<String, dynamic>.from(e))
-                  .toList()
-            : <Map<String, dynamic>>[];
-        final sbAssessments = (sb['assessments'] is List)
-            ? (sb['assessments'] as List)
-                  .whereType<Map>()
-                  .map((e) => Map<String, dynamic>.from(e))
-                  .toList()
-            : <Map<String, dynamic>>[];
-
-        if (sbStudents.isNotEmpty) {
-          for (final a in sbAssessments) {
-            final aid = int.tryParse('${a['id']}');
-            if (aid == null) continue;
-            int pendingCount = 0;
-            for (final st in sbStudents) {
-              final scores = st['scores'];
-              final cell = (scores is Map) ? scores['$aid'] : null;
-              final stStatus =
-                  (cell is Map ? cell['status'] : null)
-                      ?.toString()
-                      .toLowerCase() ??
-                  'pending';
-              if (stStatus == 'pending') {
-                pendingCount++;
-              }
-            }
-            if (pendingCount == 0 && aid != preferredExamId) {
-              fullyCompletedExamIds.add(aid);
-            }
-          }
-        }
-      } catch (_) {
-        // Ignore scorebook check errors; rely on active & published status.
-      }
-
-      // 3. Merge with _allExams metadata and filter strictly to active &
-      // published assessments assigned to this section.
-      final byId = <int, Map<String, dynamic>>{};
-      for (final e in _allExams) {
-        final id = int.tryParse('${e['id']}');
-        if (id != null) {
-          byId[id] = Map<String, dynamic>.from(e);
-        }
-      }
-
-      final activeExams = <Map<String, dynamic>>[];
-      final seenIds = <int>{};
-
-      for (final a in sectionAssessments) {
-        final id = int.tryParse('${a['id']}');
-        if (id == null) continue;
-        final merged = <String, dynamic>{
-          if (byId.containsKey(id)) ...byId[id]!,
-          ...a,
-        };
-        if (_isActiveAndPublished(merged) &&
-            !fullyCompletedExamIds.contains(id)) {
-          final qCount = int.tryParse('${merged['question_count'] ?? 1}') ?? 1;
-          if (qCount > 0 && seenIds.add(id)) {
-            activeExams.add(merged);
-          }
-        }
-      }
-
-      // Fallback check across _allExams in case sectionAssessments was empty.
-      for (final e in _allExams) {
-        final id = int.tryParse('${e['id']}');
-        if (id == null || seenIds.contains(id)) continue;
-        if (_isActiveAndPublished(e) &&
-            !fullyCompletedExamIds.contains(id) &&
-            _examBelongsToClass(e, classId, sectionName)) {
-          seenIds.add(id);
-          activeExams.add(Map<String, dynamic>.from(e));
-        }
-      }
-
-      if (!mounted) return;
-
-      Map<String, dynamic>? chosenExam;
-      if (preferredExamId != null) {
-        for (final e in activeExams) {
-          if (int.tryParse('${e['id']}') == preferredExamId) {
-            chosenExam = e;
-            break;
-          }
-        }
-        if (chosenExam == null &&
-            byId.containsKey(preferredExamId) &&
-            byId[preferredExamId]!['creation_mode'] != 'manual') {
-          final fallbackExam = Map<String, dynamic>.from(
-            byId[preferredExamId]!,
-          );
-          activeExams.insert(0, fallbackExam);
-          chosenExam = fallbackExam;
-        }
-      }
-      chosenExam ??= activeExams.isNotEmpty ? activeExams.first : null;
-
-      // Keep the selected section's student count updated.
-      if (sectionStudents.isNotEmpty && _selectedSection != null) {
-        _selectedSection = {
-          ..._selectedSection!,
-          'students': sectionStudents.length,
-        };
-      }
-
-      setState(() {
-        _exams = activeExams;
-        _selectedExam = chosenExam;
-        _selectedExamStudents = sectionStudents;
-        _isLoadingAssessments = false;
-      });
-
-      if (_selectedExam != null) {
-        await _loadExamSections();
-      }
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _isLoadingAssessments = false;
-      });
-      ScaffoldMessenger.of(context).showSnackBar(
-        CmTheme.feedbackSnackBar(
-          'Failed to load assessments for section: $e',
-          color: CmTheme.redDanger,
-        ),
-      );
-    }
-  }
-
-  // =========================
-  // LOAD SELECTED EXAM DATA (SECTIONS, QUESTIONS, ACCEPTABLE ANSWERS, STUDENTS)
-  // =========================
-
-  Future<void> _loadExamSections() async {
-    if (_selectedExam == null || _selectedExam!['creation_mode'] == 'manual') {
-      return;
-    }
-
-    final int? examId = int.tryParse('${_selectedExam!['id']}');
-    if (examId == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        CmTheme.feedbackSnackBar('Invalid exam ID.', color: CmTheme.redDanger),
-      );
-      return;
-    }
-
-    setState(() {
-      _isLoadingSections = true;
-      _selectedExamSections = [];
-    });
-
-    try {
-      final token = await AuthStorage.getToken();
-      if (token == null || token.isEmpty) {
-        throw Exception('Session expired. Please log in again.');
-      }
-
-      Map<String, dynamic> fullExam = Map<String, dynamic>.from(_selectedExam!);
-      try {
-        final detail = await ApiService.getExamById(token, examId);
-        fullExam = {...fullExam, ...detail};
-      } catch (_) {
-        // Keep list metadata if detail endpoint fails.
-      }
-
-      // Stamp the selected Subject & Section onto fullExam so downstream
-      // scanner and scorebook screens always use the selected section.
-      final int? selectedClassId = int.tryParse(
-        '${_selectedSection?['class_id'] ?? ''}',
-      );
-      final String selectedSectionName =
-          (_selectedSection?['name']?.toString() ?? '').trim();
-      final String selectedSubjCode =
-          (_selectedSubject?['code']?.toString() ?? '').trim();
-      final String selectedSubjName =
-          (_selectedSubject?['name']?.toString() ?? '').trim();
-
-      if (selectedClassId != null) {
-        fullExam['class_id'] = selectedClassId;
-        fullExam['class_ids'] = [selectedClassId];
-      }
-      if (selectedSectionName.isNotEmpty) {
-        fullExam['selected_section'] = selectedSectionName;
-      }
-      if (selectedSubjCode.isNotEmpty) {
-        fullExam['subject_code'] = selectedSubjCode;
-      }
-      if (selectedSubjName.isNotEmpty) {
-        fullExam['subject_name'] = selectedSubjName;
-      }
+      final sectionName = section!['name'] as String;
+      final fullExam = {
+        ...exam,
+        'class': section['class'],
+        'class_id': classId,
+        'class_ids': [classId],
+        'selected_section': sectionName,
+      };
 
       final sections = await ApiService.getExamSections(token, examId);
       sections.sort((a, b) {
@@ -547,7 +166,7 @@ class _AnswerSheetInputScreenState extends State<AnswerSheetInputScreen> {
         return ia.compareTo(ib);
       });
 
-      final List<Map<String, dynamic>> preparedSections = [];
+      final List<_JsonMap> preparedSections = [];
 
       for (final section in sections) {
         final int? sectionId = int.tryParse('${section['id']}');
@@ -569,9 +188,9 @@ class _AnswerSheetInputScreenState extends State<AnswerSheetInputScreen> {
 
         // Fetch acceptable answers for identification questions so client-side
         // live scoring matches backend grading.
-        final enrichedQuestions = <Map<String, dynamic>>[];
+        final enrichedQuestions = <_JsonMap>[];
         for (final q in questions) {
-          final copy = Map<String, dynamic>.from(q);
+          final copy = _JsonMap.from(q);
           if (normalizedType == 'identification') {
             final qId = int.tryParse('${q['id']}');
             if (qId != null && copy['acceptable_answers'] == null) {
@@ -579,14 +198,14 @@ class _AnswerSheetInputScreenState extends State<AnswerSheetInputScreen> {
                 final alts = await ApiService.getAcceptableAnswers(token, qId);
                 copy['acceptable_answers'] = alts;
               } catch (_) {
-                copy['acceptable_answers'] = const <Map<String, dynamic>>[];
+                copy['acceptable_answers'] = const <_JsonMap>[];
               }
             }
           }
           enrichedQuestions.add(copy);
         }
 
-        final preparedSection = Map<String, dynamic>.from(section);
+        final preparedSection = _JsonMap.from(section);
         preparedSection['questions'] = enrichedQuestions;
         preparedSection['question_count'] = enrichedQuestions.length;
         preparedSection['question_type'] = normalizedType;
@@ -595,33 +214,14 @@ class _AnswerSheetInputScreenState extends State<AnswerSheetInputScreen> {
         preparedSections.add(preparedSection);
       }
 
-      // Load students strictly for the selected section (class_id).
-      List<Map<String, dynamic>> students = [];
-      try {
-        if (selectedClassId != null) {
-          students = await ApiService.getStudents(
-            token,
-            classId: selectedClassId,
-          );
-        } else {
-          students = await ApiService.getExamStudents(token, fullExam);
-        }
-      } catch (_) {
-        students = _selectedExamStudents;
-      }
-
+      final students = await ApiService.getStudents(token, classId: classId);
       if (!mounted) return;
 
       setState(() {
-        _selectedExam = fullExam;
+        _selectedExam = {...fullExam, 'students': students};
         _selectedExamSections = preparedSections;
         _selectedExamStudents = students;
-        if (_selectedSection != null && selectedClassId != null) {
-          _selectedSection = {
-            ..._selectedSection!,
-            'students': students.length,
-          };
-        }
+        _selectedSection = {...section, 'students': students.length};
         _isLoadingSections = false;
       });
     } catch (e) {
@@ -663,7 +263,7 @@ class _AnswerSheetInputScreenState extends State<AnswerSheetInputScreen> {
     }
   }
 
-  String _getSectionName(Map<String, dynamic> section) {
+  String _getSectionName(_JsonMap section) {
     final name = section['name'] ?? section['title'] ?? section['section_name'];
     if (name != null && name.toString().trim().isNotEmpty) {
       return name.toString();
@@ -671,10 +271,7 @@ class _AnswerSheetInputScreenState extends State<AnswerSheetInputScreen> {
     return 'Section';
   }
 
-  String _subjectDisplayLabel(
-    Map<String, dynamic>? subject, [
-    Map<String, dynamic>? exam,
-  ]) {
+  String _subjectDisplayLabel(_JsonMap? subject, [_JsonMap? exam]) {
     final code =
         (subject?['code'] ??
                 exam?['subject_code'] ??
@@ -699,7 +296,7 @@ class _AnswerSheetInputScreenState extends State<AnswerSheetInputScreen> {
     return parts.join(' - ');
   }
 
-  String _selectedSectionLabel([Map<String, dynamic>? exam]) {
+  String _selectedSectionLabel([_JsonMap? exam]) {
     final fromSelected = (_selectedSection?['name']?.toString() ?? '').trim();
     if (fromSelected.isNotEmpty) return fromSelected;
 
@@ -730,6 +327,18 @@ class _AnswerSheetInputScreenState extends State<AnswerSheetInputScreen> {
     }
   }
 
+  // NEW — Consistent back navigation for pushed routes or TeacherShell embedding
+  void _handleBack() {
+    if (Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
+      return;
+    }
+    final shell = context.findAncestorWidgetOfExactType<TeacherShell>();
+    if (shell != null) {
+      shell.onSelect(TeacherPage.exams);
+    }
+  }
+
   // =========================
   // INLINE SCANNER
   // =========================
@@ -738,26 +347,25 @@ class _AnswerSheetInputScreenState extends State<AnswerSheetInputScreen> {
     required bool canUseCamera,
     required bool useWideStatusLayout,
   }) {
-    final exam = _selectedExam!;
-    final examId = int.tryParse('${exam['id']}');
+    final exam = _selectedExam;
+    final examId = widget.initialExamId;
+    final hasSelection =
+        examId != null && exam != null && _selectedSection != null;
     final canScan =
-        examId != null &&
-        !_isLoadingSections &&
-        _selectedExamSections.isNotEmpty;
-    final List<Map<String, dynamic>> scannerSections = _selectedExamSections
-        .map((section) {
-          return {
-            'id': section['id'],
-            'name': _getSectionName(section),
-            'section_name': _getSectionName(section),
-            'display_name': _getSectionName(section),
-            'default_points': section['default_points'],
-            'question_type': _normalizeQuestionType(section['question_type']),
-            'question_count': section['question_count'] ?? 0,
-            'questions': section['questions'] ?? [],
-          };
-        })
-        .toList();
+        hasSelection && !_isLoadingSections && _selectedExamSections.isNotEmpty;
+    final retry = hasSelection && !_selectionLocked ? _loadExamSections : null;
+    final List<_JsonMap> scannerSections = _selectedExamSections.map((section) {
+      return {
+        'id': section['id'],
+        'name': _getSectionName(section),
+        'section_name': _getSectionName(section),
+        'display_name': _getSectionName(section),
+        'default_points': section['default_points'],
+        'question_type': _normalizeQuestionType(section['question_type']),
+        'question_count': section['question_count'] ?? 0,
+        'questions': section['questions'] ?? [],
+      };
+    }).toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -772,8 +380,10 @@ class _AnswerSheetInputScreenState extends State<AnswerSheetInputScreen> {
             cameraAvailable: canUseCamera,
             useWideStatusLayout: useWideStatusLayout,
             enabled: !_isDownloadingSheet,
-            entryBuilder: (start, upload) =>
-                _buildScannerButtons(canUseCamera, start, upload),
+            entryBuilder: (start, upload) => Padding(
+              padding: const EdgeInsets.only(top: CmTheme.spaceLg),
+              child: _buildScannerButtons(canUseCamera, start, upload),
+            ),
             scannerCardBuilder: (status) =>
                 _buildCaptureMethodCard(canUseCamera, status: status),
             onBusyChanged: (busy) => setState(() => _scannerBusy = busy),
@@ -781,14 +391,10 @@ class _AnswerSheetInputScreenState extends State<AnswerSheetInputScreen> {
           )
         else ...[
           _buildCaptureMethodCard(canUseCamera),
-          const SizedBox(height: 6),
-          _buildScannerButtons(
-            canUseCamera,
-            _selectionLocked ? null : _loadExamSections,
-            _selectionLocked ? null : _loadExamSections,
-          ),
+          const SizedBox(height: CmTheme.spaceLg),
+          _buildScannerButtons(canUseCamera, retry, retry),
         ],
-        const SizedBox(height: 4),
+        const SizedBox(height: CmTheme.spaceMd),
         _buildDownloadButton(),
       ],
     );
@@ -806,558 +412,473 @@ class _AnswerSheetInputScreenState extends State<AnswerSheetInputScreen> {
     final bool canUseCamera =
         isMobileOrTablet &&
         (platform == TargetPlatform.android || platform == TargetPlatform.iOS);
-    // Give long labels more room to fit on one line in short desktop windows.
-    final double cardMaxWidth = !isMobileOrTablet && screenSize.height < 640
-        ? 960
-        : 780;
+    final bool showSetupCallout =
+        widget.initialExamId == null || _isLoading || _setupError != null;
+    final bool showLoadedStructure =
+        !_isLoading &&
+        !_isLoadingSections &&
+        _selectedExam != null &&
+        _selectedExamSections.isNotEmpty;
 
     return Scaffold(
-      backgroundColor: CmTheme.background,
+      backgroundColor: CmTheme.pageBackground(context),
       appBar: AppBar(
-        toolbarHeight: 48,
-        backgroundColor: CmTheme.surfaceWhite,
-        foregroundColor: CmTheme.navy,
+        toolbarHeight: CmTheme.scannerAppBarHeight,
+        automaticallyImplyLeading: false,
+        backgroundColor: CmTheme.cardSurface(context),
+        foregroundColor: CmTheme.primaryInk(context),
         elevation: 0,
+        scrolledUnderElevation: 0,
         surfaceTintColor: CmTheme.transparent,
-        title: const Text(
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+          onPressed: _handleBack,
+        ),
+        titleSpacing: CmTheme.spaceXs,
+        title: Text(
           'Answer Sheet Scanner',
-          style: TextStyle(
-            color: CmTheme.navy,
-            fontWeight: FontWeight.w700,
-            fontSize: 18,
-          ),
+          style: CmTheme.appBarTitleStyle(context),
         ),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(1),
-          child: Container(height: 1, color: CmTheme.lineBorder),
+          child: Container(height: 1, color: CmTheme.hairline(context)),
         ),
       ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator(color: CmTheme.navy))
-          : RefreshIndicator(
-              color: CmTheme.navy,
-              onRefresh: () async {
-                if (!_selectionLocked && _selectedExam == null) {
-                  await _loadExams();
-                }
-              },
-              child: ListView(
-                padding: EdgeInsets.symmetric(
-                  horizontal: screenSize.width >= 900 ? 32 : 20,
-                  vertical: 6,
+      body: RefreshIndicator(
+        color: CmTheme.brandColor(context),
+        onRefresh: () async {
+          if (widget.initialExamId != null &&
+              !_selectionLocked &&
+              _selectedExam == null) {
+            await _loadExams();
+          }
+        },
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.symmetric(
+            horizontal: CmTheme.spaceLg,
+            vertical: CmTheme.spaceXl,
+          ),
+          children: [
+            Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  maxWidth: CmTheme.scannerPageMaxWidth,
                 ),
-                children: [
-                  Center(
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(maxWidth: cardMaxWidth),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          // Hero Header Card
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 24,
-                              vertical: 8,
-                            ),
-                            decoration: BoxDecoration(
-                              color: CmTheme.surfaceWhite,
-                              borderRadius: BorderRadius.circular(16),
-                              border: Border.all(color: CmTheme.lineBorder),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: CmTheme.scanCardShadow,
-                                  blurRadius: 16,
-                                  offset: const Offset(0, 6),
-                                ),
-                              ],
-                            ),
-                            child: Column(
-                              children: [
-                                Container(
-                                  width: 36,
-                                  height: 36,
-                                  decoration: BoxDecoration(
-                                    color: CmTheme.navy.withValues(alpha: 0.08),
-                                    borderRadius: BorderRadius.circular(16),
-                                  ),
-                                  child: const Icon(
-                                    Icons.document_scanner_outlined,
-                                    size: 24,
-                                    color: CmTheme.navy,
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                const Text(
-                                  'Scan & Score Answer Sheets',
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    fontSize: 22,
-                                    fontWeight: FontWeight.w700,
-                                    color: CmTheme.navy,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  canUseCamera
-                                      ? 'Select a subject, section, and active assessment, align the answer sheet corners in your camera frame, verify answers, and record scores directly to My Subjects.'
-                                      : 'Select a subject, section, and active assessment, upload a JPG or PNG answer sheet scan, verify detected answers, and record scores directly to My Subjects.',
-                                  textAlign: TextAlign.center,
-                                  style: const TextStyle(
-                                    fontSize: 14,
-                                    color: CmTheme.slateText,
-                                    height: 1.4,
-                                  ),
-                                ),
-                                const SizedBox(height: 8),
-                                if (_subjects.isEmpty)
-                                  _buildNoExamsState()
-                                else
-                                  _buildExamSelector(),
-                              ],
-                            ),
-                          ),
-
-                          const SizedBox(height: 6),
-
-                          if (_isLoadingSections)
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 20,
-                                vertical: 10,
-                              ),
-                              decoration: BoxDecoration(
-                                color: CmTheme.surfaceWhite,
-                                borderRadius: BorderRadius.circular(16),
-                                border: Border.all(color: CmTheme.lineBorder),
-                              ),
-                              child: const Row(
-                                children: [
-                                  SizedBox(
-                                    width: 22,
-                                    height: 22,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: CmTheme.navy,
-                                    ),
-                                  ),
-                                  SizedBox(width: 14),
-                                  Expanded(
-                                    child: Text(
-                                      'Loading exam structure, answer keys, and enrolled students...',
-                                      style: TextStyle(
-                                        color: CmTheme.navy,
-                                        fontWeight: FontWeight.w500,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-
-                          if (!_isLoadingSections &&
-                              _selectedExam != null &&
-                              _selectedExamSections.isNotEmpty) ...[
-                            _buildExamStructureCard(),
-                            const SizedBox(height: 6),
-                          ],
-
-                          if (_selectedExam != null)
-                            _buildScannerWorkflow(
-                              canUseCamera: canUseCamera,
-                              useWideStatusLayout: !isMobileOrTablet,
-                            ),
-                        ],
-                      ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // Card 1 — Scan & Score setup (hero card)
+                    _buildHeroSetupCard(
+                      canUseCamera: canUseCamera,
+                      showSetupCallout: showSetupCallout,
                     ),
-                  ),
-                ],
+
+                    const SizedBox(height: CmTheme.spaceLg),
+
+                    // Loading state while fetching exam structure & roster
+                    if (_isLoadingSections) ...[
+                      _buildLoadingStructureCard(),
+                      const SizedBox(height: CmTheme.spaceLg),
+                    ],
+
+                    // Card 2 — Assessment Structure & Roster (only when loaded)
+                    if (showLoadedStructure) ...[
+                      _buildExamStructureCard(),
+                      const SizedBox(height: CmTheme.spaceLg),
+                    ],
+
+                    // Card 3 — Feature info + Bottom Actions
+                    _buildScannerWorkflow(
+                      canUseCamera: canUseCamera,
+                      useWideStatusLayout: !isMobileOrTablet,
+                    ),
+
+                    const SizedBox(height: CmTheme.spaceLg),
+                  ],
+                ),
               ),
             ),
+          ],
+        ),
+      ),
     );
   }
 
-  Widget _buildNoExamsState() {
+  // NEW — Card 1: Hero card with gradient band, locked fields, and dashed callout
+  Widget _buildHeroSetupCard({
+    required bool canUseCamera,
+    required bool showSetupCallout,
+  }) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
       decoration: BoxDecoration(
-        color: CmTheme.background,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: CmTheme.lineBorder),
+        color: CmTheme.cardSurface(context),
+        borderRadius: BorderRadius.circular(CmTheme.radiusCard),
+        border: Border.all(color: CmTheme.hairline(context)),
+        boxShadow: CmTheme.cardShadowFor(context),
       ),
+      clipBehavior: Clip.antiAlias,
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Icon(
-            Icons.assignment_late_outlined,
-            size: 36,
-            color: CmTheme.slateText,
-          ),
-          const SizedBox(height: 8),
-          const Text(
-            'No subjects or assessments available yet.',
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-              color: CmTheme.navy,
+          // Gradient header band
+          Container(
+            padding: const EdgeInsets.all(CmTheme.spaceXl),
+            decoration: BoxDecoration(
+              gradient: CmTheme.headerGradientFor(context),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: CmTheme.heroBadgeFill,
+                    borderRadius: BorderRadius.circular(CmTheme.radiusTile),
+                    border: Border.all(color: CmTheme.heroBadgeBorder),
+                  ),
+                  child: const Icon(
+                    Icons.document_scanner_outlined,
+                    size: 22,
+                    color: CmTheme.surfaceWhite,
+                  ),
+                ),
+                const SizedBox(height: CmTheme.spaceMd),
+                Text(
+                  'Scan & Score Answer Sheets',
+                  style: CmTheme.heroHeadingStyle(context),
+                ),
+                const SizedBox(height: CmTheme.spaceXs),
+                Text(
+                  canUseCamera
+                      ? 'Align the answer sheet corners in your camera frame, verify answers, and record scores directly to My Subjects.'
+                      : 'Upload a JPG or PNG answer sheet scan, verify detected answers, and record scores directly to My Subjects.',
+                  style: CmTheme.heroSubtitleStyle(context),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 6),
-          const Text(
-            'Assign a subject section and publish an assessment in My Subjects or Exams first before scanning answer sheets.',
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 13, color: CmTheme.slateText),
-          ),
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
-            onPressed: _loadExams,
-            style: OutlinedButton.styleFrom(
-              foregroundColor: CmTheme.navy,
-              side: const BorderSide(color: CmTheme.lineBorder),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
+
+          // Setup fields & optional empty/loading/error callout
+          Padding(
+            padding: const EdgeInsets.all(CmTheme.spaceXl),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _buildExamSelector(),
+                if (showSetupCallout) ...[
+                  const SizedBox(height: CmTheme.spaceLg),
+                  _buildScanAccessMessage(),
+                ],
+              ],
             ),
-            icon: const Icon(Icons.refresh, size: 18),
-            label: const Text('Refresh'),
           ),
         ],
       ),
     );
   }
 
-  InputDecoration _dropdownDecoration({
-    required String label,
-    required String hint,
-    required IconData icon,
-  }) {
-    return InputDecoration(
-      labelText: label,
-      hintText: hint,
-      isDense: true,
-      contentPadding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
-      labelStyle: const TextStyle(
-        color: CmTheme.slateText,
-        fontWeight: FontWeight.w600,
+  // NEW — Dashed callout for Empty, Loading (initial exam), and Error states
+  Widget _buildScanAccessMessage() {
+    final shell = context.findAncestorWidgetOfExactType<TeacherShell>();
+    final bool isError = _setupError != null && !_isLoading;
+    final bool isInitialLoading = _isLoading;
+
+    final Color fillColor = isError
+        ? CmTheme.dangerSoftFill(context)
+        : CmTheme.brandSoftFill(context);
+    final Color strokeColor = isError
+        ? CmTheme.dangerStroke(context)
+        : CmTheme.brandStroke(context);
+
+    final VoidCallback? buttonAction = isInitialLoading
+        ? null
+        : isError
+        ? _loadExams
+        : (shell == null ? null : () => shell.onSelect(TeacherPage.exams));
+
+    return CustomPaint(
+      painter: _DashedRoundedBorderPainter(
+        color: strokeColor,
+        radius: CmTheme.radiusField,
       ),
-      filled: true,
-      fillColor: CmTheme.background,
-      prefixIcon: Icon(icon, color: CmTheme.navy),
-      prefixIconConstraints: BoxConstraints(
-        minWidth: kMinInteractiveDimension,
-        minHeight: MediaQuery.sizeOf(context).width < 1024
-            ? kMinInteractiveDimension
-            : 40,
+      child: Container(
+        padding: const EdgeInsets.all(CmTheme.spaceLg),
+        decoration: BoxDecoration(
+          color: fillColor,
+          borderRadius: BorderRadius.circular(CmTheme.radiusField),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            if (isError) ...[
+              Icon(
+                Icons.error_outline,
+                size: 20,
+                color: CmTheme.dangerColor(context),
+              ),
+              const SizedBox(height: CmTheme.spaceSm),
+            ],
+            Text(
+              isError
+                  ? _setupError!
+                  : 'Open a published assessment in Exams and tap Scan Now.',
+              textAlign: TextAlign.center,
+              style: CmTheme.calloutTextStyle(context, isError: isError),
+            ),
+            const SizedBox(height: CmTheme.spaceMd),
+            OutlinedButton.icon(
+              onPressed: buttonAction,
+              style: CmTheme.scannerCalloutButtonStyle(
+                context,
+                isError: isError,
+              ),
+              icon: isInitialLoading
+                  ? SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: CmTheme.brandColor(context),
+                      ),
+                    )
+                  : Icon(
+                      isError ? Icons.refresh : Icons.assignment_outlined,
+                      size: 18,
+                    ),
+              label: Text(
+                isInitialLoading
+                    ? 'Loading exam structure…'
+                    : isError
+                    ? 'Retry'
+                    : 'Go to Exams',
+              ),
+            ),
+          ],
+        ),
       ),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: CmTheme.lineBorder),
+    );
+  }
+
+  // NEW — Brief loading card while sections, answer keys & roster are fetched
+  Widget _buildLoadingStructureCard() {
+    return Container(
+      padding: const EdgeInsets.all(CmTheme.spaceXl),
+      decoration: BoxDecoration(
+        color: CmTheme.cardSurface(context),
+        borderRadius: BorderRadius.circular(CmTheme.radiusCard),
+        border: Border.all(color: CmTheme.hairline(context)),
+        boxShadow: CmTheme.cardShadowFor(context),
       ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: CmTheme.lineBorder),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: CmTheme.navy, width: 1.5),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 20,
+            height: 20,
+            child: CircularProgressIndicator(
+              strokeWidth: 2.2,
+              color: CmTheme.brandColor(context),
+            ),
+          ),
+          const SizedBox(width: CmTheme.spaceMd),
+          Expanded(
+            child: Text(
+              'Loading exam structure…',
+              style: CmTheme.statusLoadingStyle(context),
+            ),
+          ),
+        ],
       ),
     );
   }
 
   Widget _buildExamSelector() {
-    // 1. Unique subjects keyed by subject['key']
-    final uniqueSubjects = <Map<String, dynamic>>[];
-    final seenSubjKeys = <String>{};
-    for (final s in _subjects) {
-      final k = (s['key'] ?? '${s['subject_id'] ?? s['code']}').toString();
-      if (k.isNotEmpty && seenSubjKeys.add(k)) {
-        uniqueSubjects.add(s);
-      }
-    }
-
-    final String? selectedSubjectKey = _selectedSubject != null
-        ? (_selectedSubject!['key'] ??
-                  '${_selectedSubject!['subject_id'] ?? _selectedSubject!['code']}')
-              .toString()
-        : null;
-    final String? validSubjectKey =
-        (selectedSubjectKey != null &&
-            seenSubjKeys.contains(selectedSubjectKey))
-        ? selectedSubjectKey
-        : null;
-
-    // 2. Sections belonging to the selected subject
-    final sections = _subjectSections(_selectedSubject);
-    final uniqueSections = <Map<String, dynamic>>[];
-    final seenClassIds = <int>{};
-    for (final sec in sections) {
-      final cid = int.tryParse('${sec['class_id']}');
-      if (cid != null && seenClassIds.add(cid)) {
-        uniqueSections.add(sec);
-      }
-    }
-
-    final int? selectedClassId = int.tryParse(
-      '${_selectedSection?['class_id'] ?? ''}',
-    );
-    final int? validClassId =
-        (selectedClassId != null && seenClassIds.contains(selectedClassId))
-        ? selectedClassId
-        : null;
-
-    // 3. Active & Published assessments for the selected section
-    final uniqueExams = <Map<String, dynamic>>[];
-    final seenExamIds = <int>{};
-    for (final exam in _exams) {
-      final id = int.tryParse('${exam['id']}');
-      if (id != null && seenExamIds.add(id)) {
-        uniqueExams.add(exam);
-      }
-    }
-
-    final int? selectedExamId = int.tryParse('${_selectedExam?['id'] ?? ''}');
-    final int? validSelectedExamId =
-        (selectedExamId != null && seenExamIds.contains(selectedExamId))
-        ? selectedExamId
-        : null;
+    final subject = _subjectDisplayLabel(_selectedSubject, _selectedExam);
+    final examTitle = _selectedExam?['title']?.toString() ?? '';
+    final sectionLabel = _selectedSectionLabel(_selectedExam);
+    final bool canPickSection =
+        !_selectionLocked &&
+        _selectedSection == null &&
+        _assignedSections.length >= 2;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Step 1: Subject Filter
-        DropdownButtonFormField<String>(
-          key: ValueKey('subject-dd-$validSubjectKey-${uniqueSubjects.length}'),
-          initialValue: validSubjectKey,
-          isExpanded: true,
-          decoration: _dropdownDecoration(
-            label: 'Subject',
-            hint: 'Select a subject',
-            icon: Icons.menu_book_outlined,
-          ),
-          items: uniqueSubjects.map((subj) {
-            final k = (subj['key'] ?? '${subj['subject_id'] ?? subj['code']}')
-                .toString();
-            final label = _subjectDisplayLabel(subj);
-            return DropdownMenuItem<String>(
-              value: k,
-              child: Text(
-                label.isEmpty ? 'Subject' : label,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: CmTheme.navy,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 14,
-                ),
-              ),
-            );
-          }).toList(),
-          onChanged: _selectionLocked
-              ? null
-              : (String? subjKey) {
-                  if (subjKey == null) return;
-                  Map<String, dynamic>? chosenSubj;
-                  for (final s in uniqueSubjects) {
-                    final k = (s['key'] ?? '${s['subject_id'] ?? s['code']}')
-                        .toString();
-                    if (k == subjKey) {
-                      chosenSubj = s;
-                      break;
-                    }
-                  }
-                  if (chosenSubj == null) return;
-                  setState(() {
-                    _selectedSubject = chosenSubj;
-                    _selectedSection = null;
-                    _exams = [];
-                    _selectedExam = null;
-                    _selectedExamSections = [];
-                    _selectedExamStudents = [];
-                  });
-                },
+        _buildLockedField(
+          label: 'Subject',
+          value: subject,
+          icon: Icons.menu_book_outlined,
         ),
-
-        // Step 2: Section Filter (shown once a Subject is selected)
-        if (_selectedSubject != null) ...[
-          const SizedBox(height: 6),
-          if (uniqueSections.isEmpty)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              decoration: BoxDecoration(
-                color: CmTheme.background,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: CmTheme.lineBorder),
-              ),
-              child: const Text(
-                'No sections assigned to this subject yet.',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                  color: CmTheme.slateText,
-                ),
-              ),
-            )
-          else
-            DropdownButtonFormField<int>(
-              key: ValueKey(
-                'section-dd-$validSubjectKey-$validClassId-${uniqueSections.length}',
-              ),
-              initialValue: validClassId,
-              isExpanded: true,
-              decoration: _dropdownDecoration(
-                label: 'Section',
-                hint: 'Select a section',
-                icon: Icons.groups_outlined,
-              ),
-              items: uniqueSections.map((sec) {
-                final cid = int.parse('${sec['class_id']}');
-                final secName = sec['name']?.toString().trim() ?? 'Section';
-                return DropdownMenuItem<int>(
-                  value: cid,
-                  child: Text(
-                    secName,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: CmTheme.navy,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 14,
-                    ),
-                  ),
-                );
-              }).toList(),
-              onChanged: _selectionLocked
-                  ? null
-                  : (int? classId) async {
-                      if (classId == null) return;
-                      Map<String, dynamic>? chosenSec;
-                      for (final sec in uniqueSections) {
-                        if (int.tryParse('${sec['class_id']}') == classId) {
-                          chosenSec = sec;
-                          break;
-                        }
-                      }
-                      if (chosenSec == null) return;
-                      setState(() {
-                        _selectedSection = chosenSec;
-                        _exams = [];
-                        _selectedExam = null;
-                        _selectedExamSections = [];
-                        _selectedExamStudents = [];
-                      });
-                      await _loadAssessmentsForSection(chosenSec);
-                    },
-            ),
-        ],
-
-        // Step 3: Active & Published Assessment Selector (shown once a Section is selected)
-        if (_selectedSection != null) ...[
-          const SizedBox(height: 6),
-          if (_isLoadingAssessments)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              decoration: BoxDecoration(
-                color: CmTheme.background,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: CmTheme.lineBorder),
-              ),
-              child: const Row(
-                children: [
-                  SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: CmTheme.navy,
-                    ),
-                  ),
-                  SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      'Loading active & published assessments for this section...',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                        color: CmTheme.navy,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            )
-          else if (uniqueExams.isEmpty)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              decoration: BoxDecoration(
-                color: CmTheme.background,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: CmTheme.lineBorder),
-              ),
-              child: const Row(
-                children: [
-                  Icon(Icons.info_outline, size: 18, color: CmTheme.slateText),
-                  SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      'No active and published assessments needing scanning for this section.',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: CmTheme.navy,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            )
-          else
-            DropdownButtonFormField<int>(
-              key: ValueKey(
-                'assessment-dd-$validClassId-$validSelectedExamId-${uniqueExams.length}',
-              ),
-              initialValue: validSelectedExamId,
-              isExpanded: true,
-              decoration: _dropdownDecoration(
-                label: 'Assessment',
-                hint: 'Select an active assessment to scan',
-                icon: Icons.assignment_outlined,
-              ),
-              items: uniqueExams.map((exam) {
-                final examId = int.parse('${exam['id']}');
-                final title = exam['title']?.toString() ?? 'Untitled Exam';
-                return DropdownMenuItem<int>(
-                  value: examId,
-                  child: Text(
-                    title,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: CmTheme.navy,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 14,
-                    ),
-                  ),
-                );
-              }).toList(),
-              onChanged: _selectionLocked
-                  ? null
-                  : (int? examId) async {
-                      if (examId == null) return;
-                      Map<String, dynamic>? chosen;
-                      for (final e in uniqueExams) {
-                        if (int.tryParse('${e['id']}') == examId) {
-                          chosen = e;
-                          break;
-                        }
-                      }
-                      if (chosen == null) return;
-                      setState(() {
-                        _selectedExam = chosen;
-                        _selectedExamSections = [];
-                      });
-                      await _loadExamSections();
-                    },
-            ),
-        ],
+        const SizedBox(height: CmTheme.spaceMd),
+        if (canPickSection)
+          _buildSelectableSectionField()
+        else
+          _buildLockedField(
+            label: 'Section',
+            value: sectionLabel,
+            icon: Icons.groups_outlined,
+          ),
+        const SizedBox(height: CmTheme.spaceMd),
+        _buildLockedField(
+          label: 'Assessment',
+          value: examTitle,
+          icon: Icons.assignment_outlined,
+        ),
       ],
     );
   }
 
+  // NEW — Read-only locked setup field with icon tile, uppercase label, ellipsis value, padlock
+  Widget _buildLockedField({
+    required String label,
+    required String value,
+    required IconData icon,
+  }) {
+    final bool isEmpty = value.trim().isEmpty;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: CmTheme.spaceMd,
+        vertical: CmTheme.spaceMd,
+      ),
+      decoration: BoxDecoration(
+        color: CmTheme.fieldFill(context),
+        borderRadius: BorderRadius.circular(CmTheme.radiusField),
+        border: Border.all(color: CmTheme.hairline(context)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: isEmpty
+                  ? CmTheme.cardSurface(context)
+                  : CmTheme.brandSoftFill(context),
+              borderRadius: BorderRadius.circular(CmTheme.radiusTile),
+              border: Border.all(
+                color: isEmpty
+                    ? CmTheme.hairline(context)
+                    : CmTheme.brandStroke(context),
+              ),
+            ),
+            child: Icon(
+              icon,
+              size: 18,
+              color: isEmpty
+                  ? CmTheme.mutedInk(context)
+                  : CmTheme.brandColor(context),
+            ),
+          ),
+          const SizedBox(width: CmTheme.spaceMd),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label.toUpperCase(),
+                  style: CmTheme.fieldLabelStyle(context),
+                ),
+                const SizedBox(height: CmTheme.spaceXxs),
+                Text(
+                  isEmpty ? '—' : value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: CmTheme.fieldValueStyle(context, isEmpty: isEmpty),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: CmTheme.spaceSm),
+          Icon(Icons.lock_outline, size: 18, color: CmTheme.mutedInk(context)),
+        ],
+      ),
+    );
+  }
+
+  // NEW — Preserves multi-section selection logic when an exam has >= 2 assigned sections
+  Widget _buildSelectableSectionField() {
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: CmTheme.spaceMd,
+        vertical: CmTheme.spaceSm,
+      ),
+      decoration: BoxDecoration(
+        color: CmTheme.fieldFill(context),
+        borderRadius: BorderRadius.circular(CmTheme.radiusField),
+        border: Border.all(color: CmTheme.brandStroke(context)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: CmTheme.brandSoftFill(context),
+              borderRadius: BorderRadius.circular(CmTheme.radiusTile),
+              border: Border.all(color: CmTheme.brandStroke(context)),
+            ),
+            child: Icon(
+              Icons.groups_outlined,
+              size: 18,
+              color: CmTheme.brandColor(context),
+            ),
+          ),
+          const SizedBox(width: CmTheme.spaceMd),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('SECTION', style: CmTheme.fieldLabelStyle(context)),
+                DropdownButtonHideUnderline(
+                  child: DropdownButton<int>(
+                    value: _selectedSection?['class_id'] as int?,
+                    isExpanded: true,
+                    isDense: true,
+                    dropdownColor: CmTheme.cardSurface(context),
+                    icon: Icon(
+                      Icons.arrow_drop_down,
+                      color: CmTheme.brandColor(context),
+                    ),
+                    hint: Text(
+                      'Select an assigned section',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: CmTheme.fieldValueStyle(context, isEmpty: true),
+                    ),
+                    items: [
+                      for (final section in _assignedSections)
+                        DropdownMenuItem<int>(
+                          value: section['class_id'] as int,
+                          child: Text(
+                            section['name'] as String,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: CmTheme.fieldValueStyle(context),
+                          ),
+                        ),
+                    ],
+                    onChanged: (classId) async {
+                      if (classId == null) return;
+                      final section = _assignedSections.firstWhere(
+                        (section) => section['class_id'] == classId,
+                      );
+                      setState(() => _selectedSection = section);
+                      await _loadExamSections();
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // Card 2 — Assessment Structure & Roster (only when loaded)
   Widget _buildExamStructureCard() {
     final exam = _selectedExam!;
     final subjectLabel = _subjectDisplayLabel(_selectedSubject, exam);
@@ -1369,58 +890,46 @@ class _AnswerSheetInputScreenState extends State<AnswerSheetInputScreen> {
     );
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+      padding: const EdgeInsets.all(CmTheme.spaceXl),
       decoration: BoxDecoration(
-        color: CmTheme.surfaceWhite,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: CmTheme.lineBorder),
-        boxShadow: [
-          BoxShadow(
-            color: CmTheme.subtleCardShadow,
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        color: CmTheme.cardSurface(context),
+        borderRadius: BorderRadius.circular(CmTheme.radiusCard),
+        border: Border.all(color: CmTheme.hairline(context)),
+        boxShadow: CmTheme.cardShadowFor(context),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Assessment Structure & Roster',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: CmTheme.navy,
-                  ),
+                  style: CmTheme.cardTitleStyle(context),
                 ),
               ),
+              const SizedBox(width: CmTheme.spaceSm),
               Container(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 3,
+                  horizontal: CmTheme.spaceMd,
+                  vertical: CmTheme.spaceXs,
                 ),
                 decoration: BoxDecoration(
-                  color: CmTheme.emeraldSuccess.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(999),
+                  color: CmTheme.successSoftFill(context),
+                  borderRadius: BorderRadius.circular(CmTheme.radiusPill),
+                  border: Border.all(color: CmTheme.successStroke(context)),
                 ),
                 child: Text(
                   '$totalItems ${totalItems == 1 ? 'item' : 'items'}',
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: CmTheme.navy,
-                  ),
+                  style: CmTheme.itemsPillStyle(context),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: CmTheme.spaceMd),
           Wrap(
-            spacing: 8,
-            runSpacing: 4,
+            spacing: CmTheme.spaceSm,
+            runSpacing: CmTheme.spaceSm,
             children: [
               if (subjectLabel.isNotEmpty)
                 _metaChip(Icons.menu_book_outlined, 'Subject: $subjectLabel'),
@@ -1429,80 +938,83 @@ class _AnswerSheetInputScreenState extends State<AnswerSheetInputScreen> {
                   Icons.groups_outlined,
                   'Section: $selectedSectionName',
                 ),
-              _metaChip(Icons.people_outline, 'No. of Students: $studentCount'),
+              _metaChip(
+                Icons.groups_outlined,
+                'No. of Students: $studentCount',
+              ),
             ],
           ),
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 3),
-            child: Divider(height: 1, color: CmTheme.lineBorder),
-          ),
-          ..._selectedExamSections.map((section) {
-            final type = _normalizeQuestionType(section['question_type']);
-            final count = section['question_count']?.toString() ?? '0';
-            return Padding(
-              padding: const EdgeInsets.symmetric(vertical: 2),
-              child: Row(
-                children: [
-                  Container(
-                    width: 28,
-                    height: 28,
-                    decoration: BoxDecoration(
-                      color: CmTheme.background,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: CmTheme.lineBorder),
-                    ),
-                    child: Icon(
-                      _sectionIcon(type),
-                      size: 18,
-                      color: CmTheme.navy,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          _getSectionName(section),
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w600,
-                            fontSize: 14,
-                            color: CmTheme.navy,
-                          ),
-                        ),
-                        Text(
-                          _typeDescription(type),
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: CmTheme.slateText,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: CmTheme.background,
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(color: CmTheme.lineBorder),
-                    ),
-                    child: Text(
-                      '$count Qs',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 12,
-                        color: CmTheme.navy,
-                      ),
-                    ),
-                  ),
-                ],
+          const SizedBox(height: CmTheme.spaceLg),
+          Divider(height: 1, thickness: 1, color: CmTheme.hairline(context)),
+          for (int i = 0; i < _selectedExamSections.length; i++) ...[
+            if (i > 0)
+              Divider(
+                height: 1,
+                thickness: 1,
+                color: CmTheme.hairline(context),
               ),
-            );
-          }),
+            _buildExamPartRow(_selectedExamSections[i]),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildExamPartRow(_JsonMap section) {
+    final type = _normalizeQuestionType(section['question_type']);
+    final count = section['question_count']?.toString() ?? '0';
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: CmTheme.spaceMd),
+      child: Row(
+        children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: CmTheme.brandSoftFill(context),
+              borderRadius: BorderRadius.circular(CmTheme.radiusTile),
+            ),
+            child: Icon(
+              _sectionIcon(type),
+              size: 18,
+              color: CmTheme.brandColor(context),
+            ),
+          ),
+          const SizedBox(width: CmTheme.spaceMd),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  _getSectionName(section),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: CmTheme.partTitleStyle(context),
+                ),
+                const SizedBox(height: CmTheme.spaceXxs),
+                Text(
+                  _typeDescription(type),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: CmTheme.partDetailStyle(context),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: CmTheme.spaceSm),
+          Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: CmTheme.spaceMd,
+              vertical: CmTheme.spaceXs,
+            ),
+            decoration: BoxDecoration(
+              color: CmTheme.cardSurface(context),
+              borderRadius: BorderRadius.circular(CmTheme.radiusPill),
+              border: Border.all(color: CmTheme.hairline(context)),
+            ),
+            child: Text('$count Qs', style: CmTheme.partBadgeStyle(context)),
+          ),
         ],
       ),
     );
@@ -1510,26 +1022,26 @@ class _AnswerSheetInputScreenState extends State<AnswerSheetInputScreen> {
 
   Widget _metaChip(IconData icon, String text) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      padding: const EdgeInsets.symmetric(
+        horizontal: CmTheme.spaceMd,
+        vertical: 6,
+      ),
       decoration: BoxDecoration(
-        color: CmTheme.background,
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: CmTheme.lineBorder),
+        color: CmTheme.fieldFill(context),
+        borderRadius: BorderRadius.circular(CmTheme.radiusPill),
+        border: Border.all(color: CmTheme.hairline(context)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 14, color: CmTheme.slateText),
+          Icon(icon, size: 14, color: CmTheme.mutedInk(context)),
           const SizedBox(width: 6),
           Flexible(
             child: Text(
               text,
+              maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: CmTheme.slateText,
-              ),
+              style: CmTheme.metaChipStyle(context),
             ),
           ),
         ],
@@ -1537,26 +1049,28 @@ class _AnswerSheetInputScreenState extends State<AnswerSheetInputScreen> {
     );
   }
 
+  // Card 3 — Feature info
   Widget _buildCaptureMethodCard(bool canUseCamera, {Widget? status}) {
     final hasStatus = status != null;
     final heading = Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Container(
-          width: hasStatus ? 30 : 38,
-          height: hasStatus ? 30 : 38,
+          width: hasStatus ? 36 : 42,
+          height: hasStatus ? 36 : 42,
           decoration: BoxDecoration(
-            color: CmTheme.navy.withValues(alpha: 0.08),
-            borderRadius: BorderRadius.circular(hasStatus ? 10 : 14),
+            color: CmTheme.brandSoftFill(context),
+            borderRadius: BorderRadius.circular(CmTheme.radiusTile),
           ),
           child: Icon(
             canUseCamera
                 ? Icons.photo_camera_outlined
                 : Icons.upload_file_outlined,
-            size: hasStatus ? 18 : 22,
-            color: CmTheme.navy,
+            size: hasStatus ? 18 : 21,
+            color: CmTheme.brandColor(context),
           ),
         ),
-        SizedBox(width: hasStatus ? 10 : 14),
+        const SizedBox(width: CmTheme.spaceMd),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1565,22 +1079,24 @@ class _AnswerSheetInputScreenState extends State<AnswerSheetInputScreen> {
                 canUseCamera
                     ? 'Mobile & Tablet Camera Capture (< 1024px)'
                     : 'Answer Sheet Image Upload & OMR Scanner',
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  color: CmTheme.navy,
-                ),
+                style: CmTheme.cardTitleStyle(context),
               ),
               if (!hasStatus) ...[
-                const SizedBox(height: 2),
+                const SizedBox(height: CmTheme.spaceXs),
                 Text(
                   canUseCamera
                       ? 'Opens the full-screen viewfinder with corner alignment guides, 1x/2x zoom review, and gallery picker fallback.'
                       : 'Supports JPG and PNG answer sheet scans with automatic 4-corner marker registration and bubble detection.',
-                  style: const TextStyle(
-                    fontSize: 13,
-                    color: CmTheme.slateText,
-                  ),
+                  style: CmTheme.bodyMutedStyle(context),
+                ),
+                const SizedBox(height: CmTheme.spaceMd),
+                Wrap(
+                  spacing: CmTheme.spaceLg,
+                  runSpacing: CmTheme.spaceSm,
+                  children: [
+                    _trustItem('Corner registration'),
+                    _trustItem('Auto bubble detection'),
+                  ],
                 ),
               ],
             ],
@@ -1590,14 +1106,12 @@ class _AnswerSheetInputScreenState extends State<AnswerSheetInputScreen> {
     );
 
     return Container(
-      padding: EdgeInsets.symmetric(
-        horizontal: 20,
-        vertical: hasStatus ? 10 : 6,
-      ),
+      padding: const EdgeInsets.all(CmTheme.spaceXl),
       decoration: BoxDecoration(
-        color: CmTheme.surfaceWhite,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: CmTheme.lineBorder),
+        color: CmTheme.cardSurface(context),
+        borderRadius: BorderRadius.circular(CmTheme.radiusCard),
+        border: Border.all(color: CmTheme.hairline(context)),
+        boxShadow: CmTheme.cardShadowFor(context),
       ),
       child: status == null
           ? heading
@@ -1605,16 +1119,31 @@ class _AnswerSheetInputScreenState extends State<AnswerSheetInputScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 heading,
-                const SizedBox(height: 8),
-                const Divider(
+                const SizedBox(height: CmTheme.spaceMd),
+                Divider(
                   height: 1,
                   thickness: 1,
-                  color: CmTheme.lineBorder,
+                  color: CmTheme.hairline(context),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: CmTheme.spaceMd),
                 status,
               ],
             ),
+    );
+  }
+
+  Widget _trustItem(String label) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          Icons.check_circle_outline,
+          size: 15,
+          color: CmTheme.successColor(context),
+        ),
+        const SizedBox(width: 6),
+        Text(label, style: CmTheme.trustLabelStyle(context)),
+      ],
     );
   }
 
@@ -1623,59 +1152,53 @@ class _AnswerSheetInputScreenState extends State<AnswerSheetInputScreen> {
     VoidCallback? onStart,
     VoidCallback? onUpload,
   ) {
+    final VoidCallback? effectiveStart = _selectionLocked ? null : onStart;
+    final VoidCallback? effectiveUpload = _selectionLocked ? null : onUpload;
+    final bool showPrimarySpinner = _isLoadingSections || _scannerBusy;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         FilledButton.icon(
-          onPressed: onStart,
-          icon: _isLoadingSections
-              ? const SizedBox(
-                  width: 20,
-                  height: 20,
+          onPressed: effectiveStart,
+          style: CmTheme.scannerPrimaryButtonStyle(context),
+          icon: showPrimarySpinner
+              ? SizedBox(
+                  width: 18,
+                  height: 18,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
-                    color: CmTheme.surfaceWhite,
+                    color: effectiveStart == null
+                        ? CmTheme.disabledForeground(context)
+                        : CmTheme.surfaceWhite,
                   ),
                 )
               : Icon(
-                  (canUseCamera)
+                  canUseCamera
                       ? Icons.camera_alt_outlined
                       : Icons.document_scanner_outlined,
+                  size: 20,
                 ),
           label: Text(
             _isLoadingSections
-                ? 'Loading Assessment...'
-                : (canUseCamera)
+                ? 'Loading exam structure…'
+                : canUseCamera
                 ? 'Open Camera Scanner'
                 : 'Continue to Answer Sheet Scanner',
-            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
-          ),
-          style: FilledButton.styleFrom(
-            backgroundColor: CmTheme.navy,
-            foregroundColor: CmTheme.surfaceWhite,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
-            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
         ),
         if (canUseCamera) ...[
-          const SizedBox(height: 4),
+          const SizedBox(height: CmTheme.spaceMd),
           OutlinedButton.icon(
-            onPressed: onUpload,
-            icon: const Icon(Icons.upload_file_outlined),
+            onPressed: effectiveUpload,
+            style: CmTheme.scannerSecondaryButtonStyle(context),
+            icon: const Icon(Icons.upload_file_outlined, size: 20),
             label: const Text(
               'Upload Answer Sheet Image Instead',
-              style: TextStyle(fontWeight: FontWeight.w600),
-            ),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: CmTheme.navy,
-              side: const BorderSide(color: CmTheme.lineBorder),
-              backgroundColor: CmTheme.surfaceWhite,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
           ),
         ],
@@ -1684,30 +1207,30 @@ class _AnswerSheetInputScreenState extends State<AnswerSheetInputScreen> {
   }
 
   Widget _buildDownloadButton() {
+    final bool canDownload =
+        !_selectionLocked &&
+        _selectedSection != null &&
+        _selectedExamSections.isNotEmpty;
+
     return OutlinedButton.icon(
-      onPressed: _selectionLocked ? null : _downloadAnswerSheet,
+      onPressed: canDownload ? _downloadAnswerSheet : null,
+      style: CmTheme.scannerSecondaryButtonStyle(context),
       icon: _isDownloadingSheet
-          ? const SizedBox(
+          ? SizedBox(
               width: 18,
               height: 18,
               child: CircularProgressIndicator(
                 strokeWidth: 2,
-                color: CmTheme.navy,
+                color: CmTheme.disabledForeground(context),
               ),
             )
-          : const Icon(Icons.download_outlined),
+          : const Icon(Icons.download_outlined, size: 20),
       label: Text(
         _isDownloadingSheet
             ? 'Preparing 2xA5 Answer Sheets PDF...'
             : 'Download Answer Sheet PDF',
-        style: const TextStyle(fontWeight: FontWeight.w600),
-      ),
-      style: OutlinedButton.styleFrom(
-        foregroundColor: CmTheme.navy,
-        side: const BorderSide(color: CmTheme.lineBorder),
-        backgroundColor: CmTheme.surfaceWhite,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
       ),
     );
   }
@@ -1730,7 +1253,11 @@ class _AnswerSheetInputScreenState extends State<AnswerSheetInputScreen> {
   // =========================
 
   Future<void> _downloadAnswerSheet() async {
-    if (_selectionLocked || _selectedExam == null) return;
+    if (_selectionLocked ||
+        _selectedSection == null ||
+        _selectedExamSections.isEmpty) {
+      return;
+    }
 
     final examId = int.tryParse(_selectedExam!['id'].toString());
     if (examId == null) return;
@@ -1744,10 +1271,10 @@ class _AnswerSheetInputScreenState extends State<AnswerSheetInputScreen> {
         throw Exception('Your session has expired. Please log in again.');
       }
 
-      final exam = Map<String, dynamic>.from(_selectedExam!);
+      final exam = _JsonMap.from(_selectedExam!);
       final sections = await ApiService.getExamSections(token, examId);
 
-      final questions = <int, List<Map<String, dynamic>>>{};
+      final questions = <int, List<_JsonMap>>{};
       for (final section in sections) {
         final sectionId = int.tryParse(section['id']?.toString() ?? '');
         if (sectionId == null) continue;
@@ -1801,9 +1328,67 @@ class _AnswerSheetInputScreenState extends State<AnswerSheetInputScreen> {
       case 'true_false':
         return Icons.check_circle_outline;
       case 'identification':
-        return Icons.edit_note;
+        return Icons.edit_outlined;
       default:
         return Icons.help_outline;
     }
+  }
+}
+
+// NEW — Dashed rounded-rectangle border painter for the setup/error callout box
+class _DashedRoundedBorderPainter extends CustomPainter {
+  const _DashedRoundedBorderPainter({
+    required this.color,
+    required this.radius,
+    this.strokeWidth = 1.25,
+    this.dashLength = 6,
+    this.gapLength = 4,
+  });
+
+  final Color color;
+  final double radius;
+  final double strokeWidth;
+  final double dashLength;
+  final double gapLength;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = strokeWidth
+      ..style = PaintingStyle.stroke;
+
+    final rrect = RRect.fromRectAndRadius(
+      Rect.fromLTWH(
+        strokeWidth / 2,
+        strokeWidth / 2,
+        size.width - strokeWidth,
+        size.height - strokeWidth,
+      ),
+      Radius.circular(radius),
+    );
+
+    final path = Path()..addRRect(rrect);
+    final dashedPath = Path();
+
+    for (final metric in path.computeMetrics()) {
+      double distance = 0;
+      while (distance < metric.length) {
+        final double next = (distance + dashLength).clamp(0, metric.length);
+        dashedPath.addPath(metric.extractPath(distance, next), Offset.zero);
+        distance += dashLength + gapLength;
+      }
+    }
+
+    canvas.drawPath(dashedPath, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _DashedRoundedBorderPainter oldDelegate) {
+    return oldDelegate.color != color ||
+        oldDelegate.radius != radius ||
+        oldDelegate.strokeWidth != strokeWidth ||
+        oldDelegate.dashLength != dashLength ||
+        oldDelegate.gapLength != gapLength;
   }
 }

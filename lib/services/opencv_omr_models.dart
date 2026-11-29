@@ -5,10 +5,7 @@ class OpenCVBubbleMeasurement {
   final String label;
   final double fillRatio;
 
-  const OpenCVBubbleMeasurement({
-    required this.label,
-    required this.fillRatio,
-  });
+  const OpenCVBubbleMeasurement({required this.label, required this.fillRatio});
 
   factory OpenCVBubbleMeasurement.fromJson(Map<String, dynamic> json) {
     return OpenCVBubbleMeasurement(
@@ -18,9 +15,9 @@ class OpenCVBubbleMeasurement {
   }
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'label': label,
-        'fillRatio': fillRatio,
-      };
+    'label': label,
+    'fillRatio': fillRatio,
+  };
 }
 
 class OpenCVQuestionMeasurement {
@@ -38,19 +35,21 @@ class OpenCVQuestionMeasurement {
       questionNumber: (json['questionNumber'] as num?)?.toInt() ?? 0,
       bubbles: raw is List
           ? raw
-              .whereType<Map>()
-              .map((item) => OpenCVBubbleMeasurement.fromJson(
+                .whereType<Map>()
+                .map(
+                  (item) => OpenCVBubbleMeasurement.fromJson(
                     Map<String, dynamic>.from(item),
-                  ))
-              .toList()
+                  ),
+                )
+                .toList()
           : <OpenCVBubbleMeasurement>[],
     );
   }
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'questionNumber': questionNumber,
-        'bubbles': bubbles.map((bubble) => bubble.toJson()).toList(),
-      };
+    'questionNumber': questionNumber,
+    'bubbles': bubbles.map((bubble) => bubble.toJson()).toList(),
+  };
 }
 
 class OpenCVSectionMeasurement {
@@ -71,20 +70,22 @@ class OpenCVSectionMeasurement {
       sectionType: json['sectionType']?.toString() ?? '',
       questions: raw is List
           ? raw
-              .whereType<Map>()
-              .map((item) => OpenCVQuestionMeasurement.fromJson(
+                .whereType<Map>()
+                .map(
+                  (item) => OpenCVQuestionMeasurement.fromJson(
                     Map<String, dynamic>.from(item),
-                  ))
-              .toList()
+                  ),
+                )
+                .toList()
           : <OpenCVQuestionMeasurement>[],
     );
   }
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'sectionName': sectionName,
-        'sectionType': sectionType,
-        'questions': questions.map((question) => question.toJson()).toList(),
-      };
+    'sectionName': sectionName,
+    'sectionType': sectionType,
+    'questions': questions.map((question) => question.toJson()).toList(),
+  };
 }
 
 class OpenCVOMRResult {
@@ -103,11 +104,13 @@ class OpenCVOMRResult {
     return OpenCVOMRResult(
       sections: rawSections is List
           ? rawSections
-              .whereType<Map>()
-              .map((item) => OpenCVSectionMeasurement.fromJson(
+                .whereType<Map>()
+                .map(
+                  (item) => OpenCVSectionMeasurement.fromJson(
                     Map<String, dynamic>.from(item),
-                  ))
-              .toList()
+                  ),
+                )
+                .toList()
           : <OpenCVSectionMeasurement>[],
       debugImageBytes: debugBase64 == null || debugBase64.isEmpty
           ? null
@@ -116,9 +119,9 @@ class OpenCVOMRResult {
   }
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'sections': sections.map((section) => section.toJson()).toList(),
-        'debugImageBase64': debugImageBytes == null
-            ? null
-            : base64Encode(debugImageBytes!),
-      };
+    'sections': sections.map((section) => section.toJson()).toList(),
+    'debugImageBase64': debugImageBytes == null
+        ? null
+        : base64Encode(debugImageBytes!),
+  };
 }

@@ -25,8 +25,7 @@ Future<Response> onRequest(RequestContext context) async {
       final denied = await ExamAccess.guardQuestion(context, questionId);
       if (denied != null) return denied;
 
-      final answers =
-          await AcceptableAnswerService.getByQuestion(
+      final answers = await AcceptableAnswerService.getByQuestion(
         questionId,
       );
 
@@ -94,8 +93,7 @@ Future<Response> onRequest(RequestContext context) async {
       final denied = await ExamAccess.guardQuestion(context, questionId);
       if (denied != null) return denied;
 
-      final acceptableAnswer =
-          await AcceptableAnswerService.create(
+      final acceptableAnswer = await AcceptableAnswerService.create(
         questionId: questionId,
         answer: answer,
       );

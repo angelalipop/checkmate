@@ -37,8 +37,7 @@ Future<Response> onRequest(RequestContext context, String id) async {
         );
 
       case HttpMethod.delete:
-        final releasedAssignments =
-            await TeacherService.delete(teacherId);
+        final releasedAssignments = await TeacherService.delete(teacherId);
 
         return Response.json(
           body: {

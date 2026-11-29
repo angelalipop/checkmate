@@ -96,8 +96,9 @@ Future<Response> _patch(
       role: role,
       name: name,
       defaultPoints: points,
-      questionType:
-          (questionType == null || questionType.isEmpty) ? null : questionType,
+      questionType: (questionType == null || questionType.isEmpty)
+          ? null
+          : questionType,
     );
 
     if (section == null) {

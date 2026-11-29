@@ -94,8 +94,9 @@ Future<Response> onRequest(RequestContext context) async {
           subjectId: subjectId,
           teacherId: teacherId,
           section: section,
-          schoolYear:
-              schoolYear == null || schoolYear.isEmpty ? null : schoolYear,
+          schoolYear: schoolYear == null || schoolYear.isEmpty
+              ? null
+              : schoolYear,
           semester: semester == null || semester.isEmpty ? null : semester,
         );
 

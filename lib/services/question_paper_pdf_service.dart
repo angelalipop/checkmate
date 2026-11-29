@@ -434,8 +434,10 @@ class QuestionPaperPdfService {
           questions[sid] ?? const <Map<String, dynamic>>[];
       final sectionQuestions =
           List<Map<String, dynamic>>.from(rawSectionQuestions)..sort((a, b) {
-            final na = int.tryParse(a['question_number']?.toString() ?? '') ?? 0;
-            final nb = int.tryParse(b['question_number']?.toString() ?? '') ?? 0;
+            final na =
+                int.tryParse(a['question_number']?.toString() ?? '') ?? 0;
+            final nb =
+                int.tryParse(b['question_number']?.toString() ?? '') ?? 0;
             if (na != nb) return na.compareTo(nb);
             final ida = int.tryParse(a['id']?.toString() ?? '') ?? 0;
             final idb = int.tryParse(b['id']?.toString() ?? '') ?? 0;
@@ -595,9 +597,8 @@ class QuestionPaperPdfService {
     );
     final hasBulletLine = lines.any(
       (l) =>
-          RegExp(r'^[\u2022\u2023\u25E6\u2043\u2219\-\*]\s*').hasMatch(
-            l.trim(),
-          ),
+          RegExp(r'^[\u2022\u2023\u25E6\u2043\u2219\-\*]\s*')
+              .hasMatch(l.trim()),
     );
 
     if (hasNoticeHeader || hasBulletLine) {
@@ -1057,9 +1058,7 @@ class QuestionPaperPdfService {
     );
   }
 
-  static pw.Widget _buildPdfStudentInfoRow({
-    required pw.Font arialBoldFont,
-  }) {
+  static pw.Widget _buildPdfStudentInfoRow({required pw.Font arialBoldFont}) {
     final style = pw.TextStyle(
       font: arialBoldFont,
       fontSize: 10,
@@ -1073,9 +1072,7 @@ class QuestionPaperPdfService {
         pw.Expanded(
           child: pw.Text('Section:________________________', style: style),
         ),
-        pw.Expanded(
-          child: pw.Text('Date:_______________', style: style),
-        ),
+        pw.Expanded(child: pw.Text('Date:_______________', style: style)),
       ],
     );
   }
@@ -1085,7 +1082,11 @@ class QuestionPaperPdfService {
     required pw.Font arialFont,
     required pw.Font arialBoldFont,
   }) {
-    final regStyle = pw.TextStyle(font: arialFont, fontSize: 10, lineSpacing: 1);
+    final regStyle = pw.TextStyle(
+      font: arialFont,
+      fontSize: 10,
+      lineSpacing: 1,
+    );
     final boldStyle = pw.TextStyle(
       font: arialBoldFont,
       fontSize: 10,
@@ -1168,19 +1169,14 @@ class QuestionPaperPdfService {
                 ),
                 pw.SizedBox(height: 4),
               ],
-              pw.Text(
-                _sanitizePdfText(block.pointsHeader),
-                style: boldStyle,
-              ),
+              pw.Text(_sanitizePdfText(block.pointsHeader), style: boldStyle),
             ],
           ),
         );
 
       case _BlockKind.question:
         return pw.Padding(
-          padding: pw.EdgeInsets.only(
-            top: block.isFirstInColumn ? 0 : 7,
-          ),
+          padding: pw.EdgeInsets.only(top: block.isFirstInColumn ? 0 : 7),
           child: pw.Column(
             crossAxisAlignment: pw.CrossAxisAlignment.start,
             children: [
@@ -1227,10 +1223,7 @@ class QuestionPaperPdfService {
               ] else if (block.questionType == 'true_false') ...[
                 pw.Padding(
                   padding: const pw.EdgeInsets.only(left: 25.2, top: 2),
-                  child: pw.Text(
-                    'Answer (T or F): ______',
-                    style: regStyle,
-                  ),
+                  child: pw.Text('Answer (T or F): ______', style: regStyle),
                 ),
               ] else if (block.questionType == 'identification') ...[
                 pw.Padding(

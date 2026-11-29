@@ -612,10 +612,10 @@ class OMRProcessor {
        * spacing      = 3
        */
       final double gridStartY =
-        currentY +
-        sectionTitleHeight +
-        sectionTitleBottomSpacing +
-        omrHeaderHeight;
+          currentY +
+          sectionTitleHeight +
+          sectionTitleBottomSpacing +
+          omrHeaderHeight;
 
       final int columns = _calculateOmrColumns(questionCount);
 
@@ -1225,8 +1225,10 @@ class OMRProcessor {
         ((winner.localContrast - minimumLocalContrast) / 0.30).clamp(0.0, 1.0);
 
     final double separationConfidence =
-        ((normalizedDifference - minimumNormalizedDifference) / 0.25)
-            .clamp(0.0, 1.0);
+        ((normalizedDifference - minimumNormalizedDifference) / 0.25).clamp(
+          0.0,
+          1.0,
+        );
 
     final double pixelConfidence =
         ((winner.normalizedDarkPixelRatio - minimumNormalizedDarkPixelRatio) /
@@ -1452,14 +1454,16 @@ class OMRProcessor {
     final double backgroundOuterRadius =
         bubbleRadius * backgroundOuterRadiusRatio;
 
-    final int minX =
-        math.max(0, (centerX - backgroundOuterRadius).floor());
-    final int maxX =
-        math.min(image.width - 1, (centerX + backgroundOuterRadius).ceil());
-    final int minY =
-        math.max(0, (centerY - backgroundOuterRadius).floor());
-    final int maxY =
-        math.min(image.height - 1, (centerY + backgroundOuterRadius).ceil());
+    final int minX = math.max(0, (centerX - backgroundOuterRadius).floor());
+    final int maxX = math.min(
+      image.width - 1,
+      (centerX + backgroundOuterRadius).ceil(),
+    );
+    final int minY = math.max(0, (centerY - backgroundOuterRadius).floor());
+    final int maxY = math.min(
+      image.height - 1,
+      (centerY + backgroundOuterRadius).ceil(),
+    );
 
     final List<int> interiorBrightness = <int>[];
     final List<int> backgroundBrightness = <int>[];
@@ -1475,10 +1479,8 @@ class OMRProcessor {
           continue;
         }
 
-        if (distanceSquared >=
-                backgroundInnerRadius * backgroundInnerRadius &&
-            distanceSquared <=
-                backgroundOuterRadius * backgroundOuterRadius) {
+        if (distanceSquared >= backgroundInnerRadius * backgroundInnerRadius &&
+            distanceSquared <= backgroundOuterRadius * backgroundOuterRadius) {
           backgroundBrightness.add(_pixelBrightness(image, x, y));
         }
       }
@@ -1508,8 +1510,9 @@ class OMRProcessor {
       backgroundCount++;
     }
 
-    final double localBackgroundBrightness =
-        backgroundCount == 0 ? 255.0 : backgroundSum / backgroundCount;
+    final double localBackgroundBrightness = backgroundCount == 0
+        ? 255.0
+        : backgroundSum / backgroundCount;
 
     int absoluteDarkPixels = 0;
     int locallyDarkPixels = 0;
@@ -1521,8 +1524,10 @@ class OMRProcessor {
     const double localDarkPixelDelta = 34.0;
 
     for (final int brightness in interiorBrightness) {
-      final double pixelDarkness =
-          ((255.0 - brightness) / 255.0).clamp(0.0, 1.0);
+      final double pixelDarkness = ((255.0 - brightness) / 255.0).clamp(
+        0.0,
+        1.0,
+      );
 
       darknessSum += pixelDarkness;
 

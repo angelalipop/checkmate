@@ -21,6 +21,16 @@ class CheckmateApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: CmTheme.light,
       home: const AuthCheck(),
+      builder: (context, child) {
+        final media = MediaQuery.of(context);
+        final isDesktopWeb = media.size.width >= 1024;
+        return MediaQuery(
+          data: media.copyWith(
+            textScaler: TextScaler.linear(isDesktopWeb ? 0.92 : 1.0),
+          ),
+          child: child!,
+        );
+      },
     );
   }
 }

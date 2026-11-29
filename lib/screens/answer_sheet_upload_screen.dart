@@ -1,5 +1,4 @@
 import 'dart:math' as math;
-import 'dart:typed_data';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:image_picker/image_picker.dart' as image_picker;
@@ -8,9 +7,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image/image.dart' as img;
 import 'package:zxing2/qrcode.dart';
-import 'package:zxing2/zxing2.dart';
 import 'package:flutter/foundation.dart'
-    show kIsWeb, defaultTargetPlatform, TargetPlatform;
+    show kIsWeb, defaultTargetPlatform, TargetPlatform, visibleForTesting;
 
 import 'package:checkmate/services/answer_sheet_processor.dart';
 
@@ -23,6 +21,8 @@ import '../services/opencv_omr_service.dart';
 import '../services/scoring_service.dart';
 import 'answer_sheet_camera_screen.dart';
 import 'teacher_dashboard.dart' show TeacherPage, TeacherShell;
+
+typedef JsonMap = Map<String, dynamic>;
 
 // =============================================================
 // Brand Palette & Visual Tokens
@@ -46,10 +46,8 @@ class _UpperCaseFormatter extends TextInputFormatter {
   }
 }
 
-typedef AnswerSheetScannerEntryBuilder = Widget Function(
-  VoidCallback? start,
-  VoidCallback? upload,
-);
+typedef AnswerSheetScannerEntryBuilder =
+    Widget Function(VoidCallback? start, VoidCallback? upload);
 
 typedef AnswerSheetScannerCardBuilder = Widget Function(Widget? status);
 
@@ -75,7 +73,6 @@ class _VerificationDraft {
     required this.studentName,
     required this.studentNumber,
     required this.section,
-    required this.autoDetectedHighConfidence,
   });
 
   final Map<String, String> edits;
@@ -84,17 +81,16 @@ class _VerificationDraft {
   final String studentName;
   final String studentNumber;
   final String section;
-  final bool autoDetectedHighConfidence;
 }
 
 class AnswerSheetUploadScreen extends StatefulWidget {
   final dynamic examId;
-  final Map<String, dynamic>? exam;
+  final JsonMap? exam;
   final Uint8List? initialImageBytes;
   final String? initialFileName;
   final bool autoProcessOnStart;
-  final List<Map<String, dynamic>> sections;
-  final List<Map<String, dynamic>> students;
+  final List<JsonMap> sections;
+  final List<JsonMap> students;
   final VoidCallback? onViewInMySubjects;
   final AnswerSheetScannerEntryBuilder? entryBuilder;
   final AnswerSheetScannerCardBuilder? scannerCardBuilder;
@@ -139,6 +135,12 @@ class AnswerSheetUploadScreen extends StatefulWidget {
 
   bool get isInline => entryBuilder != null;
 
+  @visibleForTesting
+  static Future<void> openVerificationForTesting(
+    State<AnswerSheetUploadScreen> state,
+    OMRProcessingResult result,
+  ) => (state as _AnswerSheetUploadScreenState)._verifyDetectedAnswers(result);
+
   @override
   State<AnswerSheetUploadScreen> createState() =>
       _AnswerSheetUploadScreenState();
@@ -147,7 +149,6 @@ class AnswerSheetUploadScreen extends StatefulWidget {
 class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
   Uint8List? _imageBytes;
   Uint8List? _processedImageBytes;
-  Uint8List? _omrDebugImageBytes;
   String? _fileName;
 
   int? _sourceImageWidth;
@@ -155,6 +156,7 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
 
   _ScanPhase _phase = _ScanPhase.ready;
   bool _isRunningAction = false;
+  Future<void> Function()? _nextScanAction;
   bool _cameFromCamera = false;
   String? _scanError;
   bool _isErrorDialogShowing = false;
@@ -174,22 +176,18 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
   ScoringResult? _scoringResult;
   bool _answersVerified = false;
 
-  Map<String, dynamic>? _exam;
-  List<Map<String, dynamic>> _allExams = [];
-  List<Map<String, dynamic>> _students = [];
-  int? _detectedQrSheetNumber;
-  Map<String, dynamic>? _lastRecordedStudent;
+  JsonMap? _exam;
+  List<JsonMap> _allExams = [];
+  List<JsonMap> _students = [];
+  JsonMap? _qrMatchedStudent;
+  JsonMap? _lastRecordedStudent;
   bool _lastUpdatedExisting = false;
 
   @override
   void initState() {
     super.initState();
-    _exam = widget.exam != null
-        ? Map<String, dynamic>.from(widget.exam!)
-        : null;
-    _students = widget.students
-        .map((s) => Map<String, dynamic>.from(s))
-        .toList();
+    _exam = widget.exam != null ? JsonMap.from(widget.exam!) : null;
+    _students = widget.students.map((s) => JsonMap.from(s)).toList();
     _imageBytes = widget.initialImageBytes;
     _fileName =
         widget.initialFileName ??
@@ -210,11 +208,19 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
 
   Future<void> _runScannerAction(Future<void> Function() action) async {
     if (!_canStartAction) return;
+
     setState(() => _isRunningAction = true);
     widget.onBusyChanged?.call(true);
+
     try {
-      await action();
+      Future<void> Function()? currentAction = action;
+      while (mounted && currentAction != null) {
+        await currentAction();
+        currentAction = _nextScanAction;
+        _nextScanAction = null;
+      }
     } finally {
+      _nextScanAction = null;
       if (mounted) {
         setState(() => _isRunningAction = false);
         widget.onBusyChanged?.call(false);
@@ -261,7 +267,7 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
       final token = await AuthStorage.getToken();
       if (token == null || token.isEmpty) return;
 
-      List<Map<String, dynamic>> allExams = _allExams;
+      List<JsonMap> allExams = _allExams;
       if (allExams.isEmpty) {
         try {
           allExams = await ApiService.getExams(token);
@@ -270,7 +276,7 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
         }
       }
 
-      Map<String, dynamic>? loadedExam = _exam;
+      JsonMap? loadedExam = _exam;
       if (loadedExam == null || loadedExam['title'] == null) {
         try {
           loadedExam = await ApiService.getExamById(token, eid);
@@ -284,7 +290,7 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
         }
       }
 
-      List<Map<String, dynamic>> loadedStudents = _students;
+      List<JsonMap> loadedStudents = _students;
       if (loadedStudents.isEmpty && loadedExam != null) {
         loadedStudents = await ApiService.getExamStudents(token, loadedExam);
       }
@@ -499,13 +505,12 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
       _scanError = null;
       _verificationDraft = null;
       _processedImageBytes = null;
-      _omrDebugImageBytes = null;
       _detectedMarkers = null;
       _omrResult = null;
       _identificationOcrNotice = null;
       _scoringResult = null;
       _answersVerified = false;
-      _detectedQrSheetNumber = null;
+      _qrMatchedStudent = null;
     });
     _showInlineCard();
 
@@ -630,7 +635,6 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
         _identificationOcrNotice = ocrNotice;
         _scoringResult = null;
         _answersVerified = false;
-        _omrDebugImageBytes = result.debugImageBytes;
         _phase = _ScanPhase.verifying;
       });
 
@@ -880,7 +884,7 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
     final List<OMRSectionResult> convertedSections = [];
     int openCVSectionIndex = 0;
 
-    for (final Map<String, dynamic> sourceSection in widget.sections) {
+    for (final JsonMap sourceSection in widget.sections) {
       final String sectionType = _normalizeQuestionType(
         sourceSection['question_type'] ?? sourceSection['type'],
       );
@@ -1088,7 +1092,7 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
   // STUDENT METADATA HELPERS
   // ------------------------------------------------------------
 
-  String _formatStudentFullName(Map<String, dynamic> student) {
+  String _formatStudentFullName(JsonMap student) {
     final last = (student['last_name']?.toString() ?? '').trim().toUpperCase();
     final first = (student['first_name']?.toString() ?? '')
         .trim()
@@ -1099,7 +1103,7 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
     return (student['name']?.toString() ?? '').trim().toUpperCase();
   }
 
-  String _studentSectionName(Map<String, dynamic> student) {
+  String _studentSectionName(JsonMap student) {
     final direct = (student['section']?.toString() ?? '').trim();
     if (direct.isNotEmpty) return direct;
     final cls = student['class'];
@@ -1112,6 +1116,8 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
   String _defaultExamSection() {
     final ex = _exam;
     if (ex == null) return '';
+    final selected = ex['selected_section']?.toString().trim() ?? '';
+    if (selected.isNotEmpty) return selected;
     if (ex['sections'] is List && (ex['sections'] as List).isNotEmpty) {
       return (ex['sections'] as List).first.toString().trim();
     }
@@ -1123,8 +1129,10 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
   }
 
   List<String> _availableSections() {
-    final set = <String>{};
     final ex = _exam;
+    final selected = ex?['selected_section']?.toString().trim() ?? '';
+    if (selected.isNotEmpty) return [selected];
+    final set = <String>{};
     if (ex != null) {
       if (ex['sections'] is List) {
         for (final s in ex['sections'] as List) {
@@ -1145,51 +1153,6 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
     return set.toList()..sort();
   }
 
-  // ------------------------------------------------------------
-  // STRICT 1-TO-1 ANSWER SHEET <-> ASSESSMENT VERIFICATION
-  // ------------------------------------------------------------
-
-  bool _isQrCoreFunctionModule(int row, int col, int moduleCount) {
-    // 3 Finder patterns + separators
-    if (row <= 7 && col <= 7) return true;
-    if (row <= 7 && col >= moduleCount - 8) return true;
-    if (row >= moduleCount - 8 && col <= 7) return true;
-    // Timing patterns
-    if (row == 6 || col == 6) return true;
-    // Version >= 2 alignment pattern (5x5 at bottom-right)
-    if (moduleCount >= 25 &&
-        row >= moduleCount - 9 &&
-        row <= moduleCount - 5 &&
-        col >= moduleCount - 9 &&
-        col <= moduleCount - 5) {
-      return true;
-    }
-    return false;
-  }
-
-  double _sampleGrayscaleBlock(
-    img.Image image,
-    double centerX,
-    double centerY,
-    double halfRadius,
-  ) {
-    final minX = (centerX - halfRadius).floor().clamp(0, image.width - 1);
-    final maxX = (centerX + halfRadius).ceil().clamp(0, image.width - 1);
-    final minY = (centerY - halfRadius).floor().clamp(0, image.height - 1);
-    final maxY = (centerY + halfRadius).ceil().clamp(0, image.height - 1);
-
-    double sum = 0;
-    int count = 0;
-    for (int y = minY; y <= maxY; y++) {
-      for (int x = minX; x <= maxX; x++) {
-        final p = image.getPixel(x, y);
-        sum += 0.299 * p.r + 0.587 * p.g + 0.114 * p.b;
-        count++;
-      }
-    }
-    return count > 0 ? (sum / count) : 255.0;
-  }
-
   String _lookupExamLabel(int targetId) {
     for (final item in _allExams) {
       if (int.tryParse('${item['id']}') == targetId) {
@@ -1208,8 +1171,7 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
   /// Checks:
   /// 1. Explicit `CHECKMATE-EXAM-<id>` or `Exam ID: <id>` in OCR text / file name.
   /// 2. Explicit assessment title mismatch in uploaded answer sheet file name.
-  /// 3. Top-right QR code (`CHECKMATE-EXAM-<id>-SHEET-<n>` at logical 345..384, 13..52)
-  ///    against the selected assessment and all other assessments in [_allExams].
+  /// 3. Top-right QR code carrying the assessment and optional enrollment IDs.
 
   void _verifyAnswerSheetMatchesAssessment(
     Uint8List alignedImageBytes, {
@@ -1221,12 +1183,12 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
     if (expectedExamId == null) return;
 
     final expectedTitle = _examTitle();
-    _detectedQrSheetNumber = null;
+    _qrMatchedStudent = null;
 
     // 1. Check OCR text and file name for explicit exam IDs.
     final combinedText = <String>[
-      if (_fileName != null) _fileName!,
-      if (ocrText != null) ocrText,
+      ?_fileName,
+      ?ocrText,
     ].join(' ');
 
     final checkmateIdMatches = RegExp(
@@ -1328,8 +1290,6 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
       );
     }
 
-    final hints = DecodeHints()..put(DecodeHintType.tryHarder);
-
     String? qrPayload;
 
     try {
@@ -1357,7 +1317,7 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
       }
 
       // Attempt 2: Global histogram binarization
-      if (qrPayload == null || qrPayload!.isEmpty) {
+      if (qrPayload == null || qrPayload.isEmpty) {
         try {
           final bitmap = BinaryBitmap(GlobalHistogramBinarizer(source));
 
@@ -1384,7 +1344,7 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
     }
 
     final qrMatch = RegExp(
-      r'^CHECKMATE-EXAM-(\d+)-SHEET-(\d+)$',
+      r'^CHECKMATE-EXAM-(\d+)-SHEET-(\d+)(?:-C(\d+)-S(\d+))?$',
       caseSensitive: false,
     ).firstMatch(qrPayload);
 
@@ -1419,60 +1379,45 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
       );
     }
 
-    // 6. Save the decoded sheet number for student auto-matching.
-    _detectedQrSheetNumber = scannedSheetNumber;
+    // Legacy sheets carry no enrollment ID. The teacher verifies the roster choice.
+    if (qrMatch.group(3) == null) return;
+
+    final scannedClassId = int.tryParse(qrMatch.group(3)!);
+    final scannedStudentId = int.tryParse(qrMatch.group(4)!);
+    if (scannedClassId == null ||
+        scannedClassId < 1 ||
+        scannedStudentId == null ||
+        scannedStudentId < 1) {
+      throw Exception(
+        'The answer sheet QR code has invalid enrollment details.',
+      );
+    }
+
+    final expectedClassId = int.tryParse('${_exam?['class_id'] ?? ''}');
+    if (expectedClassId != null && scannedClassId != expectedClassId) {
+      throw Exception(
+        'This answer sheet belongs to a different section. '
+        'The scanner is set to ${_defaultExamSection()}.',
+      );
+    }
+
+    final student = _students.where((entry) {
+      final studentClass = entry['class'];
+      final classId = int.tryParse(
+        '${entry['class_id'] ?? (studentClass is Map ? studentClass['id'] : '')}',
+      );
+      return classId == scannedClassId &&
+          int.tryParse('${entry['id']}') == scannedStudentId;
+    }).firstOrNull;
+    if (student == null) {
+      throw Exception(
+        'The student on this sheet is no longer in the selected roster.',
+      );
+    }
+    _qrMatchedStudent = student;
   }
 
-  Map<String, dynamic>? _autoDetectStudent({String? ocrText}) {
-    if (_students.isEmpty) return null;
-
-    final haystacks = <String>[?_fileName, ?ocrText];
-    final combined = haystacks.join(' ').toUpperCase();
-
-    // 1. Check for QR-verified sheet number or CHECKMATE-EXAM-<id>-SHEET-<n>
-    if (_detectedQrSheetNumber != null) {
-      final qrIdx = _detectedQrSheetNumber! - 1;
-      if (qrIdx >= 0 && qrIdx < _students.length) {
-        return _students[qrIdx];
-      }
-    }
-    final sheetMatch = RegExp(
-      r'SHEET[-_\s]*(\d+)',
-      caseSensitive: false,
-    ).firstMatch(combined);
-    if (sheetMatch != null) {
-      final sheetIdx = (int.tryParse(sheetMatch.group(1)!) ?? 0) - 1;
-      if (sheetIdx >= 0 && sheetIdx < _students.length) {
-        return _students[sheetIdx];
-      }
-    }
-
-    // 2. Check for exact student_number match in filename or OCR text.
-    for (final st in _students) {
-      final snum = (st['student_number']?.toString() ?? '')
-          .trim()
-          .toUpperCase();
-      if (snum.length >= 4 && combined.contains(snum)) {
-        return st;
-      }
-    }
-
-    // 3. Check for student surname + first name in filename or OCR text.
-    for (final st in _students) {
-      final last = (st['last_name']?.toString() ?? '').trim().toUpperCase();
-      final first = (st['first_name']?.toString() ?? '').trim().toUpperCase();
-      if (last.length >= 3 &&
-          first.length >= 2 &&
-          combined.contains(last) &&
-          combined.contains(first)) {
-        return st;
-      }
-    }
-
-    return null;
-  }
-
-  Map<String, dynamic>? _matchEnrolledStudent({
+  JsonMap? _matchEnrolledStudent({
     int? selectedId,
     required String studentNumber,
     required String studentName,
@@ -1558,13 +1503,10 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
   }
 
   // ------------------------------------------------------------
-  // STEP 4: VERIFY STUDENT ANSWERS & SCANNING DETAILS MODAL
+  // STEP 4: VERIFY STUDENT ANSWERS & SCANNING DETAILS MODAL // UPDATED
   // ------------------------------------------------------------
 
-  Future<void> _verifyDetectedAnswers(
-    OMRProcessingResult rawResult, {
-    String? ocrText,
-  }) async {
+  Future<void> _verifyDetectedAnswers(OMRProcessingResult rawResult) async {
     setState(() => _phase = _ScanPhase.verifying);
     await _ensureExamAndStudentsLoaded();
     if (!mounted) return;
@@ -1594,18 +1536,12 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
     }
 
     final availableSections = _availableSections();
-    final autoMatched = draft != null
-        ? null
-        : _autoDetectStudent(ocrText: ocrText) ??
-              (_lastRecordedStudent == null && _students.length == 1
-                  ? _students.first
-                  : null);
-
+    final autoMatched = _qrMatchedStudent;
+    final sectionLocked =
+        (_exam?['selected_section']?.toString().trim() ?? '').isNotEmpty;
     int? selectedStudentId =
         draft?.selectedStudentId ??
         (autoMatched != null ? int.tryParse('${autoMatched['id']}') : null);
-    final bool autoDetectedHighConfidence =
-        draft?.autoDetectedHighConfidence ?? (autoMatched != null);
 
     String selectedSection =
         draft?.section ??
@@ -1682,8 +1618,10 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
 
     Widget buildModalBody(
       BuildContext modalContext,
-      void Function(void Function()) refresh,
-    ) {
+      StateSetter refresh,
+      BoxConstraints viewport, {
+      required bool keyboardOpen,
+    }) {
       final ocrNotice = _identificationOcrNotice;
       final unresolvedCount = rawResult.sections.asMap().entries.fold<int>(0, (
         total,
@@ -1763,7 +1701,7 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
       final rawDropdownStudents = sectionFilteredStudents.isNotEmpty
           ? sectionFilteredStudents
           : _students;
-      final dropdownStudents = <Map<String, dynamic>>[];
+      final dropdownStudents = <JsonMap>[];
       final seenStudentIds = <int>{};
       for (final st in rawDropdownStudents) {
         final sid = int.tryParse('${st['id']}');
@@ -1775,159 +1713,54 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
       final scrollHeader =
           isMobileSheet ||
           MediaQuery.sizeOf(modalContext).height < 720 ||
-          MediaQuery.viewInsetsOf(modalContext).bottom > 0;
-      final header = Container(
-        padding: scrollHeader
-            ? const EdgeInsets.fromLTRB(12, 12, 8, 12)
-            : const EdgeInsets.fromLTRB(24, 20, 20, 16),
-        decoration: const BoxDecoration(
-          color: CmTheme.surfaceWhite,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-          border: Border(bottom: BorderSide(color: CmTheme.lineBorder)),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  width: 42,
-                  height: 42,
-                  decoration: BoxDecoration(
-                    color: CmTheme.navy.withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const Icon(
-                    Icons.fact_check_outlined,
-                    color: CmTheme.navy,
-                    size: 22,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Verify Student Answers & Scanning Details',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
-                          color: CmTheme.navy,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        _examTitle(),
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: CmTheme.slateText,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                IconButton(
-                  onPressed: () => _closeDialog(modalContext, false),
-                  icon: const Icon(Icons.close, color: CmTheme.slateText),
-                  tooltip: 'Close',
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                if (_examSubjectDisplay().isNotEmpty)
-                  _buildHeaderChip(
-                    Icons.menu_book_outlined,
-                    _examSubjectDisplay(),
-                  ),
-                _buildHeaderChip(
-                  Icons.quiz_outlined,
-                  '$totalItems Items • ${_formatNum(liveScore.totalPoints)} pts',
-                ),
-                for (final sec in rawResult.sections)
-                  _buildHeaderChip(
-                    _sectionIcon(sec.sectionType),
-                    '${sec.sectionName} (${sec.questionCount})',
-                  ),
-              ],
-            ),
-            if (ocrNotice != null) ...[
-              const SizedBox(height: 12),
-              Text(
-                ocrNotice,
-                style: const TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w600,
-                  color: CmTheme.navy,
-                ),
-              ),
-            ],
-            if (unresolvedCount > 0) ...[
-              const SizedBox(height: 12),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 8,
-                ),
-                decoration: BoxDecoration(
-                  color: CmTheme.amberWarning.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: CmTheme.amberWarning.withValues(alpha: 0.5),
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.warning_amber_rounded,
-                      size: 18,
-                      color: CmTheme.amberWarning,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        '$unresolvedCount bubble detection(s) need manual review before recording.',
-                        style: const TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                          color: CmTheme.navy,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ],
-        ),
+          viewport.maxHeight < 540 ||
+          keyboardOpen ||
+          MediaQuery.textScalerOf(modalContext).scale(19) > 26 ||
+          rawResult.sections.length > 8;
+      final inset = viewport.maxWidth < 560 ? CmTheme.spaceMd : CmTheme.spaceXl;
+      final header = _buildVerificationHeader(
+        modalContext,
+        totalItems: totalItems,
+        totalPoints: liveScore.totalPoints,
+        sections: rawResult.sections,
+        ocrNotice: ocrNotice,
+        unresolvedCount: unresolvedCount,
+        scrollHeader: scrollHeader,
+        onClose: () => _closeDialog(modalContext, false),
       );
 
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (!scrollHeader) header,
-          // Scrollable Body: Student Details + Bubble Answer Verification
-          Expanded(
-            child: ColoredBox(
-              color: CmTheme.background,
+      return ColoredBox(
+        color: CmTheme.pageBackground(modalContext),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (!scrollHeader)
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: viewport.maxHeight * 0.42,
+                ),
+                child: SingleChildScrollView(primary: false, child: header),
+              )
+            else
+              const SizedBox.shrink(),
+            Expanded(
               child: ListView(
-                padding: const EdgeInsets.all(20),
+                padding: EdgeInsets.fromLTRB(
+                  inset,
+                  CmTheme.spaceMd,
+                  inset,
+                  CmTheme.spaceLg,
+                ),
                 children: [
-                  if (scrollHeader) ...[header, const SizedBox(height: 12)],
-                  // 1. STUDENT DETAILS SECTION
-                  Container(
-                    padding: const EdgeInsets.all(18),
-                    decoration: BoxDecoration(
-                      color: CmTheme.surfaceWhite,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: CmTheme.lineBorder),
-                    ),
+                  if (scrollHeader)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: CmTheme.spaceMd),
+                      child: header,
+                    )
+                  else
+                    const SizedBox.shrink(),
+                  _verificationCard(
+                    modalContext,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -1936,36 +1769,32 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
                           child: Wrap(
                             alignment: WrapAlignment.spaceBetween,
                             crossAxisAlignment: WrapCrossAlignment.center,
-                            spacing: 8,
-                            runSpacing: 6,
+                            spacing: CmTheme.spaceSm,
+                            runSpacing: CmTheme.spaceSm,
                             children: [
-                              const Row(
+                              Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Icon(
+                                  _verificationIcon(
+                                    modalContext,
                                     Icons.badge_outlined,
-                                    size: 20,
-                                    color: CmTheme.navy,
                                   ),
-                                  SizedBox(width: 8),
+                                  const SizedBox(width: CmTheme.spaceSm),
                                   Flexible(
                                     child: Text(
                                       'Student Details',
-                                      style: TextStyle(
-                                        fontSize: 15,
-                                        fontWeight: FontWeight.w700,
-                                        color: CmTheme.navy,
+                                      style: CmTheme.cardTitleStyle(
+                                        modalContext,
                                       ),
                                     ),
                                   ),
                                 ],
                               ),
                               _buildConfidencePill(
+                                modalContext,
                                 isConfident: matchedStudent != null,
-                                confidentText:
-                                    autoDetectedHighConfidence &&
-                                        matchedStudent != null
-                                    ? '96% Confident • Matched'
+                                confidentText: autoMatched != null
+                                    ? 'Matched to roster'
                                     : 'Matched in Section',
                                 warningText: _students.isEmpty
                                     ? 'No Roster Loaded'
@@ -1974,270 +1803,392 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
                             ],
                           ),
                         ),
-                        const SizedBox(height: 14),
+                        const SizedBox(height: CmTheme.spaceMd),
 
-                        // Quick Select from Enrolled Section Roster
-                        if (dropdownStudents.isNotEmpty) ...[
-                          DropdownButtonFormField<int>(
-                            key: ValueKey(
-                              'student-roster-dd-${seenStudentIds.contains(selectedStudentId) ? selectedStudentId : 0}-${dropdownStudents.length}',
-                            ),
-                            initialValue:
-                                seenStudentIds.contains(selectedStudentId)
-                                ? selectedStudentId
-                                : null,
-                            isExpanded: true,
-                            decoration: _modalInputDeco(
-                              label: 'Select Enrolled Student (Quick Fill)',
-                              hint: 'Choose student from section roster (LAST NAME, FIRST NAME)',
-                              prefixIcon: Icons.person_search_outlined,
-                            ),
-                            items: dropdownStudents.map((st) {
-                              final sid = int.tryParse('${st['id']}') ?? 0;
-                              final name = _formatStudentFullName(st);
-                              final snum =
-                                  st['student_number']?.toString() ?? '';
-                              final sec = _studentSectionName(st);
-                              return DropdownMenuItem<int>(
-                                value: sid,
-                                child: Text(
-                                  '$name ($snum)${sec.isNotEmpty ? ' • $sec' : ''}',
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 13.5,
-                                    fontWeight: FontWeight.w600,
-                                    color: CmTheme.navy,
+                        if (autoMatched != null)
+                          Builder(
+                            builder: (context) {
+                              final matchedName =
+                                  nameController.text.trim().isNotEmpty
+                                  ? nameController.text.trim()
+                                  : _formatStudentFullName(autoMatched);
+                              final matchedNumber =
+                                  numberController.text.trim().isNotEmpty
+                                  ? numberController.text.trim()
+                                  : (autoMatched['student_number']
+                                                ?.toString() ??
+                                            '')
+                                        .trim();
+                              final matchedSection =
+                                  sectionController.text.trim().isNotEmpty
+                                  ? sectionController.text.trim()
+                                  : _studentSectionName(autoMatched);
+                              final summary = [
+                                if (matchedName.isNotEmpty)
+                                  matchedNumber.isNotEmpty
+                                      ? '$matchedName ($matchedNumber)'
+                                      : matchedName,
+                                if (matchedSection.isNotEmpty) matchedSection,
+                              ].join(' • ');
+
+                              return Container(
+                                constraints: const BoxConstraints(
+                                  minHeight: kMinInteractiveDimension,
+                                ),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: CmTheme.spaceMd,
+                                  vertical: CmTheme.spaceSm,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: CmTheme.fieldFill(modalContext),
+                                  borderRadius: BorderRadius.circular(
+                                    CmTheme.radiusField,
+                                  ),
+                                  border: Border.all(
+                                    color: CmTheme.hairline(modalContext),
                                   ),
                                 ),
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      Icons.person_search_outlined,
+                                      size: 18,
+                                      color: CmTheme.mutedInk(modalContext),
+                                    ),
+                                    const SizedBox(width: CmTheme.spaceMd),
+                                    Expanded(
+                                      child: Text(
+                                        summary,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: CmTheme.verificationFieldStyle(
+                                          modalContext,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: CmTheme.spaceSm),
+                                    Icon(
+                                      Icons.lock_outline,
+                                      size: 16,
+                                      color: CmTheme.mutedInk(modalContext),
+                                    ),
+                                  ],
+                                ),
                               );
-                            }).toList(),
-                            onChanged: (int? sid) {
-                              if (sid == null) return;
-                              final found = _students.firstWhere(
-                                (s) => int.tryParse('${s['id']}') == sid,
-                                orElse: () => <String, dynamic>{},
-                              );
-                              if (found.isEmpty) return;
-                              refresh(() {
-                                selectedStudentId = sid;
-                                nameController.text = _formatStudentFullName(
-                                  found,
+                            },
+                          )
+                        else ...[
+                          // Quick Select from Enrolled Section Roster
+                          if (dropdownStudents.isNotEmpty) ...[
+                            Text(
+                              'Select Enrolled Student (Quick Fill)',
+                              style: CmTheme.partTitleStyle(modalContext),
+                            ),
+                            const SizedBox(height: CmTheme.spaceXs),
+                            DropdownButtonFormField<int>(
+                              key: ValueKey(
+                                'student-roster-dd-${seenStudentIds.contains(selectedStudentId) ? selectedStudentId : 0}-${dropdownStudents.length}',
+                              ),
+                              initialValue:
+                                  seenStudentIds.contains(selectedStudentId)
+                                  ? selectedStudentId
+                                  : null,
+                              isExpanded: true,
+                              isDense: true,
+                              itemHeight: null,
+                              dropdownColor: CmTheme.cardSurface(modalContext),
+                              iconEnabledColor: CmTheme.mutedInk(modalContext),
+                              iconDisabledColor: CmTheme.mutedInk(modalContext),
+                              decoration: _verificationInputDecoration(
+                                modalContext,
+                                hint:
+                                    'Choose student from section roster (LAST NAME, FIRST NAME)',
+                                prefixIcon: Icons.person_search_outlined,
+                              ),
+                              selectedItemBuilder: (context) =>
+                                  dropdownStudents.map((st) {
+                                    final name = _formatStudentFullName(st);
+                                    final snum =
+                                        st['student_number']?.toString() ?? '';
+                                    final sec = _studentSectionName(st);
+                                    return Align(
+                                      alignment: Alignment.centerLeft,
+                                      child: Text(
+                                        '$name ($snum)${sec.isNotEmpty ? ' • $sec' : ''}',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: CmTheme.verificationFieldStyle(
+                                          modalContext,
+                                        ),
+                                      ),
+                                    );
+                                  }).toList(),
+                              items: dropdownStudents.map((st) {
+                                final sid = int.tryParse('${st['id']}') ?? 0;
+                                final name = _formatStudentFullName(st);
+                                final snum =
+                                    st['student_number']?.toString() ?? '';
+                                final sec = _studentSectionName(st);
+                                return DropdownMenuItem<int>(
+                                  value: sid,
+                                  child: Text(
+                                    '$name ($snum)${sec.isNotEmpty ? ' • $sec' : ''}',
+                                    style: CmTheme.verificationFieldStyle(
+                                      modalContext,
+                                    ),
+                                  ),
                                 );
-                                numberController.text =
-                                    found['student_number']?.toString() ?? '';
-                                final sec = _studentSectionName(found);
-                                if (sec.isNotEmpty) {
-                                  selectedSection = sec;
-                                  sectionController.text = sec;
+                              }).toList(),
+                              onChanged: (int? sid) {
+                                if (sid == null) return;
+                                final found = _students.firstWhere(
+                                  (s) => int.tryParse('${s['id']}') == sid,
+                                  orElse: () => <String, dynamic>{},
+                                );
+                                if (found.isEmpty) return;
+                                refresh(() {
+                                  selectedStudentId = sid;
+                                  nameController.text = _formatStudentFullName(
+                                    found,
+                                  );
+                                  numberController.text =
+                                      found['student_number']?.toString() ?? '';
+                                  final sec = _studentSectionName(found);
+                                  if (sec.isNotEmpty) {
+                                    selectedSection = sec;
+                                    sectionController.text = sec;
+                                  }
+                                });
+                              },
+                            ),
+                            const SizedBox(height: CmTheme.spaceLg),
+                          ],
+
+                          // Student Name + Confidence Badge
+                          _buildFieldLabelWithConfidence(
+                            modalContext,
+                            label: 'Student Name (LAST NAME, FIRST NAME)',
+                            isConfident: nameConfident,
+                            confidentText: '95% Confident',
+                            warningText: 'Review Needed',
+                          ),
+                          const SizedBox(height: CmTheme.spaceXs),
+                          TextFormField(
+                            maxLines: 1,
+                            controller: nameController,
+                            cursorColor: CmTheme.brandColor(modalContext),
+                            inputFormatters: const [_UpperCaseFormatter()],
+                            style: CmTheme.verificationFieldStyle(modalContext),
+                            decoration: _verificationInputDecoration(
+                              modalContext,
+                              hint: 'SURNAME, FIRST NAME',
+                              prefixIcon: Icons.person_outline,
+                            ),
+                            onChanged: (v) {
+                              refresh(() {
+                                final matched = _matchEnrolledStudent(
+                                  selectedId: null,
+                                  studentNumber: numberController.text,
+                                  studentName: v,
+                                  sectionName: sectionController.text,
+                                );
+                                selectedStudentId = matched != null
+                                    ? int.tryParse('${matched['id']}')
+                                    : null;
+                                if (matched != null &&
+                                    numberController.text.trim().isEmpty) {
+                                  numberController.text =
+                                      matched['student_number']?.toString() ??
+                                      '';
                                 }
                               });
                             },
                           ),
-                          const SizedBox(height: 14),
-                        ],
 
-                        // Student Name + Confidence Badge
-                        _buildFieldLabelWithConfidence(
-                          label: 'Student Name (LAST NAME, FIRST NAME)',
-                          isConfident: nameConfident,
-                          confidentText: '95% Confident',
-                          warningText: 'Review Needed',
-                        ),
-                        const SizedBox(height: 6),
-                        TextFormField(
-                          controller: nameController,
-                          inputFormatters: const [_UpperCaseFormatter()],
-                          style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: CmTheme.navy,
-                          ),
-                          decoration: _modalInputDeco(
-                            hint: 'SURNAME, FIRST NAME',
-                            prefixIcon: Icons.person_outline,
-                          ),
-                          onChanged: (v) {
-                            refresh(() {
-                              final matched = _matchEnrolledStudent(
-                                selectedId: null,
-                                studentNumber: numberController.text,
-                                studentName: v,
-                                sectionName: sectionController.text,
-                              );
-                              selectedStudentId = matched != null
-                                  ? int.tryParse('${matched['id']}')
-                                  : null;
-                              if (matched != null &&
-                                  numberController.text.trim().isEmpty) {
-                                numberController.text =
-                                    matched['student_number']?.toString() ?? '';
-                              }
-                            });
-                          },
-                        ),
+                          const SizedBox(height: CmTheme.spaceLg),
 
-                        const SizedBox(height: 14),
-
-                        // Student Number + Section Row
-                        LayoutBuilder(
-                          builder: (context, box) {
-                            final wide = box.maxWidth >= 520;
-                            final numberField = Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                _buildFieldLabelWithConfidence(
-                                  label: 'Student Number / ID',
-                                  isConfident: numberConfident,
-                                  confidentText: '98% Confident',
-                                  warningText: 'Review Needed',
-                                ),
-                                const SizedBox(height: 6),
-                                TextFormField(
-                                  controller: numberController,
-                                  style: const TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w600,
-                                    color: CmTheme.navy,
+                          // Student Number + Section Row
+                          LayoutBuilder(
+                            builder: (context, box) {
+                              final labelScale =
+                                  MediaQuery.textScalerOf(context).scale(14) /
+                                  14;
+                              final wide =
+                                  box.maxWidth >= 520 * math.max(1, labelScale);
+                              final numberField = Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  _buildFieldLabelWithConfidence(
+                                    modalContext,
+                                    label: 'Student Number / ID',
+                                    isConfident: numberConfident,
+                                    confidentText: '98% Confident',
+                                    warningText: 'Review Needed',
                                   ),
-                                  decoration: _modalInputDeco(
-                                    hint: 'e.g. 02000416484',
-                                    prefixIcon: Icons.numbers_outlined,
-                                  ),
-                                  onChanged: (v) {
-                                    refresh(() {
-                                      final matched = _matchEnrolledStudent(
-                                        selectedId: null,
-                                        studentNumber: v,
-                                        studentName: nameController.text,
-                                        sectionName: sectionController.text,
-                                      );
-                                      if (matched != null) {
-                                        selectedStudentId = int.tryParse(
-                                          '${matched['id']}',
-                                        );
-                                        nameController.text =
-                                            _formatStudentFullName(matched);
-                                        final sec = _studentSectionName(
-                                          matched,
-                                        );
-                                        if (sec.isNotEmpty) {
-                                          selectedSection = sec;
-                                          sectionController.text = sec;
-                                        }
-                                      } else {
-                                        selectedStudentId = null;
-                                      }
-                                    });
-                                  },
-                                ),
-                              ],
-                            );
-
-                            final sectionField = Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                _buildFieldLabelWithConfidence(
-                                  label: 'Section',
-                                  isConfident: sectionConfident,
-                                  confidentText: '99% Confident',
-                                  warningText: 'Review Needed',
-                                ),
-                                const SizedBox(height: 6),
-                                if (availableSections.length > 1)
-                                  DropdownButtonFormField<String>(
-                                    key: ValueKey(
-                                      'section-dd-${availableSections.contains(selectedSection) ? selectedSection : availableSections.first}',
-                                    ),
-                                    initialValue:
-                                        availableSections.contains(
-                                          selectedSection,
-                                        )
-                                        ? selectedSection
-                                        : availableSections.first,
-                                    isExpanded: true,
-                                    decoration: _modalInputDeco(
-                                      hint: 'Select section',
-                                      prefixIcon: Icons.groups_outlined,
-                                    ),
-                                    items: availableSections
-                                        .map(
-                                          (sec) => DropdownMenuItem<String>(
-                                            value: sec,
-                                            child: Text(
-                                              sec,
-                                              style: const TextStyle(
-                                                fontSize: 14,
-                                                fontWeight: FontWeight.w600,
-                                                color: CmTheme.navy,
-                                              ),
-                                            ),
-                                          ),
-                                        )
-                                        .toList(),
-                                    onChanged: (val) {
-                                      if (val == null) return;
-                                      refresh(() {
-                                        selectedSection = val;
-                                        sectionController.text = val;
-                                      });
-                                    },
-                                  )
-                                else
+                                  const SizedBox(height: CmTheme.spaceXs),
                                   TextFormField(
-                                    controller: sectionController,
-                                    inputFormatters: const [
-                                      _UpperCaseFormatter(),
-                                    ],
-                                    style: const TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w600,
-                                      color: CmTheme.navy,
+                                    controller: numberController,
+                                    cursorColor: CmTheme.brandColor(
+                                      modalContext,
                                     ),
-                                    decoration: _modalInputDeco(
-                                      hint: 'e.g. BSIT31A',
-                                      prefixIcon: Icons.groups_outlined,
+                                    style: CmTheme.verificationFieldStyle(
+                                      modalContext,
+                                    ),
+                                    decoration: _verificationInputDecoration(
+                                      modalContext,
+                                      hint: 'e.g. 02000416484',
+                                      prefixIcon: Icons.numbers_outlined,
                                     ),
                                     onChanged: (v) {
                                       refresh(() {
-                                        selectedSection = v.trim();
+                                        final matched = _matchEnrolledStudent(
+                                          selectedId: null,
+                                          studentNumber: v,
+                                          studentName: nameController.text,
+                                          sectionName: sectionController.text,
+                                        );
+                                        if (matched != null) {
+                                          selectedStudentId = int.tryParse(
+                                            '${matched['id']}',
+                                          );
+                                          nameController.text =
+                                              _formatStudentFullName(matched);
+                                          final sec = _studentSectionName(
+                                            matched,
+                                          );
+                                          if (sec.isNotEmpty) {
+                                            selectedSection = sec;
+                                            sectionController.text = sec;
+                                          }
+                                        } else {
+                                          selectedStudentId = null;
+                                        }
                                       });
                                     },
                                   ),
-                              ],
-                            );
-
-                            if (wide) {
-                              return Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Expanded(child: numberField),
-                                  const SizedBox(width: 12),
-                                  Expanded(child: sectionField),
                                 ],
                               );
-                            }
-                            return Column(
-                              children: [
-                                numberField,
-                                const SizedBox(height: 14),
-                                sectionField,
-                              ],
-                            );
-                          },
-                        ),
+
+                              final sectionField = Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  _buildFieldLabelWithConfidence(
+                                    modalContext,
+                                    label: 'Section',
+                                    isConfident: sectionConfident,
+                                    confidentText: '99% Confident',
+                                    warningText: 'Review Needed',
+                                  ),
+                                  const SizedBox(height: CmTheme.spaceXs),
+                                  if (availableSections.length > 1)
+                                    DropdownButtonFormField<String>(
+                                      key: ValueKey(
+                                        'section-dd-${availableSections.contains(selectedSection) ? selectedSection : availableSections.first}',
+                                      ),
+                                      initialValue:
+                                          availableSections.contains(
+                                            selectedSection,
+                                          )
+                                          ? selectedSection
+                                          : availableSections.first,
+                                      isExpanded: true,
+                                      isDense: true,
+                                      itemHeight: null,
+                                      dropdownColor: CmTheme.cardSurface(
+                                        modalContext,
+                                      ),
+                                      iconEnabledColor: CmTheme.mutedInk(
+                                        modalContext,
+                                      ),
+                                      iconDisabledColor: CmTheme.mutedInk(
+                                        modalContext,
+                                      ),
+                                      decoration: _verificationInputDecoration(
+                                        modalContext,
+                                        hint: 'Select section',
+                                        prefixIcon: Icons.groups_outlined,
+                                      ),
+                                      items: availableSections
+                                          .map(
+                                            (sec) => DropdownMenuItem<String>(
+                                              value: sec,
+                                              child: Text(
+                                                sec,
+                                                style:
+                                                    CmTheme.verificationFieldStyle(
+                                                      modalContext,
+                                                    ),
+                                              ),
+                                            ),
+                                          )
+                                          .toList(),
+                                      onChanged: (val) {
+                                        if (val == null) return;
+                                        refresh(() {
+                                          selectedSection = val;
+                                          sectionController.text = val;
+                                        });
+                                      },
+                                    )
+                                  else
+                                    TextFormField(
+                                      readOnly: sectionLocked,
+                                      controller: sectionController,
+                                      cursorColor: CmTheme.brandColor(
+                                        modalContext,
+                                      ),
+                                      inputFormatters: const [
+                                        _UpperCaseFormatter(),
+                                      ],
+                                      style: CmTheme.verificationFieldStyle(
+                                        modalContext,
+                                      ),
+                                      decoration: _verificationInputDecoration(
+                                        modalContext,
+                                        readOnly: sectionLocked,
+                                        hint: 'e.g. BSIT31A',
+                                        prefixIcon: Icons.groups_outlined,
+                                      ),
+                                      onChanged: (v) {
+                                        refresh(() {
+                                          selectedSection = v.trim();
+                                        });
+                                      },
+                                    ),
+                                ],
+                              );
+
+                              if (wide) {
+                                return Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Expanded(child: numberField),
+                                    const SizedBox(width: CmTheme.spaceMd),
+                                    Expanded(child: sectionField),
+                                  ],
+                                );
+                              }
+                              return Column(
+                                children: [
+                                  numberField,
+                                  const SizedBox(height: CmTheme.spaceLg),
+                                  sectionField,
+                                ],
+                              );
+                            },
+                          ),
+                        ],
                       ],
                     ),
                   ),
-
-                  const SizedBox(height: 18),
-
-                  // 2. PART-BY-PART BUBBLE & IDENTIFICATION VERIFICATION
                   for (
                     var sectionIndex = 0;
                     sectionIndex < rawResult.sections.length;
                     sectionIndex++
                   ) ...[
+                    const SizedBox(height: CmTheme.spaceMd),
                     _buildSectionVerificationCard(
+                      modalContext,
                       sectionIndex: sectionIndex,
                       section: rawResult.sections[sectionIndex],
                       sourceSection: sectionIndex < widget.sections.length
@@ -2248,154 +2199,47 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
                       idControllers: idControllers,
                       refresh: refresh,
                     ),
-                    const SizedBox(height: 16),
                   ],
                 ],
               ),
             ),
-          ),
-
-          Container(
-            padding: isMobileSheet
-                ? const EdgeInsets.fromLTRB(12, 8, 12, 10)
-                : const EdgeInsets.fromLTRB(24, 14, 24, 18),
-            decoration: const BoxDecoration(
-              color: CmTheme.surfaceWhite,
-              border: Border(top: BorderSide(color: CmTheme.lineBorder)),
-              borderRadius: BorderRadius.vertical(bottom: Radius.circular(24)),
-            ),
-            child: SafeArea(
-              top: false,
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final compact = constraints.maxWidth < 530;
-                  final scoreSummary = Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Text(
-                        'Live Verified Score',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: CmTheme.slateText,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Wrap(
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        spacing: 8,
-                        children: [
-                          Text(
-                            '${_formatNum(liveScore.earnedPoints)} / ${_formatNum(liveScore.totalPoints)}',
-                            style: const TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w800,
-                              color: CmTheme.navy,
-                            ),
-                          ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: CmTheme.emeraldSuccess.withValues(
-                                alpha: 0.15,
-                              ),
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: Text(
-                              '${liveScore.percentage.round()}%',
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                color: CmTheme.navy,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  );
-                  final actions = OverflowBar(
-                    spacing: 8,
-                    overflowSpacing: 4,
-                    alignment: MainAxisAlignment.end,
-                    children: [
-                      TextButton(
-                        onPressed: () => _closeDialog(modalContext, false),
-                        style: TextButton.styleFrom(
-                          foregroundColor: CmTheme.slateText,
-                          padding: EdgeInsets.symmetric(
-                            horizontal: compact ? 10 : 16,
-                            vertical: 14,
-                          ),
-                        ),
-                        child: const Text(
-                          'Cancel',
-                          style: TextStyle(fontWeight: FontWeight.w600),
-                        ),
-                      ),
-                      FilledButton.icon(
-                        onPressed:
-                            unresolvedCount > 0 ||
-                                (_students.isNotEmpty && matchedStudent == null)
-                            ? null
-                            : () => _closeDialog(modalContext, true),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: CmTheme.navy,
-                          foregroundColor: CmTheme.surfaceWhite,
-                          disabledBackgroundColor: CmTheme.lineBorder,
-                          disabledForegroundColor: CmTheme.slateText,
-                          padding: EdgeInsets.symmetric(
-                            horizontal: compact ? 12 : 20,
-                            vertical: 15,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                        ),
-                        icon: const Icon(Icons.check_circle_outline, size: 18),
-                        label: const Text(
-                          'Confirm & Record Score',
-                          style: TextStyle(
-                            fontWeight: FontWeight.w700,
-                            fontSize: 14,
-                          ),
-                        ),
-                      ),
-                    ],
-                  );
-                  if (compact) {
-                    return Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        scoreSummary,
-                        const SizedBox(height: 4),
-                        actions,
-                      ],
-                    );
-                  }
-                  return Row(
-                    children: [
-                      Expanded(child: scoreSummary),
-                      Flexible(flex: 2, child: actions),
-                    ],
-                  );
-                },
+            ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: viewport.maxHeight * 0.56),
+              child: SingleChildScrollView(
+                primary: false,
+                reverse: true,
+                child: _buildVerificationFooter(
+                  modalContext,
+                  score: liveScore,
+                  onCancel: () => _closeDialog(modalContext, false),
+                  onConfirm:
+                      unresolvedCount > 0 ||
+                          ((_students.isNotEmpty || sectionLocked) &&
+                              matchedStudent == null)
+                      ? null
+                      : () => _closeDialog(modalContext, true),
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       );
     }
 
     Future<bool?>? reviewDismissed;
-    Widget reviewContents(BuildContext dialogContext) {
-      reviewDismissed = ModalRoute.of<bool>(dialogContext)?.completed;
-      return StatefulBuilder(builder: buildModalBody);
+    Widget reviewContents(BuildContext routeContext) {
+      reviewDismissed = ModalRoute.of<bool>(routeContext)?.completed;
+      final keyboardOpen = MediaQuery.viewInsetsOf(routeContext).bottom > 0;
+      return StatefulBuilder(
+        builder: (modalContext, refresh) => LayoutBuilder(
+          builder: (context, viewport) => buildModalBody(
+            modalContext,
+            refresh,
+            viewport,
+            keyboardOpen: keyboardOpen,
+          ),
+        ),
+      );
     }
 
     final bool? confirmed = isMobileSheet
@@ -2412,13 +2256,12 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
               ),
               child: FractionallySizedBox(
                 heightFactor: 0.94,
-                child: Container(
-                  decoration: const BoxDecoration(
-                    color: CmTheme.surfaceWhite,
-                    borderRadius: BorderRadius.vertical(
-                      top: Radius.circular(24),
-                    ),
+                child: Material(
+                  color: CmTheme.cardSurface(sheetContext),
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(CmTheme.radiusCard),
                   ),
+                  clipBehavior: Clip.antiAlias,
                   child: reviewContents(sheetContext),
                 ),
               ),
@@ -2428,15 +2271,15 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
             context: context,
             barrierDismissible: false,
             builder: (dialogContext) => Dialog(
-              backgroundColor: CmTheme.surfaceWhite,
+              backgroundColor: CmTheme.cardSurface(dialogContext),
               surfaceTintColor: CmTheme.transparent,
+              clipBehavior: Clip.antiAlias,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(24),
+                borderRadius: BorderRadius.circular(CmTheme.radiusCard),
               ),
-              insetPadding: const EdgeInsets.symmetric(
-                horizontal: 24,
-                vertical: 24,
-              ),
+              insetPadding: const EdgeInsets.all(CmTheme.space2xl),
+              // Apply keyboard insets before text fields scroll the caret into view.
+              insetAnimationDuration: Duration.zero,
               child: ConstrainedBox(
                 constraints: BoxConstraints(
                   maxWidth: 860,
@@ -2476,7 +2319,6 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
         studentName: finalName,
         studentNumber: finalNumber,
         section: finalSection,
-        autoDetectedHighConfidence: autoDetectedHighConfidence,
       );
     }
     if (confirmed != true) {
@@ -2520,7 +2362,7 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
   Future<void> _recordVerifiedScoreAndPrompt({
     required OMRProcessingResult verifiedOmr,
     required ScoringResult score,
-    required Map<String, dynamic>? matchedStudent,
+    required JsonMap? matchedStudent,
     required String studentName,
     required String studentNumber,
     required String sectionName,
@@ -2542,7 +2384,7 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
         : int.tryParse('${_exam?['class_id'] ?? ''}');
 
     // Build flat answers payload for POST /attempts.
-    final answersPayload = <Map<String, dynamic>>[];
+    final answersPayload = <JsonMap>[];
     for (var sIdx = 0; sIdx < score.sections.length; sIdx++) {
       final sec = score.sections[sIdx];
       for (final ans in sec.answers) {
@@ -2630,7 +2472,13 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
 
     if (!mounted) return;
     if (widget.isInline) {
+      final fromCamera = _cameFromCamera;
       _chooseAnother(next: _readyForNextSheet);
+
+      if (nextAction == 'scan_next') {
+        _nextScanAction = fromCamera ? _openCameraCapture : _pickImage;
+        return;
+      }
     }
 
     if (nextAction == 'view_subjects') {
@@ -2997,40 +2845,352 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
   }
 
   // ------------------------------------------------------------
-  // SECTION VERIFICATION CARD (BUBBLE RADIO TILES & IDENTIFICATION)
+  // VERIFICATION DIALOG PRESENTATION
   // ------------------------------------------------------------
 
-  Widget _buildSectionVerificationCard({
+  Widget _buildVerificationHeader(
+    BuildContext context, {
+    required int totalItems,
+    required num totalPoints,
+    required List<OMRSectionResult> sections,
+    required String? ocrNotice,
+    required int unresolvedCount,
+    required bool scrollHeader,
+    required VoidCallback onClose,
+  }) {
+    final subject = _examSubjectDisplay();
+    return Container(
+      padding: EdgeInsets.fromLTRB(
+        scrollHeader ? CmTheme.spaceLg : CmTheme.space2xl,
+        CmTheme.spaceLg,
+        CmTheme.spaceMd,
+        CmTheme.spaceLg,
+      ),
+      decoration: BoxDecoration(
+        color: CmTheme.cardSurface(context),
+        borderRadius: scrollHeader
+            ? BorderRadius.circular(CmTheme.radiusCard)
+            : null,
+        border: scrollHeader
+            ? Border.all(color: CmTheme.hairline(context))
+            : Border(bottom: BorderSide(color: CmTheme.hairline(context))),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _verificationIcon(context, Icons.fact_check_outlined, size: 42),
+              const SizedBox(width: CmTheme.spaceMd),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        'Verify Student Answers & Scanning Details',
+                        style: CmTheme.verificationTitleStyle(context),
+                      ),
+                    ),
+                    const SizedBox(height: CmTheme.spaceXs),
+                    Text(_examTitle(), style: CmTheme.bodyMutedStyle(context)),
+                  ],
+                ),
+              ),
+              const SizedBox(width: CmTheme.spaceXs),
+              IconButton(
+                onPressed: onClose,
+                tooltip: 'Close',
+                icon: Icon(Icons.close, color: CmTheme.mutedInk(context)),
+              ),
+            ],
+          ),
+          const SizedBox(height: CmTheme.spaceMd),
+          Wrap(
+            spacing: CmTheme.spaceSm,
+            runSpacing: CmTheme.spaceXs,
+            children: [
+              if (subject.isNotEmpty)
+                _verificationBadge(
+                  context,
+                  subject,
+                  icon: Icons.menu_book_outlined,
+                  outlined: true,
+                ),
+              _verificationBadge(
+                context,
+                '$totalItems Items • ${_formatNum(totalPoints)} pts',
+                icon: Icons.quiz_outlined,
+                outlined: true,
+              ),
+              for (final section in sections)
+                _verificationBadge(
+                  context,
+                  '${section.sectionName} (${section.questionCount})',
+                  icon: _sectionIcon(section.sectionType),
+                  outlined: true,
+                ),
+            ],
+          ),
+          if (ocrNotice != null) ...[
+            const SizedBox(height: CmTheme.spaceMd),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  Icons.info_outline,
+                  size: 17,
+                  color: CmTheme.mutedInk(context),
+                ),
+                const SizedBox(width: CmTheme.spaceSm),
+                Expanded(
+                  child: Text(
+                    ocrNotice,
+                    style: CmTheme.bodyMutedStyle(context),
+                  ),
+                ),
+              ],
+            ),
+          ],
+          if (unresolvedCount > 0) ...[
+            const SizedBox(height: CmTheme.spaceMd),
+            Semantics(
+              liveRegion: true,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: CmTheme.spaceMd,
+                  vertical: CmTheme.spaceSm,
+                ),
+                decoration: BoxDecoration(
+                  color: CmTheme.verificationWarningFill(context),
+                  borderRadius: BorderRadius.circular(CmTheme.radiusTile),
+                  border: Border.all(
+                    color: CmTheme.verificationWarningStroke(context),
+                  ),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      Icons.warning_amber_rounded,
+                      size: 18,
+                      color: CmTheme.verificationWarningInk(context),
+                    ),
+                    const SizedBox(width: CmTheme.spaceSm),
+                    Expanded(
+                      child: Text(
+                        '$unresolvedCount bubble detection(s) need manual review before recording.',
+                        style: CmTheme.calloutTextStyle(context).copyWith(
+                          color: CmTheme.verificationWarningInk(context),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildVerificationFooter(
+    BuildContext context, {
+    required ScoringResult score,
+    required VoidCallback onCancel,
+    required VoidCallback? onConfirm,
+  }) {
+    final scoreSummary = Semantics(
+      liveRegion: true,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Live Verified Score', style: CmTheme.trustLabelStyle(context)),
+          const SizedBox(height: CmTheme.spaceXxs),
+          Wrap(
+            spacing: CmTheme.spaceSm,
+            runSpacing: CmTheme.spaceXs,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                '${_formatNum(score.earnedPoints)} / ${_formatNum(score.totalPoints)}',
+                style: CmTheme.verificationScoreStyle(context),
+              ),
+              _verificationBadge(
+                context,
+                '${score.percentage.round()}%',
+                fill: CmTheme.successSoftFill(context),
+                ink: CmTheme.successPillInk(context),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+    final actions = OverflowBar(
+      alignment: MainAxisAlignment.end,
+      overflowAlignment: OverflowBarAlignment.end,
+      spacing: CmTheme.spaceSm,
+      overflowSpacing: CmTheme.spaceXs,
+      children: [
+        TextButton(
+          onPressed: onCancel,
+          style: TextButton.styleFrom(
+            foregroundColor: CmTheme.mutedInk(context),
+            textStyle: CmTheme.calloutButtonTextStyle(context),
+            minimumSize: const Size(0, kMinInteractiveDimension),
+            padding: const EdgeInsets.symmetric(horizontal: CmTheme.spaceMd),
+          ),
+          child: const Text('Cancel', textAlign: TextAlign.center),
+        ),
+        FilledButton(
+          onPressed: onConfirm,
+          style: CmTheme.scannerPrimaryButtonStyle(context).copyWith(
+            minimumSize: const WidgetStatePropertyAll(
+              Size(0, kMinInteractiveDimension),
+            ),
+            padding: const WidgetStatePropertyAll(
+              EdgeInsets.symmetric(
+                horizontal: CmTheme.spaceLg,
+                vertical: CmTheme.spaceSm,
+              ),
+            ),
+          ),
+          child: const Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.check_circle_outline, size: 18),
+              SizedBox(width: CmTheme.spaceSm),
+              Flexible(
+                child: Text(
+                  'Confirm & Record Score',
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: CmTheme.cardSurface(context),
+        border: Border(top: BorderSide(color: CmTheme.hairline(context))),
+      ),
+      child: SafeArea(
+        top: false,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+            final compact = constraints.maxWidth < 560 * math.max(1, scale);
+            return Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: compact ? CmTheme.spaceMd : CmTheme.space2xl,
+                vertical: CmTheme.spaceSm,
+              ),
+              child: compact
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        scoreSummary,
+                        const SizedBox(height: CmTheme.spaceXs),
+                        actions,
+                      ],
+                    )
+                  : Row(
+                      children: [
+                        Expanded(child: scoreSummary),
+                        const SizedBox(width: CmTheme.spaceLg),
+                        Flexible(flex: 2, child: actions),
+                      ],
+                    ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _verificationCard(BuildContext context, {required Widget child}) {
+    return Container(
+      padding: const EdgeInsets.all(CmTheme.spaceLg),
+      decoration: BoxDecoration(
+        color: CmTheme.cardSurface(context),
+        borderRadius: BorderRadius.circular(CmTheme.radiusCard),
+        border: Border.all(color: CmTheme.hairline(context)),
+        boxShadow: CmTheme.cardShadowFor(context),
+      ),
+      child: child,
+    );
+  }
+
+  Widget _verificationIcon(
+    BuildContext context,
+    IconData icon, {
+    double size = 34,
+  }) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: CmTheme.fieldFill(context),
+        borderRadius: BorderRadius.circular(CmTheme.radiusTile),
+      ),
+      child: Icon(icon, color: CmTheme.primaryInk(context), size: size * 0.53),
+    );
+  }
+
+  Widget _buildSectionVerificationCard(
+    BuildContext context, {
     required int sectionIndex,
     required OMRSectionResult section,
-    required Map<String, dynamic> sourceSection,
+    required JsonMap sourceSection,
     required Map<String, String> edits,
     required Set<String> overriddenKeys,
     required Map<String, TextEditingController> idControllers,
-    required void Function(void Function()) refresh,
+    required StateSetter refresh,
   }) {
-    final bool isMc = section.sectionType == 'multiple_choice';
-    final bool isTf = section.sectionType == 'true_false';
+    final isMc = section.sectionType == 'multiple_choice';
+    final isTf = section.sectionType == 'true_false';
     final List<String> options = isMc
         ? const ['A', 'B', 'C', 'D']
         : (isTf ? const ['T', 'F'] : const []);
 
-    final List<Map<String, dynamic>> sourceQuestions =
-        sourceSection['questions'] is List
-        ? (sourceSection['questions'] as List)
-              .whereType<Map>()
-              .map((q) => Map<String, dynamic>.from(q))
-              .toList()
-        : const <Map<String, dynamic>>[];
+    final rawQuestions = sourceSection['questions'];
+    final sourceQuestions = [
+      if (rawQuestions is List)
+        for (final q in rawQuestions)
+          if (q is Map) JsonMap.from(q),
+    ];
 
-    Map<String, dynamic>? findQuestion(int qNum) {
+    final hasAnyAnswerKey = sourceQuestions.any(
+      (q) => (q['correct_answer']?.toString() ?? '').trim().isNotEmpty,
+    );
+
+    JsonMap? findQuestion(int qNum) {
       for (final q in sourceQuestions) {
         if (int.tryParse('${q['question_number']}') == qNum) return q;
       }
       return null;
     }
 
-    Widget buildAnswerCard(OMRAnswer answer, {bool compact = false}) {
+    String? bubbleValue(String value) {
+      final normalized = value.trim().toUpperCase();
+      if (isTf) {
+        return switch (normalized) {
+          'T' || 'TRUE' => 'T',
+          'F' || 'FALSE' => 'F',
+          _ => null,
+        };
+      }
+      return options.contains(normalized) ? normalized : null;
+    }
+
+    Widget buildAnswerRow(OMRAnswer answer) {
       final key = '$sectionIndex:${answer.questionNumber}';
       final currentVal = (edits[key] ?? answer.answer).trim();
       final wasOverridden = overriddenKeys.contains(key);
@@ -3058,60 +3218,6 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
           ? 100
           : (answer.confidence * 100).round().clamp(0, 99);
 
-      final questionLabel = Container(
-        width: 36,
-        height: 28,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: CmTheme.surfaceWhite,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: CmTheme.lineBorder),
-        ),
-        child: Text(
-          'Q${answer.questionNumber}',
-          style: const TextStyle(
-            fontWeight: FontWeight.w700,
-            fontSize: 12.5,
-            color: CmTheme.navy,
-          ),
-        ),
-      );
-
-      final bubbleOptions = Wrap(
-        spacing: 8,
-        runSpacing: 6,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          for (final opt in options)
-            _BubbleOptionButton(
-              label: isTf ? (opt == 'T' ? 'T (True)' : 'F (False)') : opt,
-              selected:
-                  currentVal.toUpperCase() == opt ||
-                  (isTf &&
-                      ((opt == 'T' && currentVal.toUpperCase() == 'TRUE') ||
-                          (opt == 'F' && currentVal.toUpperCase() == 'FALSE'))),
-              isCorrectKey:
-                  expectedKey.isNotEmpty &&
-                  (expectedKey.toUpperCase() == opt ||
-                      (isTf &&
-                          ((opt == 'T' &&
-                                  expectedKey.toUpperCase() == 'TRUE') ||
-                              (opt == 'F' &&
-                                  expectedKey.toUpperCase() == 'FALSE')))),
-              onTap: () {
-                refresh(() {
-                  if (edits[key] == opt) {
-                    edits[key] = 'Unanswered';
-                  } else {
-                    edits[key] = opt;
-                  }
-                  overriddenKeys.add(key);
-                });
-              },
-            ),
-        ],
-      );
-
       final isOcrSuggestion =
           section.sectionType == 'identification' &&
           !wasOverridden &&
@@ -3120,6 +3226,7 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
           currentVal.isNotEmpty &&
           currentVal != 'Unanswered';
       final confidencePill = _buildItemConfidencePill(
+        context,
         isHighConfidence: isHighConfidence,
         isLowConfidence: isLowConfidence,
         wasOverridden: wasOverridden,
@@ -3127,456 +3234,348 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
         currentVal: isOcrSuggestion ? 'OCR · Review' : currentVal,
       );
 
-      return Container(
-        margin: const EdgeInsets.only(bottom: 10),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        decoration: BoxDecoration(
-          color: isLowConfidence
-              ? CmTheme.amberWarning.withValues(alpha: 0.06)
-              : CmTheme.background,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: isLowConfidence
-                ? CmTheme.amberWarning.withValues(alpha: 0.45)
-                : CmTheme.lineBorder,
+      final selectedOption = bubbleValue(currentVal);
+      final keyOption = bubbleValue(expectedKey);
+      final hasBubbles = options.isNotEmpty;
+      final questionLabel = Text(
+        'Q${answer.questionNumber}',
+        style: CmTheme.partTitleStyle(context),
+      );
+      final keyLabel = expectedKey.isEmpty
+          ? null
+          : Text(
+              'Answer Key: ${expectedKey.toUpperCase()}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: CmTheme.bodyMutedStyle(context),
+            );
+
+      // Identification rows keep stacked text input
+      if (!hasBubbles) {
+        return Container(
+          margin: const EdgeInsets.only(bottom: CmTheme.spaceSm),
+          padding: const EdgeInsets.symmetric(
+            horizontal: CmTheme.spaceMd,
+            vertical: CmTheme.spaceSm,
           ),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (compact) ...[
-              Wrap(
-                spacing: 8,
-                runSpacing: 6,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  questionLabel,
-                  FittedBox(fit: BoxFit.scaleDown, child: confidencePill),
-                ],
-              ),
-              const SizedBox(height: 6),
-              bubbleOptions,
-            ] else
+          decoration: BoxDecoration(
+            color: CmTheme.pageBackground(context),
+            borderRadius: BorderRadius.circular(CmTheme.radiusTile),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
               Row(
                 children: [
-                  questionLabel,
-                  const SizedBox(width: 10),
-                  if (section.sectionType != 'identification')
-                    Expanded(child: bubbleOptions)
-                  else
-                    Expanded(
-                      child: TextFormField(
-                        controller: idControllers[key],
-                        inputFormatters: const [_UpperCaseFormatter()],
-                        style: const TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w700,
-                          color: CmTheme.navy,
-                        ),
-                        decoration: InputDecoration(
-                          hintText: 'TYPE ANSWER IN CAPITAL LETTERS',
-                          hintStyle: const TextStyle(
-                            fontSize: 12,
-                            color: CmTheme.slateText,
-                          ),
-                          isDense: true,
-                          filled: true,
-                          fillColor: CmTheme.surfaceWhite,
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 10,
-                          ),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10),
-                            borderSide: const BorderSide(
-                              color: CmTheme.lineBorder,
-                            ),
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10),
-                            borderSide: const BorderSide(
-                              color: CmTheme.lineBorder,
-                            ),
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10),
-                            borderSide: const BorderSide(
-                              color: CmTheme.navy,
-                              width: 1.5,
-                            ),
-                          ),
-                        ),
-                        onChanged: (value) {
-                          refresh(() {
-                            edits[key] = value.trim().toUpperCase();
-                            overriddenKeys.add(key);
-                          });
-                        },
-                      ),
-                    ),
-                  const SizedBox(width: 8),
+                  Expanded(child: questionLabel),
+                  const SizedBox(width: CmTheme.spaceSm),
                   confidencePill,
                 ],
               ),
-            if (expectedKey.isNotEmpty) ...[
-              const SizedBox(height: 4),
-              Padding(
-                padding: EdgeInsets.only(left: compact ? 0 : 46),
-                child: Text(
-                  'Answer Key: ${expectedKey.toUpperCase()}',
-                  style: const TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w600,
-                    color: CmTheme.slateText,
-                  ),
+              const SizedBox(height: CmTheme.spaceSm),
+              TextFormField(
+                controller: idControllers[key],
+                inputFormatters: const [_UpperCaseFormatter()],
+                cursorColor: CmTheme.brandColor(context),
+                style: CmTheme.verificationFieldStyle(context),
+                decoration: _verificationInputDecoration(
+                  context,
+                  hint: 'TYPE ANSWER IN CAPITAL LETTERS',
                 ),
+                onChanged: (value) {
+                  refresh(() {
+                    edits[key] = value.trim().toUpperCase();
+                    overriddenKeys.add(key);
+                  });
+                },
               ),
+              if (keyLabel != null) ...[
+                const SizedBox(height: CmTheme.spaceXs),
+                keyLabel,
+              ],
             ],
-          ],
+          ),
+        );
+      }
+
+      // Multiple Choice & True/False: single-line row on desktop/tablet, 2-line fallback on narrow mobile
+      return Container(
+        margin: const EdgeInsets.only(bottom: CmTheme.spaceXs),
+        padding: const EdgeInsets.symmetric(
+          horizontal: CmTheme.spaceMd,
+          vertical: CmTheme.spaceSm,
+        ),
+        decoration: BoxDecoration(
+          color: CmTheme.pageBackground(context),
+          borderRadius: BorderRadius.circular(CmTheme.radiusTile),
+        ),
+        child: LayoutBuilder(
+          builder: (context, rowConstraints) {
+            final useSingleLine = rowConstraints.maxWidth >= 500;
+
+            final leftMeta = Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox(width: 34, child: questionLabel),
+                if (keyLabel != null) Flexible(child: keyLabel),
+              ],
+            );
+
+            final bubbles = Wrap(
+              spacing: CmTheme.spaceSm,
+              runSpacing: CmTheme.spaceXs,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                for (final opt in options)
+                  _BubbleOptionButton(
+                    label: opt,
+                    selected: selectedOption == opt,
+                    isCorrectKey: keyOption == opt,
+                    hasAnswerKey: keyOption != null,
+                    onTap: () {
+                      refresh(() {
+                        if (edits[key] == opt) {
+                          edits[key] = 'Unanswered';
+                        } else {
+                          edits[key] = opt;
+                        }
+                        overriddenKeys.add(key);
+                      });
+                    },
+                  ),
+              ],
+            );
+
+            if (useSingleLine) {
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  SizedBox(width: hasAnyAnswerKey ? 156 : 44, child: leftMeta),
+                  const SizedBox(width: CmTheme.spaceMd),
+                  Expanded(child: bubbles),
+                  const SizedBox(width: CmTheme.spaceSm),
+                  confidencePill,
+                ],
+              );
+            }
+
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(child: leftMeta),
+                    const SizedBox(width: CmTheme.spaceSm),
+                    confidencePill,
+                  ],
+                ),
+                const SizedBox(height: CmTheme.spaceSm),
+                bubbles,
+              ],
+            );
+          },
         ),
       );
     }
 
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: CmTheme.surfaceWhite,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: CmTheme.lineBorder),
-      ),
+    final answers = section.answers.toList();
+    if (isMc || isTf) {
+      answers.sort((a, b) => a.questionNumber.compareTo(b.questionNumber));
+    }
+
+    return _verificationCard(
+      context,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  color: CmTheme.navy.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(
-                  _sectionIcon(section.sectionType),
-                  size: 18,
-                  color: CmTheme.navy,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              spacing: CmTheme.spaceMd,
+              runSpacing: CmTheme.spaceSm,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
-                      section.sectionName,
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: CmTheme.navy,
-                      ),
+                    _verificationIcon(
+                      context,
+                      _sectionIcon(section.sectionType),
                     ),
-                    Text(
-                      _displaySectionType(section.sectionType),
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        color: CmTheme.slateText,
+                    const SizedBox(width: CmTheme.spaceSm),
+                    Flexible(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            section.sectionName,
+                            style: CmTheme.cardTitleStyle(context),
+                          ),
+                          Text(
+                            _displaySectionType(section.sectionType),
+                            style: CmTheme.partDetailStyle(context),
+                          ),
+                        ],
                       ),
                     ),
                   ],
                 ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  color: CmTheme.background,
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: CmTheme.lineBorder),
-                ),
-                child: Text(
-                  '${section.questionCount} items',
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: CmTheme.slateText,
-                  ),
-                ),
-              ),
-            ],
+                _verificationBadge(context, '${section.questionCount} items'),
+              ],
+            ),
           ),
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 12),
-            child: Divider(height: 1, color: CmTheme.lineBorder),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: CmTheme.spaceMd),
+            child: Divider(height: 1, color: CmTheme.hairline(context)),
           ),
-          if (isMc || isTf)
+          if (answers.isNotEmpty)
             LayoutBuilder(
               builder: (context, constraints) {
-                final answers = section.answers.toList()
-                  ..sort(
-                    (a, b) => a.questionNumber.compareTo(b.questionNumber),
-                  );
-                if (answers.isEmpty) return const SizedBox.shrink();
-
-                final platform = Theme.of(context).platform;
-                final isMobileOrTablet =
-                    platform == TargetPlatform.android ||
-                    platform == TargetPlatform.iOS ||
-                    MediaQuery.sizeOf(context).width < 1024;
-                final int columnCount;
-                if (section.questionCount <= 6) {
-                  columnCount = 1;
-                } else if (isMobileOrTablet || section.questionCount <= 10) {
-                  columnCount = 2;
-                } else {
-                  columnCount = 3;
-                }
-
-                const columnGap = 12.0;
-                final cardWidth =
-                    (constraints.maxWidth - (columnCount - 1) * columnGap) /
-                    columnCount;
-                final compact = cardWidth < 320;
+                const gap = CmTheme.spaceMd;
+                // Keep each bubble column wide enough for a single-line row.
+                const minColumnWidth = 520.0;
+                final columnCount = options.isEmpty || answers.length <= 6
+                    ? 1
+                    : ((constraints.maxWidth + gap) / (minColumnWidth + gap))
+                          .floor()
+                          .clamp(1, 2);
                 final rowsPerColumn = answers.length ~/ columnCount;
                 final extraRows = answers.length % columnCount;
 
-                return Stack(
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        for (
-                          var column = 0;
-                          column < columnCount;
-                          column++
-                        ) ...[
-                          if (column > 0) const SizedBox(width: columnGap),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                for (final answer
-                                    in answers
-                                        .skip(
-                                          column * rowsPerColumn +
-                                              math.min(column, extraRows),
-                                        )
-                                        .take(
-                                          rowsPerColumn +
-                                              (column < extraRows ? 1 : 0),
-                                        ))
-                                  buildAnswerCard(answer, compact: compact),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                    if (columnCount > 1)
-                      Positioned.fill(
-                        bottom: 10,
-                        child: IgnorePointer(
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              for (
-                                var column = 0;
-                                column < columnCount;
-                                column++
-                              ) ...[
-                                if (column > 0)
-                                  const VerticalDivider(
-                                    width: columnGap,
-                                    thickness: 1,
-                                    color: CmTheme.lineBorder,
-                                  ),
-                                const Expanded(child: SizedBox.shrink()),
-                              ],
-                            ],
-                          ),
+                    for (var column = 0; column < columnCount; column++) ...[
+                      if (column > 0) const SizedBox(width: gap),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            for (final answer
+                                in answers
+                                    .skip(
+                                      column * rowsPerColumn +
+                                          math.min(column, extraRows),
+                                    )
+                                    .take(
+                                      rowsPerColumn +
+                                          (column < extraRows ? 1 : 0),
+                                    ))
+                              buildAnswerRow(answer),
+                          ],
                         ),
                       ),
+                    ],
                   ],
                 );
               },
-            )
-          else
-            for (final answer in section.answers) buildAnswerCard(answer),
+            ),
         ],
       ),
     );
   }
 
-  Widget _buildItemConfidencePill({
+  Widget _buildItemConfidencePill(
+    BuildContext context, {
     required bool isHighConfidence,
     required bool isLowConfidence,
     required bool wasOverridden,
     required int confPct,
     required String currentVal,
   }) {
-    if (isLowConfidence) {
-      return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-        decoration: BoxDecoration(
-          color: CmTheme.amberWarning.withValues(alpha: 0.18),
-          borderRadius: BorderRadius.circular(999),
-        ),
-        child: const Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.warning_amber_rounded,
-              size: 14,
-              color: CmTheme.amberWarning,
-            ),
-            SizedBox(width: 4),
-            Text(
-              'Review Needed',
-              style: TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w700,
-                color: CmTheme.navy,
-              ),
-            ),
-          ],
-        ),
+    if (isLowConfidence || isHighConfidence) {
+      return _buildConfidencePill(
+        context,
+        isConfident: !isLowConfidence,
+        confidentText: wasOverridden ? 'Verified' : '$confPct% Confident',
+        warningText: 'Review Needed',
       );
     }
-
-    if (isHighConfidence) {
-      return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-        decoration: BoxDecoration(
-          color: CmTheme.emeraldSuccess.withValues(alpha: 0.15),
-          borderRadius: BorderRadius.circular(999),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(
-              Icons.check_circle,
-              size: 14,
-              color: CmTheme.emeraldSuccess,
-            ),
-            const SizedBox(width: 4),
-            Text(
-              wasOverridden ? 'Verified' : '$confPct% Confident',
-              style: const TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w700,
-                color: CmTheme.navy,
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: CmTheme.lineBorder,
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Text(
-        currentVal.isEmpty || currentVal == 'Unanswered'
-            ? 'Unanswered'
-            : currentVal,
-        style: const TextStyle(
-          fontSize: 11.5,
-          fontWeight: FontWeight.w600,
-          color: CmTheme.slateText,
-        ),
-      ),
+    return _verificationBadge(
+      context,
+      currentVal.isEmpty || currentVal == 'Unanswered'
+          ? 'Unanswered'
+          : currentVal,
     );
   }
 
-  Widget _buildFieldLabelWithConfidence({
+  Widget _buildFieldLabelWithConfidence(
+    BuildContext context, {
     required String label,
     required bool isConfident,
     required String confidentText,
     required String warningText,
   }) {
-    return Row(
-      children: [
-        Expanded(
-          child: Text(
-            label,
-            style: const TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w700,
-              color: CmTheme.navy,
-            ),
+    return SizedBox(
+      width: double.infinity,
+      child: Wrap(
+        spacing: CmTheme.spaceSm,
+        runSpacing: CmTheme.spaceXs,
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text(label, style: CmTheme.partTitleStyle(context)),
+          _buildConfidencePill(
+            context,
+            isConfident: isConfident,
+            confidentText: confidentText,
+            warningText: warningText,
           ),
-        ),
-        _buildConfidencePill(
-          isConfident: isConfident,
-          confidentText: confidentText,
-          warningText: warningText,
-        ),
-      ],
+        ],
+      ),
     );
   }
 
-  Widget _buildConfidencePill({
+  Widget _buildConfidencePill(
+    BuildContext context, {
     required bool isConfident,
     required String confidentText,
     required String warningText,
   }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: isConfident
-            ? CmTheme.emeraldSuccess.withValues(alpha: 0.14)
-            : CmTheme.amberWarning.withValues(alpha: 0.18),
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            isConfident ? Icons.check_circle : Icons.warning_amber_rounded,
-            size: 13,
-            color: CmTheme.navy,
-          ),
-          const SizedBox(width: 4),
-          Flexible(
-            child: Text(
-              isConfident ? confidentText : warningText,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                color: CmTheme.navy,
-              ),
-            ),
-          ),
-        ],
-      ),
+    return _verificationBadge(
+      context,
+      isConfident ? confidentText : warningText,
+      icon: isConfident ? Icons.check_circle : Icons.warning_amber_rounded,
+      fill: isConfident
+          ? CmTheme.successSoftFill(context)
+          : CmTheme.verificationWarningFill(context),
+      ink: isConfident
+          ? CmTheme.successPillInk(context)
+          : CmTheme.verificationWarningInk(context),
     );
   }
 
-  Widget _buildHeaderChip(IconData icon, String text) {
+  Widget _verificationBadge(
+    BuildContext context,
+    String text, {
+    IconData? icon,
+    Color? fill,
+    Color? ink,
+    bool outlined = false,
+  }) {
+    final foreground = ink ?? CmTheme.mutedInk(context);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      padding: const EdgeInsets.symmetric(
+        horizontal: CmTheme.spaceSm,
+        vertical: CmTheme.spaceXs,
+      ),
       decoration: BoxDecoration(
-        color: CmTheme.background,
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: CmTheme.lineBorder),
+        color: fill ?? CmTheme.fieldFill(context),
+        borderRadius: BorderRadius.circular(CmTheme.radiusPill),
+        border: outlined ? Border.all(color: CmTheme.hairline(context)) : null,
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 14, color: CmTheme.slateText),
-          const SizedBox(width: 5),
+          if (icon != null) ...[
+            Icon(icon, size: 14, color: foreground),
+            const SizedBox(width: CmTheme.spaceXs),
+          ],
           Flexible(
             child: Text(
               text,
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: CmTheme.slateText,
-              ),
+              style: CmTheme.metaChipStyle(context).copyWith(color: foreground),
             ),
           ),
         ],
@@ -3584,31 +3583,50 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
     );
   }
 
-  InputDecoration _modalInputDeco({
-    String? label,
-    String? hint,
-    required IconData prefixIcon,
+  InputDecoration _verificationInputDecoration(
+    BuildContext context, {
+    required String hint,
+    IconData? prefixIcon,
+    bool readOnly = false,
   }) {
+    final ink = CmTheme.mutedInk(context);
+    final border = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(CmTheme.radiusField),
+      borderSide: BorderSide(color: CmTheme.hairline(context)),
+    );
     return InputDecoration(
-      labelText: label,
       hintText: hint,
-      hintStyle: const TextStyle(fontSize: 13, color: CmTheme.slateText),
-      prefixIcon: Icon(prefixIcon, size: 18, color: CmTheme.slateText),
+      hintMaxLines: 1,
+      hintStyle: CmTheme.bodyMutedStyle(context),
+      prefixIcon: prefixIcon == null
+          ? null
+          : Icon(prefixIcon, size: 18, color: ink),
+      prefixIconConstraints: const BoxConstraints(
+        minWidth: 40,
+        minHeight: kMinInteractiveDimension,
+      ),
+      suffixIcon: readOnly
+          ? Icon(Icons.lock_outline, size: 16, color: ink)
+          : null,
+      suffixIconConstraints: const BoxConstraints(
+        minWidth: 40,
+        minHeight: kMinInteractiveDimension,
+      ),
       isDense: true,
       filled: true,
-      fillColor: CmTheme.background,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: CmTheme.lineBorder),
+      fillColor: readOnly
+          ? CmTheme.fieldFill(context)
+          : CmTheme.pageBackground(context),
+      constraints: const BoxConstraints(minHeight: kMinInteractiveDimension),
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: CmTheme.spaceMd,
+        vertical: CmTheme.spaceMd,
       ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: CmTheme.lineBorder),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: CmTheme.navy, width: 1.5),
+      border: border,
+      enabledBorder: border,
+      disabledBorder: border,
+      focusedBorder: border.copyWith(
+        borderSide: BorderSide(color: CmTheme.brandColor(context), width: 1.5),
       ),
     );
   }
@@ -3656,7 +3674,6 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
       _phase = next;
       _imageBytes = null;
       _processedImageBytes = null;
-      _omrDebugImageBytes = null;
       _detectedMarkers = null;
       _omrResult = null;
       _identificationOcrNotice = null;
@@ -3665,7 +3682,7 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
       _fileName = null;
       _cameFromCamera = false;
       _scanError = null;
-      _detectedQrSheetNumber = null;
+      _qrMatchedStudent = null;
       _verificationDraft = null;
     });
   }
@@ -4716,58 +4733,87 @@ class _BubbleOptionButton extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.isCorrectKey,
+    required this.hasAnswerKey,
     required this.onTap,
   });
 
   final String label;
   final bool selected;
   final bool isCorrectKey;
+  final bool hasAnswerKey;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final Color bg = selected ? CmTheme.navy : CmTheme.surfaceWhite;
-    final Color fg = selected ? CmTheme.surfaceWhite : CmTheme.navy;
-    final Color border = isCorrectKey
-        ? CmTheme.emeraldSuccess
-        : (selected ? CmTheme.navy : CmTheme.lineBorder);
+    final surface = CmTheme.cardSurface(context);
+    final neutralInk = CmTheme.primaryInk(context);
+    final (fill, stroke, ink, weight, status) = switch ((
+      selected,
+      isCorrectKey,
+      hasAnswerKey,
+    )) {
+      (true, true, _) => (
+        CmTheme.emeraldSuccess,
+        CmTheme.emeraldSuccess,
+        CmTheme.verificationCorrectFillInk,
+        1.5,
+        'Correct selection',
+      ),
+      (true, false, true) => (
+        CmTheme.redDanger,
+        CmTheme.redDanger,
+        CmTheme.verificationIncorrectFillInk,
+        1.5,
+        'Incorrect selection',
+      ),
+      (false, true, _) => (
+        surface,
+        CmTheme.emeraldSuccess,
+        CmTheme.verificationKeyInk(context),
+        3.0,
+        'Answer key',
+      ),
+      (true, false, false) => (
+        CmTheme.fieldFill(context),
+        neutralInk,
+        neutralInk,
+        2.5,
+        null,
+      ),
+      _ => (surface, CmTheme.hairline(context), neutralInk, 1.2, null),
+    };
+    final semanticLabel = switch (label) {
+      'T' => 'True',
+      'F' => 'False',
+      _ => label,
+    };
 
-    return Material(
-      color: bg,
-      borderRadius: BorderRadius.circular(999),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(999),
-        child: Container(
-          constraints: const BoxConstraints(minWidth: 40, minHeight: 36),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(color: border, width: selected ? 1.5 : 1.2),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                selected
-                    ? Icons.radio_button_checked
-                    : Icons.radio_button_unchecked,
-                size: 15,
-                color: selected ? CmTheme.surfaceWhite : CmTheme.slateText,
-              ),
-              const SizedBox(width: 5),
-              Flexible(
-                child: Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                    color: fg,
-                  ),
-                ),
-              ),
-            ],
+    return Semantics(
+      label: semanticLabel,
+      value: status,
+      selected: selected,
+      button: true,
+      onTap: onTap,
+      excludeSemantics: true,
+      child: TextButton(
+        onPressed: onTap,
+        clipBehavior: Clip.antiAlias,
+        style: TextButton.styleFrom(
+          backgroundColor: fill,
+          foregroundColor: ink,
+          minimumSize: Size.zero,
+          fixedSize: const Size.square(34),
+          padding: const EdgeInsets.all(CmTheme.spaceXxs),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          visualDensity: VisualDensity.compact,
+          shape: const CircleBorder(),
+          side: BorderSide(color: stroke, width: weight),
+        ),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            label,
+            style: CmTheme.verificationBubbleLetterStyle.copyWith(color: ink),
           ),
         ),
       ),

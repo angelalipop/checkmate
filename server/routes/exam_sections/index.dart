@@ -127,8 +127,7 @@ Future<Response> onRequest(RequestContext context) async {
           statusCode: 400,
           body: {
             'status': 'error',
-            'message':
-                'Section order must be at least 1',
+            'message': 'Section order must be at least 1',
           },
         );
       }
@@ -138,8 +137,7 @@ Future<Response> onRequest(RequestContext context) async {
           statusCode: 400,
           body: {
             'status': 'error',
-            'message':
-                'Default points cannot be negative',
+            'message': 'Default points cannot be negative',
           },
         );
       }

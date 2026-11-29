@@ -119,7 +119,8 @@ class MySubjectsService {
     for (final r in classes) {
       final classId = r[0]! as int;
       final semesterText = r[3]?.toString();
-      final key = '${r[5]}|${r[8]}|${r[4]}|${_semesterNo(semesterText)}|'
+      final key =
+          '${r[5]}|${r[8]}|${r[4]}|${_semesterNo(semesterText)}|'
           '${r[2]}';
 
       final card = cards.putIfAbsent(
@@ -274,12 +275,26 @@ class MySubjectsService {
     }
     final type = ExamValidator.toDatabaseAssessmentType(rawType);
     String? period;
-    try { period = GradingCalculator.validatePeriod(gradingPeriod, type); }
-    on ArgumentError catch(e) { throw MySubjectsException(e.message.toString()); }
-    if (!['builder','manual'].contains(creationMode)) throw MySubjectsException('Invalid creation mode.');
+    try {
+      period = GradingCalculator.validatePeriod(gradingPeriod, type);
+    } on ArgumentError catch (e) {
+      throw MySubjectsException(e.message.toString());
+    }
+    if (!['builder', 'manual'].contains(creationMode))
+      throw MySubjectsException('Invalid creation mode.');
     final manual = creationMode == 'manual';
-    if (manual && (!['performance_task','laboratory'].contains(type) || period == null || maximumScore == null || !maximumScore.isFinite || maximumScore <= 0 || maximumScore > 9999999999.99 || (maximumScore * 100 - (maximumScore * 100).round()).abs() > 0.000001)) {
-      throw MySubjectsException('Manual PT/LAB columns need a period and positive maximum score with at most two decimal places.');
+    if (manual &&
+        (!['performance_task', 'laboratory'].contains(type) ||
+            period == null ||
+            maximumScore == null ||
+            !maximumScore.isFinite ||
+            maximumScore <= 0 ||
+            maximumScore > 9999999999.99 ||
+            (maximumScore * 100 - (maximumScore * 100).round()).abs() >
+                0.000001)) {
+      throw MySubjectsException(
+        'Manual PT/LAB columns need a period and positive maximum score with at most two decimal places.',
+      );
     }
     if (ids.isEmpty) {
       throw MySubjectsException('Choose at least one section.');
@@ -374,8 +389,14 @@ class MySubjectsService {
       throw MySubjectsException('Too many sections selected.');
     }
 
-    final modeCheck = await Database.pool.execute(Sql.named('SELECT creation_mode FROM exams WHERE id = @id'), parameters: {'id': examId});
-    if (modeCheck.isNotEmpty && modeCheck.first[0] == 'manual') throw MySubjectsException('Manual-only assessments do not use publishing.');
+    final modeCheck = await Database.pool.execute(
+      Sql.named('SELECT creation_mode FROM exams WHERE id = @id'),
+      parameters: {'id': examId},
+    );
+    if (modeCheck.isNotEmpty && modeCheck.first[0] == 'manual')
+      throw MySubjectsException(
+        'Manual-only assessments do not use publishing.',
+      );
     final targetSubjects = await _ownedClassSubjects(teacherId, ids);
     if (targetSubjects.toSet().length != 1) {
       throw MySubjectsException(
@@ -558,24 +579,37 @@ class MySubjectsService {
       };
     }).toList();
 
-    final counters = <String,int>{};
+    final counters = <String, int>{};
     for (final a in assessments) {
-      final prefix = switch(a['assessment_type']) {
+      final prefix = switch (a['assessment_type']) {
         'quiz' || 'short_quiz' || 'long_quiz' => 'Q',
-        'performance_task' => 'PT', 'laboratory' => 'LAB',
-        'prelim' || 'midterm' || 'prefinal' || 'pre_finals' || 'final' || 'finals' => 'EX', _ => 'U',
+        'performance_task' => 'PT',
+        'laboratory' => 'LAB',
+        'prelim' ||
+        'midterm' ||
+        'prefinal' ||
+        'pre_finals' ||
+        'final' ||
+        'finals' => 'EX',
+        _ => 'U',
       };
       final key = '${a['grading_period']}|$prefix';
       counters[key] = (counters[key] ?? 0) + 1;
       a['column_label'] = '$prefix${counters[key]}';
-      a['requires_classification'] = a['grading_period'] == null || a['grading_category'] == null;
+      a['requires_classification'] =
+          a['grading_period'] == null || a['grading_category'] == null;
     }
     final preferences = await gradingPreferences(teacherId, classId);
-    final manualRows = await Database.pool.execute(Sql.named('''
+    final manualRows = await Database.pool.execute(
+      Sql.named('''
       SELECT m.exam_id, m.student_id, m.score FROM assessment_manual_scores m
       JOIN students st ON st.id = m.student_id WHERE st.class_id = @class_id
-    '''), parameters: {'class_id':classId});
-    final manualScores = {for (final r in manualRows) '${r[1]}|${r[0]}': _num(r[2])};
+    '''),
+      parameters: {'class_id': classId},
+    );
+    final manualScores = {
+      for (final r in manualRows) '${r[1]}|${r[0]}': _num(r[2]),
+    };
     final examIds = assessments.map((a) => a['id']! as int).toList();
 
     // Latest attempt per (student, exam_id) for this class using the actual
@@ -713,8 +747,9 @@ class MySubjectsService {
         };
       }).toList();
 
-      final averagePercentage =
-          (completedCount > 0 && maxSum > 0) ? (earnedSum / maxSum) * 100.0 : null;
+      final averagePercentage = (completedCount > 0 && maxSum > 0)
+          ? (earnedSum / maxSum) * 100.0
+          : null;
 
       return {
         'id': sid,
@@ -722,7 +757,8 @@ class MySubjectsService {
         'first_name': s[2],
         'last_name': s[3],
         'section': sectionName,
-        'average_percentage': averagePercentage, // Retained for legacy clients only.
+        'average_percentage':
+            averagePercentage, // Retained for legacy clients only.
         'grading': GradingCalculator.student(assessments, cells, preferences),
         'cells': cells,
       };
@@ -750,12 +786,28 @@ class MySubjectsService {
 
     final target = await _scoreTarget(teacherId, classId, examId, studentId);
     if (target['creation_mode'] == 'manual') {
-      await saveManualScore(teacherId:teacherId, classId:classId, examId:examId, studentId:studentId, score:null);
+      await saveManualScore(
+        teacherId: teacherId,
+        classId: classId,
+        examId: examId,
+        studentId: studentId,
+        score: null,
+      );
       return;
     }
     if (attemptId != null) {
-      final owned = await Database.pool.execute(Sql.named("SELECT a.id FROM exam_attempts a JOIN students st ON st.id=a.student_id JOIN students target ON target.id=@student_id WHERE a.id=@attempt_id AND a.exam_id=@exam_id AND LOWER(BTRIM(st.student_number))=LOWER(BTRIM(target.student_number))"), parameters:{'student_id':studentId,'attempt_id':attemptId,'exam_id':examId});
-      if (owned.isEmpty) throw MySubjectsException('Score not found.',statusCode:404);
+      final owned = await Database.pool.execute(
+        Sql.named(
+          "SELECT a.id FROM exam_attempts a JOIN students st ON st.id=a.student_id JOIN students target ON target.id=@student_id WHERE a.id=@attempt_id AND a.exam_id=@exam_id AND LOWER(BTRIM(st.student_number))=LOWER(BTRIM(target.student_number))",
+        ),
+        parameters: {
+          'student_id': studentId,
+          'attempt_id': attemptId,
+          'exam_id': examId,
+        },
+      );
+      if (owned.isEmpty)
+        throw MySubjectsException('Score not found.', statusCode: 404);
     }
     await Database.pool.runTx((tx) async {
       if (attemptId != null && attemptId > 0) {
@@ -856,6 +908,7 @@ class MySubjectsService {
       );
     }
   }
+
   static Future<Map<String, dynamic>> _scoreTarget(
     int teacherId,
     int classId,
@@ -976,5 +1029,4 @@ class MySubjectsService {
     );
     return weights;
   }
-
 }

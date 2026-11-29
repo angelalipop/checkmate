@@ -78,26 +78,26 @@ class ScoringService {
     double totalPoints = 0;
     double earnedPoints = 0;
 
-    for (int sectionIndex = 0;
-        sectionIndex < omrResult.sections.length;
-        sectionIndex++) {
+    for (
+      int sectionIndex = 0;
+      sectionIndex < omrResult.sections.length;
+      sectionIndex++
+    ) {
       final OMRSectionResult omrSection = omrResult.sections[sectionIndex];
 
       final Map<String, dynamic> sectionData = sectionIndex < sections.length
           ? sections[sectionIndex]
           : <String, dynamic>{};
 
-      final int? sectionId = int.tryParse(
-        sectionData['id']?.toString() ?? '',
-      );
+      final int? sectionId = int.tryParse(sectionData['id']?.toString() ?? '');
 
       final dynamic rawQuestions = sectionData['questions'];
 
       final List<Map<String, dynamic>> questions = rawQuestions is List
           ? rawQuestions
-              .whereType<Map>()
-              .map((question) => Map<String, dynamic>.from(question))
-              .toList()
+                .whereType<Map>()
+                .map((question) => Map<String, dynamic>.from(question))
+                .toList()
           : <Map<String, dynamic>>[];
 
       final List<ScoredAnswer> scoredAnswers = [];
@@ -115,9 +115,7 @@ class ScoringService {
           continue;
         }
 
-        final int? questionId = int.tryParse(
-          question['id']?.toString() ?? '',
-        );
+        final int? questionId = int.tryParse(question['id']?.toString() ?? '');
 
         final String studentValue = _normalizeAnswer(
           studentAnswer.answer,
@@ -147,13 +145,15 @@ class ScoringService {
           question['points'] ?? sectionData['default_points'],
         );
 
-        final bool answered = studentValue.isNotEmpty &&
+        final bool answered =
+            studentValue.isNotEmpty &&
             studentValue != 'UNANSWERED' &&
             studentValue != 'AMBIGUOUS' &&
             studentValue != 'MULTIPLE' &&
             studentValue != 'OCR PENDING';
 
-        final bool isCorrect = answered &&
+        final bool isCorrect =
+            answered &&
             acceptableValues.isNotEmpty &&
             acceptableValues.contains(studentValue);
 
@@ -201,8 +201,9 @@ class ScoringService {
       );
     }
 
-    final double percentage =
-        totalPoints > 0 ? (earnedPoints / totalPoints) * 100 : 0;
+    final double percentage = totalPoints > 0
+        ? (earnedPoints / totalPoints) * 100
+        : 0;
 
     return ScoringResult(
       totalQuestions: totalQuestions,

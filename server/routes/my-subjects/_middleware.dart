@@ -8,7 +8,7 @@ Middleware _teacherOnly() {
       final user = context.read<Map<String, dynamic>>();
       final role = user['role']?.toString();
       print('MY-SUBJECTS MIDDLEWARE PATH: ${context.request.uri.path}');
-  print('MY-SUBJECTS MIDDLEWARE ROLE: $role');
+      print('MY-SUBJECTS MIDDLEWARE ROLE: $role');
 
       // Administrators may access the exam-results email endpoint.
       final isAdminEmailRequest =

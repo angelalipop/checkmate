@@ -13,8 +13,11 @@ Future<Response> onRequest(RequestContext context) async {
   try {
     switch (context.request.method) {
       case HttpMethod.get:
-        final excludeSection =
-            context.request.uri.queryParameters['exclude_section']?.trim();
+        final excludeSection = context
+            .request
+            .uri
+            .queryParameters['exclude_section']
+            ?.trim();
 
         if (excludeSection != null && excludeSection.isNotEmpty) {
           final conflicts = await StudentService.getDifferentSectionStudents(
@@ -29,17 +32,13 @@ Future<Response> onRequest(RequestContext context) async {
           );
         }
 
-        final classIdText =
-            context.request.uri.queryParameters['class_id'];
+        final classIdText = context.request.uri.queryParameters['class_id'];
 
-        final classId = classIdText == null ||
-                classIdText.isEmpty
+        final classId = classIdText == null || classIdText.isEmpty
             ? null
             : int.tryParse(classIdText);
 
-        if (classIdText != null &&
-            classIdText.isNotEmpty &&
-            classId == null) {
+        if (classIdText != null && classIdText.isNotEmpty && classId == null) {
           return Response.json(
             statusCode: 400,
             body: {
@@ -79,17 +78,13 @@ Future<Response> onRequest(RequestContext context) async {
           body['class_id']?.toString() ?? '',
         );
 
-        final studentNumber =
-            body['student_number']?.toString().trim();
+        final studentNumber = body['student_number']?.toString().trim();
 
-        final firstName =
-            body['first_name']?.toString().trim();
+        final firstName = body['first_name']?.toString().trim();
 
-        final lastName =
-            body['last_name']?.toString().trim();
+        final lastName = body['last_name']?.toString().trim();
 
-        final email =
-            body['email']?.toString().trim();
+        final email = body['email']?.toString().trim();
 
         if (classId == null) {
           return Response.json(
@@ -101,8 +96,7 @@ Future<Response> onRequest(RequestContext context) async {
           );
         }
 
-        if (studentNumber == null ||
-            studentNumber.isEmpty) {
+        if (studentNumber == null || studentNumber.isEmpty) {
           return Response.json(
             statusCode: 400,
             body: {
@@ -112,8 +106,7 @@ Future<Response> onRequest(RequestContext context) async {
           );
         }
 
-        if (firstName == null ||
-            firstName.isEmpty) {
+        if (firstName == null || firstName.isEmpty) {
           return Response.json(
             statusCode: 400,
             body: {
@@ -123,8 +116,7 @@ Future<Response> onRequest(RequestContext context) async {
           );
         }
 
-        if (lastName == null ||
-            lastName.isEmpty) {
+        if (lastName == null || lastName.isEmpty) {
           return Response.json(
             statusCode: 400,
             body: {

@@ -71,9 +71,9 @@ Future<Response> onRequest(
       final defaultPoints = body['default_points'] is num
           ? body['default_points'] as num
           : num.tryParse(
-              body['default_points']?.toString() ?? '',
-            ) ??
-            1;
+                  body['default_points']?.toString() ?? '',
+                ) ??
+                1;
 
       const validQuestionTypes = {
         'identification',

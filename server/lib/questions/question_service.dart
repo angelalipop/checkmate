@@ -63,8 +63,8 @@ class QuestionService {
       final rawCorrect = row[6]?.toString();
       final normalizedCorrect =
           (rawCorrect != null && qType == 'identification')
-              ? rawCorrect.trim().toUpperCase()
-              : rawCorrect;
+          ? rawCorrect.trim().toUpperCase()
+          : rawCorrect;
       return {
         'id': row[0],
         'section_id': row[1],
@@ -116,8 +116,8 @@ class QuestionService {
       String? normalizedAnswer = (correctAnswer?.trim().isEmpty ?? true)
           ? null
           : correctAnswer!.trim();
-      final answerKeyOnly = secRows.isNotEmpty &&
-          secRows.first[1] == 'answer_key';
+      final answerKeyOnly =
+          secRows.isNotEmpty && secRows.first[1] == 'answer_key';
       if (answerKeyOnly) {
         if (secRows.first[2] != 'draft') {
           throw ArgumentError('Answer keys can only be added to draft exams.');
@@ -187,7 +187,9 @@ class QuestionService {
           'question_number': effectiveNumber,
           'question_text': answerKeyOnly ? '' : questionText.trim(),
           'points': points,
-          'choices': answerKeyOnly || choices == null ? null : jsonEncode(choices),
+          'choices': answerKeyOnly || choices == null
+              ? null
+              : jsonEncode(choices),
           'correct_answer': normalizedAnswer,
         },
       );
@@ -306,7 +308,8 @@ class QuestionService {
           throw Exception('Target section does not belong to this exam.');
         }
         effectiveType =
-            targetSec.first[1]?.toString().trim().toLowerCase() ?? effectiveType;
+            targetSec.first[1]?.toString().trim().toLowerCase() ??
+            effectiveType;
 
         final maxNoRows = await tx.execute(
           Sql.named('''
@@ -360,7 +363,9 @@ class QuestionService {
           'question_number': newQuestionNumber,
           'question_text': answerKeyOnly ? '' : questionText.trim(),
           'points': points,
-          'choices': answerKeyOnly || choices == null ? null : jsonEncode(choices),
+          'choices': answerKeyOnly || choices == null
+              ? null
+              : jsonEncode(choices),
           'correct_answer': normalizedAnswer,
         },
       );

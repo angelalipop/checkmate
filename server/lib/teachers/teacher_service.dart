@@ -49,8 +49,9 @@ class TeacherService {
       }
 
       final subjectId = int.tryParse(item['subject_id']?.toString() ?? '');
-      final academicSubjectId =
-          int.tryParse(item['academic_subject_id']?.toString() ?? '');
+      final academicSubjectId = int.tryParse(
+        item['academic_subject_id']?.toString() ?? '',
+      );
       final section = item['section']?.toString().trim() ?? '';
 
       if (subjectId == null && academicSubjectId == null) {
@@ -318,14 +319,16 @@ class TeacherService {
     for (final item in items) {
       // Settle which subjects row this assignment uses, then de-duplicate
       // on teacher + subject + section + term.
-      final subjectId = item.subjectId ??
+      final subjectId =
+          item.subjectId ??
           (await _legacySubjectFor(
             session,
             item.academicSubjectId!,
             create: true,
           ))!;
 
-      final dedupeKey = '$subjectId|${item.section.toLowerCase()}|'
+      final dedupeKey =
+          '$subjectId|${item.section.toLowerCase()}|'
           '${item.schoolYear}|${item.semester}';
       if (!seen.add(dedupeKey)) continue;
 
@@ -392,7 +395,8 @@ class TeacherService {
           parameters: {
             'section': item.section,
             'school_year': item.schoolYear,
-            'semester': int.tryParse(
+            'semester':
+                int.tryParse(
                   RegExp(r'^\d').firstMatch(item.semester.trim())?.group(0) ??
                       '',
                 ) ??
@@ -489,8 +493,9 @@ class TeacherService {
 
   // Allocate a unique, non-reusable ID within the current database year.
   // Requires migration 005. A row-level lock in the upsert serializes callers.
-static Future<String> _allocateTeacherId(Session tx) async {
-  final rows = await tx.execute(Sql.named('''
+  static Future<String> _allocateTeacherId(Session tx) async {
+    final rows = await tx.execute(
+      Sql.named('''
     INSERT INTO teacher_id_counters (year, last_number)
     VALUES (
       EXTRACT(YEAR FROM CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Manila')::INT,
@@ -500,19 +505,20 @@ static Future<String> _allocateTeacherId(Session tx) async {
       SET last_number = teacher_id_counters.last_number + 1
       WHERE teacher_id_counters.last_number < 9999
     RETURNING year, last_number
-  '''));
-
-  if (rows.isEmpty) {
-    throw TeacherException(
-      'Teacher ID limit reached for the current year.',
+  '''),
     );
+
+    if (rows.isEmpty) {
+      throw TeacherException(
+        'Teacher ID limit reached for the current year.',
+      );
+    }
+
+    final year = (rows.first[0]! as num).toInt();
+    final number = (rows.first[1]! as num).toInt();
+
+    return 'CM-$year-${number.toString().padLeft(4, '0')}';
   }
-
-  final year = (rows.first[0]! as num).toInt();
-  final number = (rows.first[1]! as num).toInt();
-
-  return 'CM-$year-${number.toString().padLeft(4, '0')}';
-}
 
   // ---------------------------------------------------------------
   // Password generation (server-side, cryptographically secure)

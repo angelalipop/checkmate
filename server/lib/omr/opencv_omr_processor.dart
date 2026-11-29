@@ -7,19 +7,17 @@ import 'package:dartcv4/dartcv.dart' as cv;
 import 'package:server/omr/answer_sheet_layout.dart';
 
 class OpenCVBubbleMeasurement {
-
   const OpenCVBubbleMeasurement({required this.label, required this.fillRatio});
   final String label;
   final double fillRatio;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'label': label,
-        'fillRatio': fillRatio,
-      };
+    'label': label,
+    'fillRatio': fillRatio,
+  };
 }
 
 class OpenCVQuestionMeasurement {
-
   const OpenCVQuestionMeasurement({
     required this.questionNumber,
     required this.bubbles,
@@ -28,13 +26,12 @@ class OpenCVQuestionMeasurement {
   final List<OpenCVBubbleMeasurement> bubbles;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'questionNumber': questionNumber,
-        'bubbles': bubbles.map((bubble) => bubble.toJson()).toList(),
-      };
+    'questionNumber': questionNumber,
+    'bubbles': bubbles.map((bubble) => bubble.toJson()).toList(),
+  };
 }
 
 class OpenCVSectionMeasurement {
-
   const OpenCVSectionMeasurement({
     required this.sectionName,
     required this.sectionType,
@@ -45,14 +42,13 @@ class OpenCVSectionMeasurement {
   final List<OpenCVQuestionMeasurement> questions;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'sectionName': sectionName,
-        'sectionType': sectionType,
-        'questions': questions.map((question) => question.toJson()).toList(),
-      };
+    'sectionName': sectionName,
+    'sectionType': sectionType,
+    'questions': questions.map((question) => question.toJson()).toList(),
+  };
 }
 
 class OpenCVOMRResult {
-
   const OpenCVOMRResult({
     required this.sections,
     required this.debugImageBytes,
@@ -61,11 +57,11 @@ class OpenCVOMRResult {
   final Uint8List? debugImageBytes;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'sections': sections.map((section) => section.toJson()).toList(),
-        'debugImageBase64': debugImageBytes == null
-            ? null
-            : base64Encode(debugImageBytes!),
-      };
+    'sections': sections.map((section) => section.toJson()).toList(),
+    'debugImageBase64': debugImageBytes == null
+        ? null
+        : base64Encode(debugImageBytes!),
+  };
 }
 
 class ServerOpenCVOMRProcessor {
@@ -167,15 +163,17 @@ class ServerOpenCVOMRProcessor {
 
         if (type == 'identification') {
           final idGridTop =
-              currentY + _sectionTitleHeight + AnswerSheetLayout.sectionTitleGap;
-          final idGridBottom = idGridTop +
+              currentY +
+              _sectionTitleHeight +
+              AnswerSheetLayout.sectionTitleGap;
+          final idGridBottom =
+              idGridTop +
               questions.length *
                   (_identificationBoxHeight + _identificationRowSpacing);
           var bubblesInIdBand = 0;
           for (final cand in bubbleCandidates) {
             final logicalY = cand.centerY / scaleY;
-            if (logicalY >= idGridTop + 2.0 &&
-                logicalY <= idGridBottom - 2.0) {
+            if (logicalY >= idGridTop + 2.0 && logicalY <= idGridBottom - 2.0) {
               bubblesInIdBand++;
             }
           }
@@ -225,11 +223,11 @@ class ServerOpenCVOMRProcessor {
             _sheetPadding + ((contentWidth - totalBlockWidth) / 2.0);
 
         // _buildSection: title 18 + explicit 3-unit gap before the OMR grid.
-         final gridTop =
-          currentY +
-          _sectionTitleHeight +
-          AnswerSheetLayout.sectionTitleGap +
-          AnswerSheetLayout.omrHeaderHeight;
+        final gridTop =
+            currentY +
+            _sectionTitleHeight +
+            AnswerSheetLayout.sectionTitleGap +
+            AnswerSheetLayout.omrHeaderHeight;
         // Both MC and True/False start immediately below the section title
         // and its explicit 3-unit gap. Do not add an extra MC row here.
         final measurementGridTop = gridTop;
@@ -449,8 +447,7 @@ class ServerOpenCVOMRProcessor {
         var extraBottomBubbles = 0;
         for (final cand in bubbleCandidates) {
           final logicalY = cand.centerY / scaleY;
-          if (logicalY >= currentY + 14.0 &&
-              logicalY <= _sheetHeight - 16.0) {
+          if (logicalY >= currentY + 14.0 && logicalY <= _sheetHeight - 16.0) {
             extraBottomBubbles++;
           }
         }
@@ -511,12 +508,8 @@ class ServerOpenCVOMRProcessor {
 
     final baseLogicalY = measurementGridTop + (_bubbleSize / 2.0);
 
-    final toleranceX = math
-        .max(2, _topRowXToleranceLogical * scaleX)
-        ;
-    final toleranceY = math
-        .max(2, _topRowYToleranceLogical * scaleY)
-        ;
+    final toleranceX = math.max(2, _topRowXToleranceLogical * scaleX);
+    final toleranceY = math.max(2, _topRowYToleranceLogical * scaleY);
 
     // T/F should normally provide both bubbles. MC (and multi-column MC)
     // requires at least half of the expected circles in the physical first row.
@@ -766,10 +759,7 @@ class ServerOpenCVOMRProcessor {
   ) {
     final raw = section['questions'];
     if (raw is! List) return <Map<String, dynamic>>[];
-    return raw
-        .whereType<Map>()
-        .map(Map<String, dynamic>.from)
-        .toList();
+    return raw.whereType<Map>().map(Map<String, dynamic>.from).toList();
   }
 
   static String _normalizeType(dynamic value) {
@@ -797,14 +787,12 @@ class ServerOpenCVOMRProcessor {
 }
 
 class _SectionTranslation {
-
   const _SectionTranslation({required this.dxLogical, required this.dyLogical});
   final double dxLogical;
   final double dyLogical;
 }
 
 class _TopRowTranslationScore {
-
   const _TopRowTranslationScore({
     required this.dxLogical,
     required this.dyLogical,
@@ -818,7 +806,6 @@ class _TopRowTranslationScore {
 }
 
 class _BubbleCandidate {
-
   const _BubbleCandidate({
     required this.centerX,
     required this.centerY,

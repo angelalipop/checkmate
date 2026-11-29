@@ -12,9 +12,9 @@ class OpenCVOMRService {
   static const String _defaultApiBaseUrl = 'http://localhost:8080';
 
   static String get apiBaseUrl => const String.fromEnvironment(
-        'CHECKMATE_API_URL',
-        defaultValue: _defaultApiBaseUrl,
-      );
+    'CHECKMATE_API_URL',
+    defaultValue: _defaultApiBaseUrl,
+  );
 
   static Future<OpenCVOMRResult> process(
     Uint8List correctedImageBytes, {
@@ -74,8 +74,6 @@ class OpenCVOMRService {
       throw Exception('The OMR backend response did not contain a result.');
     }
 
-    return OpenCVOMRResult.fromJson(
-      Map<String, dynamic>.from(rawResult),
-    );
+    return OpenCVOMRResult.fromJson(Map<String, dynamic>.from(rawResult));
   }
 }

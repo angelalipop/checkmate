@@ -29,8 +29,7 @@ Future<Response> onRequest(RequestContext context) async {
 
     // The app sends the field as "email"; it may hold an email OR a
     // username. "username" is also accepted.
-    final identifier =
-        (body['email'] ?? body['username'])?.toString();
+    final identifier = (body['email'] ?? body['username'])?.toString();
     final password = body['password']?.toString();
 
     if (identifier == null ||

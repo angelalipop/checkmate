@@ -21,9 +21,9 @@ class AcademicApiException implements Exception {
 /// and PostgreSQL; nothing is cached or mocked here.
 class AcademicApi {
   static Map<String, String> _headers(String token) => {
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer $token',
-      };
+    'Content-Type': 'application/json',
+    'Authorization': 'Bearer $token',
+  };
 
   static Future<Map<String, dynamic>> _send(
     String method,
@@ -106,16 +106,20 @@ class AcademicApi {
     required String name,
     required String level,
     String? department,
-  }) async =>
-      _one(
-        await _send('POST', '/programs', token, body: {
-          'code': code,
-          'name': name,
-          'level': level,
-          'department': department,
-        }),
-        'program',
-      );
+  }) async => _one(
+    await _send(
+      'POST',
+      '/programs',
+      token,
+      body: {
+        'code': code,
+        'name': name,
+        'level': level,
+        'department': department,
+      },
+    ),
+    'program',
+  );
 
   static Future<Map<String, dynamic>> updateProgram(
     String token,
@@ -124,16 +128,20 @@ class AcademicApi {
     required String name,
     required String level,
     String? department,
-  }) async =>
-      _one(
-        await _send('PUT', '/programs/$id', token, body: {
-          'code': code,
-          'name': name,
-          'level': level,
-          'department': department,
-        }),
-        'program',
-      );
+  }) async => _one(
+    await _send(
+      'PUT',
+      '/programs/$id',
+      token,
+      body: {
+        'code': code,
+        'name': name,
+        'level': level,
+        'department': department,
+      },
+    ),
+    'program',
+  );
 
   static Future<void> deleteProgram(String token, int id) async {
     await _send('DELETE', '/programs/$id', token);
@@ -144,23 +152,25 @@ class AcademicApi {
   static Future<List<Map<String, dynamic>>> searchCatalog(
     String token,
     String q,
-  ) async =>
-      _list(
-        await _send('GET', '/subjects', token, query: {'q': q}),
-        'subjects',
-      );
+  ) async => _list(
+    await _send('GET', '/subjects', token, query: {'q': q}),
+    'subjects',
+  );
 
   // ---------- curricula ----------
 
   static Future<List<Map<String, dynamic>>> curricula(
     String token,
     int programId,
-  ) async =>
-      _list(
-        await _send('GET', '/curricula', token,
-            query: {'program_id': '$programId'}),
-        'curricula',
-      );
+  ) async => _list(
+    await _send(
+      'GET',
+      '/curricula',
+      token,
+      query: {'program_id': '$programId'},
+    ),
+    'curricula',
+  );
 
   static Future<Map<String, dynamic>> createCurriculum(
     String token, {
@@ -169,27 +179,30 @@ class AcademicApi {
     int? copyFromId,
     List<Map<String, dynamic>>? rows,
     List<Map<String, dynamic>>? electives,
-  }) async =>
-      _one(
-        await _send('POST', '/curricula', token, body: {
-          'program_id': programId,
-          'code': code,
-          'copy_from_id': ?copyFromId,
-          if (rows != null && rows.isNotEmpty) 'rows': rows,
-          if (electives != null && electives.isNotEmpty) 'electives': electives,
-        }),
-        'curriculum',
-      );
+  }) async => _one(
+    await _send(
+      'POST',
+      '/curricula',
+      token,
+      body: {
+        'program_id': programId,
+        'code': code,
+        'copy_from_id': ?copyFromId,
+        if (rows != null && rows.isNotEmpty) 'rows': rows,
+        if (electives != null && electives.isNotEmpty) 'electives': electives,
+      },
+    ),
+    'curriculum',
+  );
 
   static Future<Map<String, dynamic>> updateCurriculum(
     String token,
     int id, {
     required String code,
-  }) async =>
-      _one(
-        await _send('PUT', '/curricula/$id', token, body: {'code': code}),
-        'curriculum',
-      );
+  }) async => _one(
+    await _send('PUT', '/curricula/$id', token, body: {'code': code}),
+    'curriculum',
+  );
 
   static Future<void> deleteCurriculum(String token, int id) async {
     await _send('DELETE', '/curricula/$id', token);
@@ -215,38 +228,43 @@ class AcademicApi {
     required int yearLevel,
     required int term,
     String? schoolYear,
-  }) async =>
-      _list(
-        await _send('GET', '/curricula/$curriculumId/subjects', token, query: {
-          'year_level': '$yearLevel',
-          'term': '$term',
-          'school_year': schoolYear,
-        }),
-        'subjects',
-      );
+  }) async => _list(
+    await _send(
+      'GET',
+      '/curricula/$curriculumId/subjects',
+      token,
+      query: {
+        'year_level': '$yearLevel',
+        'term': '$term',
+        'school_year': schoolYear,
+      },
+    ),
+    'subjects',
+  );
 
   static Future<Map<String, dynamic>> addSubject(
     String token,
     int curriculumId,
     Map<String, dynamic> body,
-  ) async =>
-      _one(
-        await _send('POST', '/curricula/$curriculumId/subjects', token,
-            body: body),
-        'subject',
-      );
+  ) async => _one(
+    await _send('POST', '/curricula/$curriculumId/subjects', token, body: body),
+    'subject',
+  );
 
   static Future<Map<String, dynamic>> updateSubject(
     String token,
     int curriculumId,
     int id,
     Map<String, dynamic> body,
-  ) async =>
-      _one(
-        await _send('PUT', '/curricula/$curriculumId/subjects/$id', token,
-            body: body),
-        'subject',
-      );
+  ) async => _one(
+    await _send(
+      'PUT',
+      '/curricula/$curriculumId/subjects/$id',
+      token,
+      body: body,
+    ),
+    'subject',
+  );
 
   static Future<void> deleteSubject(
     String token,
@@ -276,34 +294,39 @@ class AcademicApi {
   static Future<List<Map<String, dynamic>>> electives(
     String token,
     int curriculumId,
-  ) async =>
-      _list(
-        await _send('GET', '/curricula/$curriculumId/electives', token),
-        'electives',
-      );
+  ) async => _list(
+    await _send('GET', '/curricula/$curriculumId/electives', token),
+    'electives',
+  );
 
   static Future<Map<String, dynamic>> addElective(
     String token,
     int curriculumId,
     Map<String, dynamic> body,
-  ) async =>
-      _one(
-        await _send('POST', '/curricula/$curriculumId/electives', token,
-            body: body),
-        'elective',
-      );
+  ) async => _one(
+    await _send(
+      'POST',
+      '/curricula/$curriculumId/electives',
+      token,
+      body: body,
+    ),
+    'elective',
+  );
 
   static Future<Map<String, dynamic>> updateElective(
     String token,
     int curriculumId,
     int id,
     Map<String, dynamic> body,
-  ) async =>
-      _one(
-        await _send('PUT', '/curricula/$curriculumId/electives/$id', token,
-            body: body),
-        'elective',
-      );
+  ) async => _one(
+    await _send(
+      'PUT',
+      '/curricula/$curriculumId/electives/$id',
+      token,
+      body: body,
+    ),
+    'elective',
+  );
 
   static Future<void> deleteElective(
     String token,
@@ -322,11 +345,16 @@ class AcademicApi {
     required int electiveId,
     required String schoolYear,
   }) async {
-    await _send('PUT', '/curricula/$curriculumId/selections', token, body: {
-      'curriculum_subject_id': curriculumSubjectId,
-      'elective_id': electiveId,
-      'school_year': schoolYear,
-    });
+    await _send(
+      'PUT',
+      '/curricula/$curriculumId/selections',
+      token,
+      body: {
+        'curriculum_subject_id': curriculumSubjectId,
+        'elective_id': electiveId,
+        'school_year': schoolYear,
+      },
+    );
   }
 
   static Future<void> clearSelection(

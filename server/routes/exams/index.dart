@@ -19,16 +19,13 @@ Future<Response> onRequest(RequestContext context) async {
   try {
     switch (context.request.method) {
       case HttpMethod.get:
-        final classIdText =
-            context.request.uri.queryParameters['class_id'];
+        final classIdText = context.request.uri.queryParameters['class_id'];
 
         final classId = classIdText == null || classIdText.isEmpty
             ? null
             : int.tryParse(classIdText);
 
-        if (classIdText != null &&
-            classIdText.isNotEmpty &&
-            classId == null) {
+        if (classIdText != null && classIdText.isNotEmpty && classId == null) {
           return Response.json(
             statusCode: 400,
             body: {
@@ -73,7 +70,8 @@ Future<Response> onRequest(RequestContext context) async {
               .toList();
         }
 
-        final classId = int.tryParse(
+        final classId =
+            int.tryParse(
               body['class_id']?.toString() ?? '',
             ) ??
             (classIds != null && classIds.isNotEmpty ? classIds.first : null);
@@ -140,15 +138,14 @@ Future<Response> onRequest(RequestContext context) async {
           classId: classId,
           classIds: classIds,
           title: title,
-          description:
-              description?.isEmpty ?? false ? null : description,
-          instructions:
-              instructions?.isEmpty ?? false ? null : instructions,
+          description: description?.isEmpty ?? false ? null : description,
+          instructions: instructions?.isEmpty ?? false ? null : instructions,
           status: status?.isEmpty ?? false ? null : status,
           gradingPeriod: body['grading_period']?.toString(),
           creationMode: body['creation_mode']?.toString() ?? 'builder',
-          assessmentType:
-              assessmentType?.isEmpty ?? false ? null : assessmentType,
+          assessmentType: assessmentType?.isEmpty ?? false
+              ? null
+              : assessmentType,
         );
 
         return Response.json(

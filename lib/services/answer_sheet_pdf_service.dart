@@ -218,6 +218,7 @@ class AnswerSheetPdfService {
             studentNumber: info.studentNumber,
             sectionName: info.section,
             studentId: info.studentId,
+            classId: info.classId,
           ),
         );
       }
@@ -250,6 +251,7 @@ class AnswerSheetPdfService {
               studentNumber: info.studentNumber,
               sectionName: info.section,
               studentId: info.studentId,
+              classId: info.classId,
             ),
           );
         }
@@ -402,7 +404,14 @@ class AnswerSheetPdfService {
     required Map<String, dynamic> student,
     required String fallbackSection,
   }) {
-    final studentId = _cleanText(student['id']);
+    final studentId = int.tryParse(_cleanText(student['id']));
+    final studentClass = student['class'];
+    final classId = int.tryParse(
+      _cleanText(
+        student['class_id'] ??
+            (studentClass is Map ? studentClass['id'] : null),
+      ),
+    );
     final studentNumber = _cleanText(student['student_number']);
     final firstName = _cleanText(student['first_name']);
     final lastName = _cleanText(student['last_name']);
@@ -428,6 +437,7 @@ class AnswerSheetPdfService {
 
     return _ExtractedStudent(
       studentId: studentId,
+      classId: classId,
       studentNumber: studentNumber.toUpperCase(),
       fullName: fullName.toUpperCase(),
       section: section.toUpperCase(),
@@ -573,7 +583,13 @@ class AnswerSheetPdfService {
     final content = pw.Column(
       crossAxisAlignment: pw.CrossAxisAlignment.start,
       children: [
-        _buildHeader(exam: exam, examId: examId, sheetNumber: item.sheetNumber),
+        _buildHeader(
+          exam: exam,
+          examId: examId,
+          sheetNumber: item.sheetNumber,
+          classId: item.classId,
+          studentId: item.studentId,
+        ),
 
         pw.SizedBox(height: 3),
 
@@ -660,12 +676,17 @@ class AnswerSheetPdfService {
   // --------------------------------------------------------------------------
 
   static pw.Widget _buildHeader({
-    
     required Map<String, dynamic> exam,
     required String examId,
     required int sheetNumber,
+    required int? classId,
+    required int? studentId,
   }) {
     final sheetId = 'CHECKMATE-EXAM-$examId-SHEET-$sheetNumber';
+    final qrPayload =
+        classId != null && classId > 0 && studentId != null && studentId > 0
+        ? '$sheetId-C$classId-S$studentId'
+        : sheetId;
 
     final classes = exam['header_classes'] is List
         ? (exam['header_classes'] as List).whereType<Map>().toList()
@@ -748,7 +769,7 @@ class AnswerSheetPdfService {
               ],
             ),
           ),
-          _buildQrCode(sheetId),
+          _buildQrCode(qrPayload),
         ],
       ),
     );
@@ -1109,12 +1130,14 @@ class AnswerSheetPdfService {
 class _ExtractedStudent {
   const _ExtractedStudent({
     required this.studentId,
+    required this.classId,
     required this.studentNumber,
     required this.fullName,
     required this.section,
   });
 
-  final String studentId;
+  final int? studentId;
+  final int? classId;
   final String studentNumber;
   final String fullName;
   final String section;
@@ -1127,7 +1150,8 @@ class _StudentSheetItem {
     required this.studentName,
     required this.studentNumber,
     required this.sectionName,
-    this.studentId = '',
+    this.studentId,
+    this.classId,
   });
 
   final List<int> layout;
@@ -1135,5 +1159,6 @@ class _StudentSheetItem {
   final String studentName;
   final String studentNumber;
   final String sectionName;
-  final String studentId;
+  final int? studentId;
+  final int? classId;
 }

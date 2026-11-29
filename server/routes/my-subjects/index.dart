@@ -12,8 +12,7 @@ Future<Response> onRequest(RequestContext context) async {
   }
 
   try {
-    final subjects =
-        await MySubjectsService.listSubjects(teacherIdOf(context));
+    final subjects = await MySubjectsService.listSubjects(teacherIdOf(context));
 
     return Response.json(body: {'status': 'ok', 'subjects': subjects});
   } catch (e) {

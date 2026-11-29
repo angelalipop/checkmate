@@ -14,8 +14,10 @@ Future<Response> onRequest(RequestContext context, String id) {
 
       case HttpMethod.put:
         final body = await academicBody(context);
-        final curriculum =
-            await AcademicService.updateCurriculum(curriculumId, body);
+        final curriculum = await AcademicService.updateCurriculum(
+          curriculumId,
+          body,
+        );
         return academicOk({'curriculum': curriculum});
 
       case HttpMethod.delete:

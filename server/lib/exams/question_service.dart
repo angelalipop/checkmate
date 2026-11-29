@@ -36,8 +36,8 @@ class QuestionService {
       final rawCorrect = row[6]?.toString();
       final normalizedCorrect =
           (rawCorrect != null && qType == 'identification')
-              ? rawCorrect.trim().toUpperCase()
-              : rawCorrect;
+          ? rawCorrect.trim().toUpperCase()
+          : rawCorrect;
       return {
         'id': row[0],
         'section_id': row[1],

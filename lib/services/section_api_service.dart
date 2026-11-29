@@ -7,16 +7,17 @@ import 'api_service.dart';
 /// Client for the /sections endpoints (section catalog).
 class SectionApi {
   static Map<String, String> _headers(String token) => {
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer $token',
-      };
+    'Content-Type': 'application/json',
+    'Authorization': 'Bearer $token',
+  };
 
   static Map<String, dynamic> _decode(http.Response r) {
     try {
       return jsonDecode(r.body) as Map<String, dynamic>;
     } catch (_) {
       throw Exception(
-          'The server sent an unexpected response (${r.statusCode}).');
+        'The server sent an unexpected response (${r.statusCode}).',
+      );
     }
   }
 

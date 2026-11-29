@@ -18,13 +18,13 @@ class ExamQuestionTypeRequirement {
       actualCount >= requiredCount ? 0 : requiredCount - actualCount;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'question_type': questionType,
-        'label': label,
-        'required': requiredCount,
-        'actual': actualCount,
-        'missing': missingCount,
-        'is_valid': isValid,
-      };
+    'question_type': questionType,
+    'label': label,
+    'required': requiredCount,
+    'actual': actualCount,
+    'missing': missingCount,
+    'is_valid': isValid,
+  };
 }
 
 class ExamValidationResult {
@@ -61,19 +61,18 @@ class ExamValidationResult {
   }
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'is_valid': isValid,
-        'assessment_type': assessmentType,
-        'assessment_label': assessmentLabel,
-        'required_total': requiredTotal,
-        'actual_total': actualTotal,
-        'missing_total': missingTotal,
-        'required_per_question_type': requiredPerQuestionType,
-        'question_types':
-            questionTypeRequirements.map((r) => r.toJson()).toList(),
-        'errors': errors,
-        'item_count_warnings': itemCountWarnings,
-        'message': summaryMessage,
-      };
+    'is_valid': isValid,
+    'assessment_type': assessmentType,
+    'assessment_label': assessmentLabel,
+    'required_total': requiredTotal,
+    'actual_total': actualTotal,
+    'missing_total': missingTotal,
+    'required_per_question_type': requiredPerQuestionType,
+    'question_types': questionTypeRequirements.map((r) => r.toJson()).toList(),
+    'errors': errors,
+    'item_count_warnings': itemCountWarnings,
+    'message': summaryMessage,
+  };
 }
 
 class ExamValidator {

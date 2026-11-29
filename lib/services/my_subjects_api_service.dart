@@ -38,9 +38,9 @@ final ValueNotifier<MySubjectsScorebookTarget?> mySubjectsScorebookTarget =
 /// hits the Dart Frog server and PostgreSQL; nothing is mocked or hard-coded.
 class MySubjectsApi {
   static Map<String, String> _headers(String token) => {
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer $token',
-      };
+    'Content-Type': 'application/json',
+    'Authorization': 'Bearer $token',
+  };
 
   static Map<String, dynamic> _decode(http.Response r) {
     final Map<String, dynamic> data;
@@ -83,9 +83,8 @@ class MySubjectsApi {
     List<int> classIds,
   ) async {
     final r = await http.get(
-      Uri.parse('${ApiService.baseUrl}/my-subjects/assessments').replace(
-        queryParameters: {'class_ids': classIds.join(',')},
-      ),
+      Uri.parse('${ApiService.baseUrl}/my-subjects/assessments')
+          .replace(queryParameters: {'class_ids': classIds.join(',')}),
       headers: _headers(token),
     );
     return _list(_decode(r), 'assessments');
@@ -184,12 +183,12 @@ class MySubjectsApi {
     final r = await http.delete(
       Uri.parse('${ApiService.baseUrl}/my-subjects/classes/$classId/scorebook')
           .replace(
-        queryParameters: {
-          'exam_id': '$examId',
-          'student_id': '$studentId',
-          if (attemptId != null) 'attempt_id': '$attemptId',
-        },
-      ),
+            queryParameters: {
+              'exam_id': '$examId',
+              'student_id': '$studentId',
+              if (attemptId != null) 'attempt_id': '$attemptId',
+            },
+          ),
       headers: _headers(token),
       body: jsonEncode({
         'exam_id': examId,
@@ -220,13 +219,38 @@ class MySubjectsApi {
     );
     _decode(r);
   }
-  static Future<void> saveManualScore(String token,{required int classId,required int examId,required int studentId,required num? score}) async {
-    final r=await http.put(Uri.parse('${ApiService.baseUrl}/my-subjects/classes/$classId/scorebook'),headers:_headers(token),body:jsonEncode({'exam_id':examId,'student_id':studentId,'score':score}));
-    _decode(r);
-  }
-  static Future<void> saveGradingPreferences(String token,int classId,Map<String,num> preferences) async {
-    final r=await http.put(Uri.parse('${ApiService.baseUrl}/my-subjects/classes/$classId/grading-preferences'),headers:_headers(token),body:jsonEncode(preferences));
+
+  static Future<void> saveManualScore(
+    String token, {
+    required int classId,
+    required int examId,
+    required int studentId,
+    required num? score,
+  }) async {
+    final r = await http.put(
+      Uri.parse('${ApiService.baseUrl}/my-subjects/classes/$classId/scorebook'),
+      headers: _headers(token),
+      body: jsonEncode({
+        'exam_id': examId,
+        'student_id': studentId,
+        'score': score,
+      }),
+    );
     _decode(r);
   }
 
+  static Future<void> saveGradingPreferences(
+    String token,
+    int classId,
+    Map<String, num> preferences,
+  ) async {
+    final r = await http.put(
+      Uri.parse(
+        '${ApiService.baseUrl}/my-subjects/classes/$classId/grading-preferences',
+      ),
+      headers: _headers(token),
+      body: jsonEncode(preferences),
+    );
+    _decode(r);
+  }
 }
