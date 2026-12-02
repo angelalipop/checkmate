@@ -572,10 +572,11 @@ class ExamService {
         finalIds = requested;
       }
 
-      if (cur[7] == 'manual')
+      if (cur[7] == 'manual') {
         throw ExamValidationException(
           'Edit manual scores from the scorebook. Manual assessments cannot enter publishing.',
         );
+      }
       final effectiveType = type ?? currentAssessmentType;
       String? period;
       try {

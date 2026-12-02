@@ -34,10 +34,12 @@ class GradingCalculator {
   };
   static String? validatePeriod(String? raw, Object? type) {
     final forced = majorPeriod(type);
-    if (raw != null && !periods.contains(raw))
+    if (raw != null && !periods.contains(raw)) {
       throw ArgumentError('Choose a valid grading period.');
-    if (forced != null && raw != null && forced != raw)
+    }
+    if (forced != null && raw != null && forced != raw) {
       throw ArgumentError('Major examination has a fixed grading period.');
+    }
     return forced ?? raw;
   }
 
@@ -57,10 +59,11 @@ class GradingCalculator {
       out[k] = n;
     }
     for (final keys in [categories, periods]) {
-      if (keys.fold<int>(0, (s, k) => s + (out[k]! * 100).round()) != 10000)
+      if (keys.fold<int>(0, (s, k) => s + (out[k]! * 100).round()) != 10000) {
         throw ArgumentError(
           'Each weight distribution must total exactly 100%.',
         );
+      }
     }
     return out;
   }
@@ -79,11 +82,11 @@ class GradingCalculator {
     );
     double applicable = 0;
     double applicableWeight = 0;
-    bool finalComplete = !unclassified;
+    var finalComplete = !unclassified;
     for (final p in periods) {
       final cats = <String, dynamic>{};
       double total = 0;
-      bool complete = true;
+      var complete = true;
       for (final k in categories) {
         final items = assessments
             .where(
@@ -94,7 +97,7 @@ class GradingCalculator {
             )
             .toList();
         final values = <double>[];
-        bool valid = items.isNotEmpty;
+        var valid = items.isNotEmpty;
         for (final a in items) {
           final c = byId[a['id']];
           final score = num.tryParse('${c?['score']}');
@@ -112,11 +115,11 @@ class GradingCalculator {
           }
           values.add(score / max * 100);
         }
-        final double? percentage = valid
+        final percentage = valid
             ? values.reduce((a, b) => a + b) / items.length
             : null;
         final w = weights[k]!.toDouble();
-        final double? contribution = w == 0
+        final contribution = w == 0
             ? 0.0
             : percentage == null
             ? null
@@ -127,22 +130,23 @@ class GradingCalculator {
           'weight': w,
           'assessment_count': items.length,
         };
-        if (contribution == null)
+        if (contribution == null) {
           complete = false;
-        else
+        } else {
           total += contribution;
+        }
       }
-      final double? grade = complete ? total : null;
+      final grade = complete ? total : null;
       final pw = weights[p]!.toDouble();
-      final double? contribution = pw == 0
+      final contribution = pw == 0
           ? 0.0
           : grade == null
           ? null
           : grade * pw / 100;
       if (pw > 0) {
-        if (grade == null)
+        if (grade == null) {
           finalComplete = false;
-        else {
+        } else {
           applicable += grade * pw / 100;
           applicableWeight += pw;
         }

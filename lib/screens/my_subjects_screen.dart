@@ -2345,7 +2345,7 @@ class _SectionPageState extends State<_SectionPage> {
           const SizedBox(height: 12),
           LayoutBuilder(
             builder: (context, box) {
-              if (box.maxWidth < 1050)
+              if (box.maxWidth < 1050) {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -2359,6 +2359,7 @@ class _SectionPageState extends State<_SectionPage> {
                     ),
                   ],
                 );
+              }
               return Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -2372,7 +2373,7 @@ class _SectionPageState extends State<_SectionPage> {
           const SizedBox(height: 24),
           LayoutBuilder(
             builder: (context, box) {
-              if (box.maxWidth < 700)
+              if (box.maxWidth < 700) {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -2384,6 +2385,7 @@ class _SectionPageState extends State<_SectionPage> {
                     ),
                   ],
                 );
+              }
               return Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
@@ -2633,18 +2635,38 @@ class _SectionPageState extends State<_SectionPage> {
       barrierDismissible: false,
       builder: (c) => StatefulBuilder(
         builder: (c, setS) => AlertDialog(
-          title: Text('${assessment['column_label']} · ${assessment['title']}'),
+          backgroundColor: CmTheme.surfaceWhite,
+          surfaceTintColor: CmTheme.transparent,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          title: Text(
+            '${assessment['column_label']} · ${assessment['title']}',
+            style: const TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w700,
+              color: CmTheme.navy,
+            ),
+          ),
           content: SizedBox(
             width: 360,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(_studentName(student)),
+                Text(
+                  _studentName(student),
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: CmTheme.slateText,
+                  ),
+                ),
                 const SizedBox(height: 12),
                 TextField(
                   controller: controller,
                   enabled: !saving,
+                  style: const TextStyle(color: CmTheme.navy),
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
                   ),
@@ -2653,6 +2675,23 @@ class _SectionPageState extends State<_SectionPage> {
                     helperText:
                         'Leave blank to clear. Zero is a recorded score.',
                     errorText: error,
+                    filled: true,
+                    fillColor: CmTheme.background,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: const BorderSide(color: CmTheme.lineBorder),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: const BorderSide(color: CmTheme.lineBorder),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: const BorderSide(
+                        color: CmTheme.navy,
+                        width: 1.5,
+                      ),
+                    ),
                   ),
                 ),
               ],
@@ -2660,10 +2699,22 @@ class _SectionPageState extends State<_SectionPage> {
           ),
           actions: [
             TextButton(
+              style: TextButton.styleFrom(
+                foregroundColor: CmTheme.slateText,
+                minimumSize: const Size(80, 42),
+              ),
               onPressed: saving ? null : () => Navigator.pop(c),
               child: const Text('Cancel'),
             ),
             FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: CmTheme.navy,
+                foregroundColor: CmTheme.surfaceWhite,
+                minimumSize: const Size(96, 42),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
               onPressed: saving
                   ? null
                   : () async {
@@ -2692,11 +2743,12 @@ class _SectionPageState extends State<_SectionPage> {
                         );
                         if (c.mounted) Navigator.pop(c);
                       } catch (e) {
-                        if (c.mounted)
+                        if (c.mounted) {
                           setS(() {
                             saving = false;
                             error = _err(e);
                           });
+                        }
                       }
                     },
               child: Text(saving ? 'Saving…' : 'Save Score'),
@@ -2774,11 +2826,12 @@ class _SectionPageState extends State<_SectionPage> {
               );
               if (c.mounted) Navigator.pop(c);
             } catch (e) {
-              if (c.mounted)
+              if (c.mounted) {
                 setS(() {
                   saving = false;
                   error = _err(e);
                 });
+              }
             }
           }
 
@@ -3122,10 +3175,11 @@ class _SectionPageState extends State<_SectionPage> {
       await showExamDetailsModal(context, classes: classes, exam: full);
       if (mounted) await _load();
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           CmTheme.feedbackSnackBar(_err(e), color: CmTheme.redDanger),
         );
+      }
     }
   }
 
@@ -3231,7 +3285,7 @@ class _SectionPageState extends State<_SectionPage> {
       final assessments = _allAssessments
           .where((a) => a['grading_period'] == period)
           .toList();
-      if (assessments.isEmpty)
+      if (assessments.isEmpty) {
         return const Padding(
           padding: EdgeInsets.symmetric(vertical: 10),
           child: Text(
@@ -3239,6 +3293,7 @@ class _SectionPageState extends State<_SectionPage> {
             style: TextStyle(fontSize: 12, color: muted),
           ),
         );
+      }
       return LayoutBuilder(
         builder: (context, box) => SingleChildScrollView(
           scrollDirection: Axis.horizontal,
@@ -3436,7 +3491,7 @@ class _SectionPageState extends State<_SectionPage> {
                                   ),
                                 ],
                               );
-                              if (box.maxWidth < 800)
+                              if (box.maxWidth < 800) {
                                 return Column(
                                   crossAxisAlignment:
                                       CrossAxisAlignment.stretch,
@@ -3449,6 +3504,7 @@ class _SectionPageState extends State<_SectionPage> {
                                     identity,
                                   ],
                                 );
+                              }
                               return Row(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
@@ -3900,13 +3956,12 @@ class _SectionPageState extends State<_SectionPage> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             cell(
-                              category == 'unknown'
-                                  ? 'Needs Classification'
-                                  : '${category == 'pt'
-                                        ? 'PT / LAB'
-                                        : category == 'quiz'
-                                        ? 'QUIZZES'
-                                        : 'EXAM'} · ${weight(category)}%',
+                              switch (category) {
+                                'pt' => 'PT / LAB · ${weight(category)}%',
+                                'quiz' => 'QUIZZES · ${weight(category)}%',
+                                'exam' => 'EXAM · ${weight(category)}%',
+                                _ => 'Needs Classification',
+                              },
                               categoryWidth(period.key, category),
                               groupHeight,
                               background: categoryColor(category),
@@ -4136,7 +4191,7 @@ class _SectionPageState extends State<_SectionPage> {
                             ),
                           ],
                         );
-                        if (box.maxWidth < 850)
+                        if (box.maxWidth < 850) {
                           return Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
@@ -4148,6 +4203,7 @@ class _SectionPageState extends State<_SectionPage> {
                               identity,
                             ],
                           );
+                        }
                         return Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -4167,7 +4223,7 @@ class _SectionPageState extends State<_SectionPage> {
                       ),
                       child: LayoutBuilder(
                         builder: (context, box) {
-                          if (box.maxWidth < 720)
+                          if (box.maxWidth < 720) {
                             return Scrollbar(
                               controller: horizontal,
                               child: SingleChildScrollView(
@@ -4179,6 +4235,7 @@ class _SectionPageState extends State<_SectionPage> {
                                 ),
                               ),
                             );
+                          }
                           return Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
@@ -4369,13 +4426,14 @@ class _SectionPageState extends State<_SectionPage> {
         }
       }
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           CmTheme.feedbackSnackBar(
             'Export failed: ${_err(e)}',
             color: CmTheme.redDanger,
           ),
         );
+      }
     }
   }
 

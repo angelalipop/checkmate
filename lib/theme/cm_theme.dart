@@ -14,44 +14,44 @@ class CmTheme {
 
   static const Color navyTint = Color(0xFFDEEDFF);
 
-  // NEW — Brand, semantic, surface & hairline tokens (light)
-  static const Color brandIndigo = Color(0xFF4F46E5); // NEW
-  static const Color brandSoft = Color(0xFFEEF2FF); // NEW
-  static const Color brandBorder = Color(0xFFC7D2FE); // NEW
-  static const Color successInk = Color(0xFF047857); // NEW
-  static const Color successSoft = Color(0xFFECFDF5); // NEW
-  static const Color successBorder = Color(0xFFA7F3D0); // NEW
-  static const Color dangerSoft = Color(0xFFFEF2F2); // NEW
-  static const Color dangerBorder = Color(0xFFFECACA); // NEW
-  static const Color headerGradientStart = Color(0xFF0F1A30); // NEW
-  static const Color headerGradientEnd = Color(0xFF3730A3); // NEW
-  static const Color hairlineDivider = Color(0xFFE2E8F0); // NEW
-  static const Color mutedFieldFill = Color(0xFFF1F5F9); // NEW
-  static const Color disabledFill = Color(0xFFE2E8F0); // NEW
-  static const Color disabledInk = Color(0xFF94A3B8); // NEW
-  static const Color slateShadowBase = Color(0xFF0F172A); // NEW
+  // Brand, semantic, surface & hairline tokens (light — uniform navy/slate)
+  static const Color brandIndigo = navy;
+  static const Color brandSoft = Color(0xFFF1F5F9);
+  static const Color brandBorder = Color(0xFFE2E8F0);
+  static const Color successInk = Color(0xFF047857);
+  static const Color successSoft = Color(0xFFECFDF5);
+  static const Color successBorder = Color(0xFFA7F3D0);
+  static const Color dangerSoft = Color(0xFFFEF2F2);
+  static const Color dangerBorder = Color(0xFFFECACA);
+  static const Color headerGradientStart = Color(0xFF111C33);
+  static const Color headerGradientEnd = Color(0xFF1E2D4D);
+  static const Color hairlineDivider = Color(0xFFE2E8F0);
+  static const Color mutedFieldFill = Color(0xFFF1F5F9);
+  static const Color disabledFill = Color(0xFFE2E8F0);
+  static const Color disabledInk = Color(0xFF94A3B8);
+  static const Color slateShadowBase = Color(0xFF0F172A);
 
-  // NEW — Brand, semantic, surface & hairline tokens (dark)
-  static const Color backgroundDark = Color(0xFF0B1120); // NEW
-  static const Color surfaceDark = Color(0xFF111A2E); // NEW
-  static const Color textPrimaryDark = Color(0xFFF8FAFC); // NEW
-  static const Color textSecondaryDark = Color(0xFF94A3B8); // NEW
-  static const Color brandIndigoDark = Color(0xFF818CF8); // NEW
-  static const Color brandSoftDark = Color(0xFF1E2547); // NEW
-  static const Color brandBorderDark = Color(0xFF3730A3); // NEW
-  static const Color successDark = Color(0xFF34D399); // NEW
-  static const Color successSoftDark = Color(0xFF0B2B24); // NEW
-  static const Color successBorderDark = Color(0xFF065F46); // NEW
-  static const Color dangerDark = Color(0xFFF87171); // NEW
-  static const Color dangerSoftDark = Color(0xFF2D1419); // NEW
-  static const Color dangerBorderDark = Color(0xFF7F1D1D); // NEW
-  static const Color headerGradientStartDark = Color(0xFF131F3A); // NEW
-  static const Color headerGradientEndDark = Color(0xFF312E81); // NEW
-  static const Color hairlineDividerDark = Color(0xFF1E293B); // NEW
-  static const Color mutedFieldFillDark = Color(0xFF0F172A); // NEW
-  static const Color disabledFillDark = Color(0xFF1E293B); // NEW
-  static const Color disabledInkDark = Color(0xFF64748B); // NEW
-  static const Color darkShadowBase = Color(0xFF020617); // NEW
+  // Brand, semantic, surface & hairline tokens (dark — uniform navy/slate)
+  static const Color backgroundDark = Color(0xFF0B1120);
+  static const Color surfaceDark = Color(0xFF111A2E);
+  static const Color textPrimaryDark = Color(0xFFF8FAFC);
+  static const Color textSecondaryDark = Color(0xFF94A3B8);
+  static const Color brandIndigoDark = Color(0xFFCBD5E1);
+  static const Color brandSoftDark = Color(0xFF1E293B);
+  static const Color brandBorderDark = Color(0xFF334155);
+  static const Color successDark = Color(0xFF34D399);
+  static const Color successSoftDark = Color(0xFF0B2B24);
+  static const Color successBorderDark = Color(0xFF065F46);
+  static const Color dangerDark = Color(0xFFF87171);
+  static const Color dangerSoftDark = Color(0xFF2D1419);
+  static const Color dangerBorderDark = Color(0xFF7F1D1D);
+  static const Color headerGradientStartDark = Color(0xFF111C33);
+  static const Color headerGradientEndDark = Color(0xFF1E293B);
+  static const Color hairlineDividerDark = Color(0xFF1E293B);
+  static const Color mutedFieldFillDark = Color(0xFF0F172A);
+  static const Color disabledFillDark = Color(0xFF1E293B);
+  static const Color disabledInkDark = Color(0xFF64748B);
+  static const Color darkShadowBase = Color(0xFF020617);
 
   // NEW — Hero gradient foreground accents
   static final Color heroBadgeFill = surfaceWhite.withValues(
@@ -229,8 +229,8 @@ class CmTheme {
   static Color fieldFill(BuildContext context) => // NEW
       _isDark(context) ? mutedFieldFillDark : mutedFieldFill;
 
-  static Color primaryActionFill(BuildContext context) => // NEW
-      _isDark(context) ? brandIndigo : navy;
+  static Color primaryActionFill(BuildContext context) =>
+      _isDark(context) ? const Color(0xFF334155) : navy;
 
   static Color disabledSurface(BuildContext context) => // NEW
       _isDark(context) ? disabledFillDark : disabledFill;
@@ -654,8 +654,26 @@ class CmTheme {
     dividerColor: lineBorder,
     canvasColor: surfaceWhite,
     shadowColor: navy,
-    dialogTheme: DialogThemeData(barrierColor: dialogBackdrop),
-    bottomSheetTheme: BottomSheetThemeData(modalBarrierColor: dialogBackdrop),
+    dialogTheme: DialogThemeData(
+      backgroundColor: surfaceWhite,
+      surfaceTintColor: transparent,
+      barrierColor: dialogBackdrop,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      titleTextStyle: const TextStyle(
+        fontFamily: fontFamily,
+        fontSize: 18,
+        fontWeight: FontWeight.w700,
+        color: navy,
+      ),
+    ),
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: surfaceWhite,
+      surfaceTintColor: transparent,
+      modalBarrierColor: dialogBackdrop,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+    ),
     elevatedButtonTheme: ElevatedButtonThemeData(
       style: ElevatedButton.styleFrom(
         backgroundColor: navy,
@@ -679,9 +697,8 @@ class CmTheme {
     ),
   );
 
-  // NEW — Dark theme matching CheckMate tokens
+  // Dark theme matching CheckMate tokens
   static ThemeData get dark => ThemeData(
-    // NEW
     useMaterial3: true,
     visualDensity: VisualDensity.compact,
     fontFamily: fontFamily,
@@ -741,11 +758,29 @@ class CmTheme {
     dividerColor: hairlineDividerDark,
     canvasColor: surfaceDark,
     shadowColor: darkShadowBase,
-    dialogTheme: DialogThemeData(barrierColor: dialogBackdrop),
-    bottomSheetTheme: BottomSheetThemeData(modalBarrierColor: dialogBackdrop),
+    dialogTheme: DialogThemeData(
+      backgroundColor: surfaceDark,
+      surfaceTintColor: transparent,
+      barrierColor: dialogBackdrop,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      titleTextStyle: const TextStyle(
+        fontFamily: fontFamily,
+        fontSize: 18,
+        fontWeight: FontWeight.w700,
+        color: textPrimaryDark,
+      ),
+    ),
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: surfaceDark,
+      surfaceTintColor: transparent,
+      modalBarrierColor: dialogBackdrop,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+    ),
     elevatedButtonTheme: ElevatedButtonThemeData(
       style: ElevatedButton.styleFrom(
-        backgroundColor: brandIndigo,
+        backgroundColor: const Color(0xFF334155),
         foregroundColor: surfaceWhite,
       ),
     ),

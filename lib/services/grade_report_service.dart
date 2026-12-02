@@ -258,7 +258,7 @@ class GradeReportService {
       final unknown = _maps(book['assessments'])
           .where((a) => a['grading_period'] == null)
           .toList();
-      if (unknown.isNotEmpty)
+      if (unknown.isNotEmpty) {
         doc.addPage(
           pw.MultiPage(
             pageFormat: PdfPageFormat.a4.landscape,
@@ -284,6 +284,7 @@ class GradeReportService {
             ],
           ),
         );
+      }
     }
     return doc.save();
   }
@@ -463,8 +464,9 @@ class GradeReportService {
       for (final p in periods.entries) {
         final ref = "'${p.value}'!${_col(periodGradeColumns[p.key]!)}$r";
         row.add(_XCell.formula(ref, _grade(s, p.key)['grade'] ?? 'INC'));
-        if ((weights[p.key] as num) > 0)
+        if ((weights[p.key] as num) > 0) {
           refs.add('${_col(row.length - 1)}${i + 4}');
+        }
       }
       final summaryRow = i + 4;
       final terms = [
@@ -607,10 +609,11 @@ class GradeReportService {
       final merges = sh.merges
           .where((m) => m.split(':').first != m.split(':').last)
           .toList();
-      if (merges.isNotEmpty)
+      if (merges.isNotEmpty) {
         out.write(
           '<mergeCells count="${merges.length}">${merges.map((m) => '<mergeCell ref="$m"/>').join()}</mergeCells>',
         );
+      }
       out.write(
         '<pageSetup orientation="landscape" paperSize="9"/></worksheet>',
       );

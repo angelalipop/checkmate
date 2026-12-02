@@ -54,9 +54,9 @@ class QuestionService {
   static Future<Map<String, dynamic>> create({
     required int sectionId,
     required int questionNumber,
-    int? examId,
     required String questionText,
     required num points,
+    int? examId,
     dynamic choices,
     String? correctAnswer,
   }) async {

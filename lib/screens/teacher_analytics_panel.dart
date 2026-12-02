@@ -109,8 +109,9 @@ class _TeacherAnalyticsPanelState extends State<TeacherAnalyticsPanel> {
       final subject = c['subject'];
       if (id == null ||
           (subjectId != 0 &&
-              (subject is! Map || analyticsId(subject['id']) != subjectId)))
+              (subject is! Map || analyticsId(subject['id']) != subjectId))) {
         continue;
+      }
       sections[id] = subjectId == 0 && subject is Map
           ? '${subject['code'] ?? subject['name'] ?? 'Subject'} · ${_classLabel(c)}'
           : _classLabel(c);

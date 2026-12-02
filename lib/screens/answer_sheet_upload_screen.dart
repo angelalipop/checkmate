@@ -46,8 +46,10 @@ class _UpperCaseFormatter extends TextInputFormatter {
   }
 }
 
-typedef AnswerSheetScannerEntryBuilder =
-    Widget Function(VoidCallback? start, VoidCallback? upload);
+typedef AnswerSheetScannerEntryBuilder = Widget Function(
+  VoidCallback? start,
+  VoidCallback? upload,
+);
 
 typedef AnswerSheetScannerCardBuilder = Widget Function(Widget? status);
 
@@ -1188,10 +1190,7 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
     _qrMatchedStudent = null;
 
     // 1. Check OCR text and file name for explicit exam IDs.
-    final combinedText = <String>[
-      ?_fileName,
-      ?ocrText,
-    ].join(' ');
+    final combinedText = <String>[?_fileName, ?ocrText].join(' ');
 
     final checkmateIdMatches = RegExp(
       r'CHECKMATE[-_\s]*EXAM[-_\s]*(\d+)',
@@ -1903,8 +1902,7 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
                               iconDisabledColor: CmTheme.mutedInk(modalContext),
                               decoration: _verificationInputDecoration(
                                 modalContext,
-                                hint:
-                                    'Choose student from section roster (LAST NAME, FIRST NAME)',
+                                hint: 'Choose student from section roster (LAST NAME, FIRST NAME)',
                                 prefixIcon: Icons.person_search_outlined,
                               ),
                               selectedItemBuilder: (context) =>

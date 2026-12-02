@@ -152,7 +152,7 @@ Future<Response> onRequest(RequestContext context) async {
             }
           }
 
-          final double? averageConfidence = confidenceValues.isEmpty
+          final averageConfidence = confidenceValues.isEmpty
               ? null
               : confidenceValues.reduce((a, b) => a + b) /
                     confidenceValues.length;

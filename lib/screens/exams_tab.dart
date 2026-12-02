@@ -6902,7 +6902,7 @@ class _ExamBuilderPaneState extends State<_ExamBuilderPane> {
                                 CmTheme.background,
                               ),
                             ),
-                            onPressed: _savingBulk || sid == null
+                            onPressed: _savingBulk
                                 ? null
                                 : () => _promptAddDrafts(sid, type),
                             icon: const Icon(Icons.add, size: 16),

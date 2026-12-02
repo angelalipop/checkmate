@@ -32,8 +32,9 @@ Future<Response> onRequest(RequestContext context, String id) async {
           : num.tryParse('${body['score']}');
       if (eid == null ||
           sid == null ||
-          (body['score'] != null && score == null))
+          (body['score'] != null && score == null)) {
         return mySubjectsBadRequest('Invalid score record');
+      }
       await MySubjectsService.saveManualScore(
         teacherId: teacherIdOf(context),
         classId: classId,

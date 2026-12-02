@@ -872,7 +872,7 @@ class AttemptService {
         'started_at': row[6]?.toString(),
         'completed_at': row[7]?.toString(),
         'created_at': row[8].toString(),
-        if (includeAnswers) 'answers': jsonDecode(row[16] as String),
+        if (includeAnswers) 'answers': jsonDecode(row[16]! as String),
         'exam': {
           'id': row[1],
           'title': row[9],

@@ -63,10 +63,8 @@ class _AnswerSheetPreviewScreenState extends State<AnswerSheetPreviewScreen> {
 
       final examSummary = matchingExams.first;
 
-      final detailedExam = await ApiService.getExamById(token, widget.examId);
-
-      final exam = detailedExam ?? examSummary;
-      print('EXAM DATA: $exam');
+      final exam = await ApiService.getExamById(token, widget.examId);
+      debugPrint('EXAM DATA: $exam');
       // Load class and subject information for the PDF header.
       final classesFuture = ApiService.getClasses(token);
       final subjectsFuture = ApiService.getSubjects(token);
@@ -75,10 +73,12 @@ class _AnswerSheetPreviewScreenState extends State<AnswerSheetPreviewScreen> {
       final classes = await classesFuture;
       final subjects = await subjectsFuture;
       final sections = await sectionsFuture;
-      print('AVAILABLE CLASSES: $classes');
-      print('AVAILABLE SUBJECTS: $subjects');
-      print('EXAM CLASS ID: ${exam['class_id']}');
-      print('EXAM CLASS IDS: ${exam['class_ids']}');
+      debugPrint('AVAILABLE CLASSES: $classes');
+      debugPrint('AVAILABLE SUBJECTS: $subjects');
+      debugPrint('EXAM CLASS ID: ${exam['class_id']}');
+      debugPrint('EXAM CLASS IDS: ${exam['class_ids']}');
+
+
 
       final classIds = <int>{};
 
@@ -116,10 +116,10 @@ class _AnswerSheetPreviewScreenState extends State<AnswerSheetPreviewScreen> {
 
       exam['header_classes'] = matchingClasses;
       exam['header_subjects'] = matchingSubjects;
-      print('MATCHED CLASSES: $matchingClasses');
-      print('MATCHED SUBJECTS: $matchingSubjects');
-      print('*** TEST: LOAD ANSWER SHEET SUBJECT LOOKUP REACHED ***');
-      print('LOADED EXAM CLASSES: ${exam['header_classes']}');
+      debugPrint('MATCHED CLASSES: $matchingClasses');
+      debugPrint('MATCHED SUBJECTS: $matchingSubjects');
+      debugPrint('*** TEST: LOAD ANSWER SHEET SUBJECT LOOKUP REACHED ***');
+      debugPrint('LOADED EXAM CLASSES: ${exam['header_classes']}');
       //final sections = await ApiService.getExamSections(token, widget.examId);
 
       final questionsFuture = Future.wait(
@@ -172,8 +172,8 @@ class _AnswerSheetPreviewScreenState extends State<AnswerSheetPreviewScreen> {
 
     if (exam == null) throw Exception('Exam not loaded.');
 
-    print('GENERATING PDF SUBJECTS: ${exam['header_subjects']}');
-    print('GENERATING PDF CLASSES: ${exam['header_classes']}');
+    debugPrint('GENERATING PDF SUBJECTS: ${exam['header_subjects']}');
+    debugPrint('GENERATING PDF CLASSES: ${exam['header_classes']}');
 
     return AnswerSheetPdfService.generate(
       exam: exam,

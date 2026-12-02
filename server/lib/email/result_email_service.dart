@@ -148,7 +148,6 @@ class ResultEmailService {
       if (testStudentRows.isEmpty) {
         throw ResultEmailException(
           'The configured test student does not belong to this class.',
-          statusCode: 400,
         );
       }
     }

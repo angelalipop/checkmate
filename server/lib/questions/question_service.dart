@@ -113,7 +113,7 @@ class QuestionService {
           ? (secRows.first[0]?.toString().trim().toLowerCase() ?? '')
           : '';
 
-      String? normalizedAnswer = (correctAnswer?.trim().isEmpty ?? true)
+      var normalizedAnswer = (correctAnswer?.trim().isEmpty ?? true)
           ? null
           : correctAnswer!.trim();
       final answerKeyOnly =
@@ -323,7 +323,7 @@ class QuestionService {
         newQuestionNumber = maxNoRows.first[0]! as int;
       }
 
-      String? normalizedAnswer = (correctAnswer?.trim().isEmpty ?? true)
+      var normalizedAnswer = (correctAnswer?.trim().isEmpty ?? true)
           ? null
           : correctAnswer!.trim();
       final answerKeyOnly = currentRows.first[4] == 'answer_key';

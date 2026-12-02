@@ -280,8 +280,9 @@ class MySubjectsService {
     } on ArgumentError catch (e) {
       throw MySubjectsException(e.message.toString());
     }
-    if (!['builder', 'manual'].contains(creationMode))
+    if (!['builder', 'manual'].contains(creationMode)) {
       throw MySubjectsException('Invalid creation mode.');
+    }
     final manual = creationMode == 'manual';
     if (manual &&
         (!['performance_task', 'laboratory'].contains(type) ||
@@ -393,10 +394,11 @@ class MySubjectsService {
       Sql.named('SELECT creation_mode FROM exams WHERE id = @id'),
       parameters: {'id': examId},
     );
-    if (modeCheck.isNotEmpty && modeCheck.first[0] == 'manual')
+    if (modeCheck.isNotEmpty && modeCheck.first[0] == 'manual') {
       throw MySubjectsException(
         'Manual-only assessments do not use publishing.',
       );
+    }
     final targetSubjects = await _ownedClassSubjects(teacherId, ids);
     if (targetSubjects.toSet().length != 1) {
       throw MySubjectsException(
@@ -798,7 +800,7 @@ class MySubjectsService {
     if (attemptId != null) {
       final owned = await Database.pool.execute(
         Sql.named(
-          "SELECT a.id FROM exam_attempts a JOIN students st ON st.id=a.student_id JOIN students target ON target.id=@student_id WHERE a.id=@attempt_id AND a.exam_id=@exam_id AND LOWER(BTRIM(st.student_number))=LOWER(BTRIM(target.student_number))",
+          'SELECT a.id FROM exam_attempts a JOIN students st ON st.id=a.student_id JOIN students target ON target.id=@student_id WHERE a.id=@attempt_id AND a.exam_id=@exam_id AND LOWER(BTRIM(st.student_number))=LOWER(BTRIM(target.student_number))',
         ),
         parameters: {
           'student_id': studentId,
@@ -806,8 +808,9 @@ class MySubjectsService {
           'exam_id': examId,
         },
       );
-      if (owned.isEmpty)
+      if (owned.isEmpty) {
         throw MySubjectsException('Score not found.', statusCode: 404);
+      }
     }
     await Database.pool.runTx((tx) async {
       if (attemptId != null && attemptId > 0) {
@@ -931,8 +934,9 @@ class MySubjectsService {
         'teacher_id': teacherId,
       },
     );
-    if (rows.isEmpty)
+    if (rows.isEmpty) {
       throw MySubjectsException('Record not found.', statusCode: 404);
+    }
     return {'creation_mode': rows.first[0], 'maximum': _num(rows.first[1])};
   }
 
@@ -944,19 +948,21 @@ class MySubjectsService {
     required num? score,
   }) async {
     final target = await _scoreTarget(teacherId, classId, examId, studentId);
-    if (target['creation_mode'] != 'manual')
+    if (target['creation_mode'] != 'manual') {
       throw MySubjectsException(
         'Use the existing answer review workflow for scanned assessments.',
       );
+    }
     final max = target['maximum'] as num;
     if (score != null &&
         (!score.isFinite ||
             score < 0 ||
             score > max ||
-            (score * 100 - (score * 100).round()).abs() > 0.000001))
+            (score * 100 - (score * 100).round()).abs() > 0.000001)) {
       throw MySubjectsException(
         'Score must be between 0 and $max with at most two decimal places.',
       );
+    }
     if (score == null) {
       await Database.pool.execute(
         Sql.named(

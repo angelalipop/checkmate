@@ -407,7 +407,7 @@ class _AnswerSheetInputScreenState extends State<AnswerSheetInputScreen> {
         !_isLoadingSections &&
         _selectedExam != null &&
         _selectedExamSections.isNotEmpty;
-    
+
     return Scaffold(
       backgroundColor: CmTheme.pageBackground(context),
       body: RefreshIndicator(
@@ -1302,13 +1302,10 @@ class _AnswerSheetInputScreenState extends State<AnswerSheetInputScreen> {
 
 // NEW — Dashed rounded-rectangle border painter for the setup/error callout box
 class _DashedRoundedBorderPainter extends CustomPainter {
-  const _DashedRoundedBorderPainter({
-    required this.color,
-    required this.radius,
-    this.strokeWidth = 1.25,
-    this.dashLength = 6,
-    this.gapLength = 4,
-  });
+  const _DashedRoundedBorderPainter({required this.color, required this.radius})
+    : strokeWidth = 1.25,
+      dashLength = 6,
+      gapLength = 4;
 
   final Color color;
   final double radius;

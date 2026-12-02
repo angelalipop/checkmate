@@ -20,8 +20,9 @@ Future<Response> onRequest(RequestContext context, String id) async {
         );
       case HttpMethod.put:
         final body = await context.request.json();
-        if (body is! Map<String, dynamic>)
+        if (body is! Map<String, dynamic>) {
           return mySubjectsBadRequest('Invalid preferences');
+        }
         return Response.json(
           body: {
             'status': 'ok',

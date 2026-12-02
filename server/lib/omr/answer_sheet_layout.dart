@@ -17,8 +17,8 @@ class AnswerSheetLayout {
   static const double sectionTitleGap = 3;
   static const double sectionSpacing = 0;
 
-  static const double firstSectionY = 129.0;
-  static const double omrHeaderHeight = 10.0;
+  static const double firstSectionY = 129;
+  static const double omrHeaderHeight = 10;
   static int calculateOmrColumns(int questionCount) {
     return questionCount >= 10 ? 2 : 1;
   }

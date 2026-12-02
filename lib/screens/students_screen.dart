@@ -1825,10 +1825,11 @@ class _StudentsScreenState extends State<StudentsScreen> {
                       Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: theme.colorScheme.primaryContainer,
+                          color: CmTheme.background,
                           borderRadius: BorderRadius.circular(9),
+                          border: Border.all(color: CmTheme.lineBorder),
                         ),
-                        child: Icon(icon, size: 18),
+                        child: Icon(icon, size: 18, color: CmTheme.navy),
                       ),
                       const SizedBox(width: 9),
                       Expanded(
@@ -2848,6 +2849,7 @@ class _StudentsScreenState extends State<StudentsScreen> {
       ),
     );
   }
+
   Widget _studentTile(Map<String, dynamic> student) {
     final lastName = (student['last_name']?.toString() ?? '').trim();
     final firstName = (student['first_name']?.toString() ?? '').trim();

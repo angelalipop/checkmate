@@ -165,8 +165,9 @@ void main() {
   test(
     'all four periods contribute saved weights; interim is unnormalized',
     () {
-      final as = <Map<String, dynamic>>[], cs = <Map<String, dynamic>>[];
-      int id = 0;
+      final as = <Map<String, dynamic>>[];
+      final cs = <Map<String, dynamic>>[];
+      var id = 0;
       for (final p in GradingCalculator.periods) {
         for (final t in ['quiz', 'performance_task', 'prelim']) {
           id++;

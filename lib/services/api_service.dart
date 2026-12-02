@@ -1047,7 +1047,9 @@ class ApiService {
     if (response.statusCode != 200) {
       throw Exception(data['error'] ?? 'Identification OCR failed.');
     }
-    debugPrint('[CheckMate][OCR] Server response (${response.statusCode}): ${response.body}');
+    debugPrint(
+      '[CheckMate][OCR] Server response (${response.statusCode}): ${response.body}',
+    );
 
     final text = data['recognized_text'];
     if (text is! String) {

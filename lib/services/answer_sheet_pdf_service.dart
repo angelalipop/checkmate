@@ -745,7 +745,7 @@ class AnswerSheetPdfService {
                 ),
                 if (subjectNames.isNotEmpty)
                   pw.Text(
-                    '$subjectNames',
+                    subjectNames,
                     style: const pw.TextStyle(fontSize: 6),
                     maxLines: 1,
                   ),
@@ -757,7 +757,7 @@ class AnswerSheetPdfService {
                   ),
                 if (semesters.isNotEmpty)
                   pw.Text(
-                    '$semesters',
+                    semesters,
                     style: const pw.TextStyle(fontSize: 6),
                     maxLines: 1,
                   ),

@@ -116,24 +116,27 @@ class TeacherAnalyticsSummary {
         if (answers is! List ||
             answers.any(
               (a) => a is Map && a['verification_status'] == 'needs_review',
-            ))
+            )) {
           continue;
+        }
         final score = double.tryParse('${attempt['score']}');
         final maximum = double.tryParse('${attempt['max_score']}');
         if (score == null ||
             maximum == null ||
             !score.isFinite ||
             !maximum.isFinite ||
-            maximum <= 0)
+            maximum <= 0) {
           continue;
+        }
         percentages.add((100 * score / maximum).clamp(0.0, 100.0).toDouble());
         for (final answer in answers.whereType<Map>()) {
           if (answer['is_correct'] is! bool ||
               !(const {
                 'automatic',
                 'verified',
-              }).contains(answer['verification_status']))
+              }).contains(answer['verification_status'])) {
             continue;
+          }
           final qid = analyticsId(answer['question_id']);
           if (qid == null) continue;
           final key = '${exam.key}:$qid';
