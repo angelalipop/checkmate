@@ -6266,6 +6266,11 @@ class _ExamBuilderPaneState extends State<_ExamBuilderPane> {
     final rawType = exam['assessment_type']?.toString();
     final rawTitle = exam['title']?.toString() ?? 'Exam';
     final rawDesc = exam['description']?.toString() ?? '';
+    final hasGradingDetails =
+        gradingPeriodLabels.containsKey(exam['grading_period']) &&
+        (_kAssessmentTypes.containsKey(rawType) ||
+            rawType == 'pre_finals' ||
+            rawType == 'finals');
 
     final normalizedType = AssessmentValidator.normalizeAssessmentType(
       rawType,
@@ -6378,7 +6383,7 @@ class _ExamBuilderPaneState extends State<_ExamBuilderPane> {
             ],
           ),
         ),
-        if (status.trim().toLowerCase() != 'published') ...[
+        if (status.trim().toLowerCase() != 'published' || !hasGradingDetails) ...[
           const SizedBox(width: 12),
           OutlinedButton.icon(
             style: _outlineStyle,

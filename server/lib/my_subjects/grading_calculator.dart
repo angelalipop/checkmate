@@ -77,10 +77,11 @@ class GradingCalculator {
   ) {
     final byId = {for (final c in cells) c['exam_id']: c};
     final result = <String, dynamic>{};
-    // Unknown historical assessments block a final grade until confirmed.
+    // Only assessments that count toward grades can block the final grade.
     final unclassified = assessments.any(
       (a) =>
-          a['grading_period'] == null || category(a['assessment_type']) == null,
+          a['grade_eligible'] == true &&
+          (a['grading_period'] == null || category(a['assessment_type']) == null),
     );
     double applicable = 0;
     double applicableWeight = 0;

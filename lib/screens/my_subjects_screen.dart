@@ -2,7 +2,6 @@ import 'package:checkmate/theme/cm_theme.dart';
 import 'package:flutter/material.dart';
 
 import '../services/auth_storage.dart';
-import '../services/api_service.dart';
 import '../services/grade_report_service.dart';
 
 import 'package:file_selector/file_selector.dart';
@@ -1799,10 +1798,9 @@ class _SectionPageState extends State<_SectionPage> {
   List<Map<String, dynamic>> get _assessments {
     final result = _allAssessments
         .where(
-          (a) => _period == 'unclassified'
-              ? a['requires_classification'] == true
-              : a['grading_period'] == _period &&
-                    a['requires_classification'] != true,
+          (a) =>
+              a['grading_period'] == _period &&
+              a['requires_classification'] != true,
         )
         .toList();
     const rank = {'pt': 0, 'quiz': 1, 'exam': 2};
@@ -1826,7 +1824,11 @@ class _SectionPageState extends State<_SectionPage> {
         (_periodGrade(student)['categories'] as Map?)?[key]?['percentage'],
       );
 
-  List<Map<String, dynamic>> _students = const [];
+  List<Map<String, dynamic>> get _students =>
+      _book['students'] as List<Map<String, dynamic>>? ?? const [];
+
+  final _savingAbsences = <(int, int)>{};
+  int _loadId = 0;
   bool _loading = true;
   String? _error;
   String _filter = 'all';
@@ -1858,6 +1860,7 @@ class _SectionPageState extends State<_SectionPage> {
   }
 
   Future<void> _load() async {
+    final loadId = ++_loadId;
     setState(() {
       _loading = true;
       _error = null;
@@ -1871,8 +1874,9 @@ class _SectionPageState extends State<_SectionPage> {
       for (final s in students) {
         s['cells'] = _maps(s['cells']);
       }
+      data['students'] = students;
 
-      if (!mounted) return;
+      if (!mounted || loadId != _loadId) return;
       setState(() {
         _book = data;
         _allAssessments = _maps(data['assessments']);
@@ -1881,13 +1885,13 @@ class _SectionPageState extends State<_SectionPage> {
           final target = _allAssessments
               .where((a) => _int(a['id']) == _activeHighlightExamId)
               .firstOrNull;
-          if (target != null) {
-            _period = target['requires_classification'] == true
-                ? 'unclassified'
-                : target['grading_period']?.toString() ?? 'unclassified';
+          final period = target?['grading_period'];
+          if (target?['requires_classification'] != true &&
+              period is String &&
+              gradingPeriodLabels.containsKey(period)) {
+            _period = period;
           }
         }
-        _students = students;
         _loading = false;
       });
 
@@ -1897,7 +1901,7 @@ class _SectionPageState extends State<_SectionPage> {
         });
       }
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || loadId != _loadId) return;
       setState(() {
         _error = _err(e);
         _loading = false;
@@ -2021,6 +2025,11 @@ class _SectionPageState extends State<_SectionPage> {
 
     if (status != 'pending' && status != 'absent') return;
 
+    final examId = _int(cell['exam_id']) ?? 0;
+    final studentId = _int(student['id']) ?? 0;
+    final absenceKey = (examId, studentId);
+    if (_savingAbsences.contains(absenceKey)) return;
+
     final markingAbsent = status == 'pending';
     final name = _studentName(student);
 
@@ -2085,22 +2094,40 @@ class _SectionPageState extends State<_SectionPage> {
       return;
     }
 
+    if (!_savingAbsences.add(absenceKey)) return;
     try {
       final token = await _token();
       await MySubjectsApi.setAbsent(
         token,
         classId: widget.section.classId,
-        examId: _int(cell['exam_id']) ?? 0,
-        studentId: _int(student['id']) ?? 0,
+        examId: examId,
+        studentId: studentId,
         absent: markingAbsent,
       );
       if (!mounted) return;
-      setState(() => cell['status'] = markingAbsent ? 'absent' : 'pending');
+
+      final savedCell = _students
+          .where((row) => _int(row['id']) == studentId)
+          .expand((row) => row['cells'] as List<Map<String, dynamic>>)
+          .where((stored) => _int(stored['exam_id']) == examId)
+          .firstOrNull;
+      if (_loading || savedCell == null) {
+        await _load();
+        return;
+      }
+      final savedStatus = savedCell['status']?.toString() ?? 'pending';
+      if (savedStatus == 'pending' || savedStatus == 'absent') {
+        setState(() {
+          savedCell['status'] = markingAbsent ? 'absent' : 'pending';
+        });
+      }
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         CmTheme.feedbackSnackBar(_err(e), color: CmTheme.redDanger),
       );
+    } finally {
+      _savingAbsences.remove(absenceKey);
     }
   }
 
@@ -2550,29 +2577,6 @@ class _SectionPageState extends State<_SectionPage> {
             },
           ),
           const SizedBox(height: 20),
-          if (_period == 'unclassified') ...[
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: CmTheme.background,
-                borderRadius: BorderRadius.circular(9),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Historical assessments need teacher confirmation before final grades can be calculated.',
-                  ),
-                  for (final a in _assessments)
-                    TextButton(
-                      onPressed: () => _classifyAssessment(a),
-                      child: Text('Classify ${a['title']}'),
-                    ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-          ],
           if (_loading)
             const _Centered(
               child: CircularProgressIndicator(color: CmTheme.navy),
@@ -2625,11 +2629,7 @@ class _SectionPageState extends State<_SectionPage> {
     spacing: 8,
     runSpacing: 8,
     children: [
-      for (final entry in <String, String>{
-        ...gradingPeriodLabels,
-        if (_allAssessments.any((a) => a['requires_classification'] == true))
-          'unclassified': 'Needs Classification',
-      }.entries)
+      for (final entry in gradingPeriodLabels.entries)
         OutlinedButton(
           onPressed: () => setState(() => _period = entry.key),
           style: _scorebookOutline.copyWith(
@@ -2721,15 +2721,8 @@ class _SectionPageState extends State<_SectionPage> {
     );
   }
 
-  List<String> get _scorebookGroups => [
-    ..._categoryNames.keys,
-    if (_period == 'unclassified' &&
-        _assessments.any((a) => a['grading_category'] == null))
-      'unknown',
-  ];
-
   List<Map<String, dynamic>> _groupAssessments(String key) => _assessments
-      .where((a) => (a['grading_category'] ?? 'unknown') == key)
+      .where((a) => a['grading_category'] == key)
       .toList();
 
   Color _assessmentHeaderColor(String key) => switch (key) {
@@ -2741,14 +2734,14 @@ class _SectionPageState extends State<_SectionPage> {
 
   double _assessmentHorizontalOffset(int examId) {
     double offset = 0;
-    for (final group in _scorebookGroups) {
+    for (final group in _categoryNames.keys) {
       final items = _groupAssessments(group);
       if (items.isEmpty) offset += _colW;
       for (final assessment in items) {
         if (_int(assessment['id']) == examId) return offset;
         offset += _colW;
       }
-      if (group != 'unknown') offset += _totalColW;
+      offset += _totalColW;
     }
     return 0;
   }
@@ -2761,7 +2754,7 @@ class _SectionPageState extends State<_SectionPage> {
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         Text(
-          '${gradingPeriodLabels[_period] ?? 'Needs Classification'} Scorebook',
+          '${gradingPeriodLabels[_period]} Scorebook',
           style: const TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.w700,
@@ -3325,37 +3318,6 @@ class _SectionPageState extends State<_SectionPage> {
     if (mounted) await _load();
   }
 
-  Future<void> _classifyAssessment(Map<String, dynamic> assessment) async {
-    final s = widget.subject;
-    final classes = [
-      for (final sec in s.sections)
-        <String, dynamic>{
-          'id': sec.classId,
-          'section': sec.name,
-          'student_count': sec.students,
-          'school_year': s.schoolYear,
-          'semester': s.semesterLabel,
-          'year_level': s.yearLevel,
-          'subject': {'id': s.subjectId, 'code': s.code, 'name': s.name},
-        },
-    ];
-    try {
-      final full = await ApiService.getExamById(
-        await _token(),
-        _int(assessment['id'])!,
-      );
-      if (!mounted) return;
-      await showExamDetailsModal(context, classes: classes, exam: full);
-      if (mounted) await _load();
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          CmTheme.feedbackSnackBar(_err(e), color: CmTheme.redDanger),
-        );
-      }
-    }
-  }
-
   Future<void> _showStudentGrades(Map<String, dynamic> student) async {
     final grading = Map<String, dynamic>.from(student['grading'] as Map? ?? {});
     final byExam = {
@@ -3512,7 +3474,7 @@ class _SectionPageState extends State<_SectionPage> {
                         ),
                         tableCell(
                           _categoryNames[assessment['grading_category']] ??
-                              'Needs classification',
+                              'Unassigned category',
                         ),
                         tableCell(
                           byExam[assessment['id']]?['score'] is num
@@ -3841,7 +3803,7 @@ class _SectionPageState extends State<_SectionPage> {
                             const Padding(
                               padding: EdgeInsets.only(top: 8),
                               child: Text(
-                                'INC: historical assessments still require teacher classification.',
+                                'An assessment that counts toward grades is missing a type or grading period. Update its details in Exams.',
                                 style: TextStyle(
                                   fontSize: 12,
                                   color: CmTheme.redDanger,
@@ -3914,7 +3876,7 @@ class _SectionPageState extends State<_SectionPage> {
                               const Padding(
                                 padding: EdgeInsets.only(top: 18, bottom: 8),
                                 child: Text(
-                                  'Needs Classification',
+                                  'Assessments without a grading period',
                                   style: TextStyle(
                                     fontSize: 15,
                                     fontWeight: FontWeight.w700,
@@ -4137,7 +4099,7 @@ class _SectionPageState extends State<_SectionPage> {
                                 'pt' => 'PT / LAB · ${weight(category)}%',
                                 'quiz' => 'QUIZZES · ${weight(category)}%',
                                 'exam' => 'EXAM · ${weight(category)}%',
-                                _ => 'Needs Classification',
+                                _ => 'Unassigned category',
                               },
                               categoryWidth(period.key, category),
                               groupHeight,
@@ -4448,7 +4410,7 @@ class _SectionPageState extends State<_SectionPage> {
                     if (unknown.isNotEmpty) ...[
                       const SizedBox(height: 18),
                       const Text(
-                        'Needs Classification',
+                        'Assessments without a grading period',
                         style: TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w700,
@@ -4865,15 +4827,12 @@ class _SectionPageState extends State<_SectionPage> {
     const leftWidth = numberWidth + nameWidth;
     const groupHeight = 38.0;
     const labelHeight = _headH - groupHeight;
-    final groups = _scorebookGroups;
+    final groups = _categoryNames.keys;
     final items = {for (final key in groups) key: _groupAssessments(key)};
     final displayColumns =
         groups.fold<int>(
           0,
-          (n, key) =>
-              n +
-              (items[key]!.isEmpty ? 1 : items[key]!.length) +
-              (key == 'unknown' ? 0 : 1),
+          (n, key) => n + (items[key]!.isEmpty ? 1 : items[key]!.length) + 1,
         ) +
         1;
     final minimumRight =
@@ -4882,7 +4841,7 @@ class _SectionPageState extends State<_SectionPage> {
           (n, key) =>
               n +
               (items[key]!.isEmpty ? 1 : items[key]!.length) * _colW +
-              (key == 'unknown' ? 0 : _totalColW),
+              _totalColW,
         ) +
         _avgColW;
     final cellsByStudent = {
@@ -5051,7 +5010,7 @@ class _SectionPageState extends State<_SectionPage> {
                                                     ? 1
                                                     : items[key]!.length) *
                                                 scoreWidth +
-                                            (key == 'unknown' ? 0 : totalWidth),
+                                            totalWidth,
                                         height: groupHeight,
                                         padding: const EdgeInsets.symmetric(
                                           horizontal: 8,
@@ -5067,9 +5026,7 @@ class _SectionPageState extends State<_SectionPage> {
                                           ),
                                         ),
                                         child: Text(
-                                          key == 'unknown'
-                                              ? 'Needs Classification'
-                                              : '${_categoryNames[key]} · ${_preferences[key]}%',
+                                          '${_categoryNames[key]} · ${_preferences[key]}%',
                                           textAlign: TextAlign.center,
                                           maxLines: 2,
                                           overflow: TextOverflow.ellipsis,
@@ -5122,13 +5079,12 @@ class _SectionPageState extends State<_SectionPage> {
                                               background:
                                                   _assessmentHeaderColor(key),
                                             ),
-                                          if (key != 'unknown')
-                                            cell(
-                                              text('Total %', bold: true),
-                                              totalWidth,
-                                              labelHeight,
-                                              background: CmTheme.background,
-                                            ),
+                                          cell(
+                                            text('Total %', bold: true),
+                                            totalWidth,
+                                            labelHeight,
+                                            background: CmTheme.background,
+                                          ),
                                         ],
                                       ),
                                     ],
@@ -5182,15 +5138,14 @@ class _SectionPageState extends State<_SectionPage> {
                                               assessment,
                                             ),
                                           ),
-                                        if (key != 'unknown')
-                                          cell(
-                                            text(
-                                              _categoryPercentage(student, key),
-                                            ),
-                                            totalWidth,
-                                            _rowH,
-                                            background: background,
+                                        cell(
+                                          text(
+                                            _categoryPercentage(student, key),
                                           ),
+                                          totalWidth,
+                                          _rowH,
+                                          background: background,
+                                        ),
                                       ],
                                       cell(
                                         text(
