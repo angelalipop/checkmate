@@ -283,10 +283,11 @@ class MySubjectsService {
     if (!['builder', 'manual'].contains(creationMode)) {
       throw MySubjectsException('Invalid creation mode.');
     }
+    // Manual scorebook-only columns are now allowed for ALL assessment types
+    // (Quizzes, Performance Tasks, Laboratory, and Major Examinations).
     final manual = creationMode == 'manual';
     if (manual &&
-        (!['performance_task', 'laboratory'].contains(type) ||
-            period == null ||
+        (period == null ||
             maximumScore == null ||
             !maximumScore.isFinite ||
             maximumScore <= 0 ||
@@ -294,7 +295,7 @@ class MySubjectsService {
             (maximumScore * 100 - (maximumScore * 100).round()).abs() >
                 0.000001)) {
       throw MySubjectsException(
-        'Manual PT/LAB columns need a period and positive maximum score with at most two decimal places.',
+        'Manual scorebook columns need a grading period and positive maximum score with at most two decimal places.',
       );
     }
     if (ids.isEmpty) {
@@ -546,9 +547,6 @@ class MySubjectsService {
       parameters: {'class_id': classId},
     );
 
-    // Include assessments assigned to this class that are published OR already
-    // have recorded exam_attempts (so scanning an exam immediately displays
-    // its scorebook column even if the exam was still in draft status).
     final assessmentRows = await Database.pool.execute(
       Sql.named('''
         $_assignedCte
@@ -601,12 +599,13 @@ class MySubjectsService {
       a['requires_classification'] =
           a['grading_period'] == null || a['grading_category'] == null;
     }
+
     final preferences = await gradingPreferences(teacherId, classId);
     final manualRows = await Database.pool.execute(
       Sql.named('''
-      SELECT m.exam_id, m.student_id, m.score FROM assessment_manual_scores m
-      JOIN students st ON st.id = m.student_id WHERE st.class_id = @class_id
-    '''),
+        SELECT m.exam_id, m.student_id, m.score FROM assessment_manual_scores m
+        JOIN students st ON st.id = m.student_id WHERE st.class_id = @class_id
+      '''),
       parameters: {'class_id': classId},
     );
     final manualScores = {
@@ -614,11 +613,6 @@ class MySubjectsService {
     };
     final examIds = assessments.map((a) => a['id']! as int).toList();
 
-    // Latest attempt per (student, exam_id) for this class using the actual
-    // PostgreSQL schema columns in 001_initial_schema.sql:
-    //   exam_attempts: id, exam_id, student_id, score, max_score, status,
-    //                  completed_at, created_at
-    //   student_answers: verification_status ('automatic' | 'needs_review' | 'verified')
     final attempts = <String, Map<String, dynamic>>{};
     final absences = <String>{};
 
@@ -702,19 +696,39 @@ class MySubjectsService {
         final eid = a['id']! as int;
         final key = '$sid|$eid';
         final attempt = attempts[key];
+        final manualOverride = manualScores[key];
 
         String status;
         num? score;
         var maxScore = a['total_points'] as num?;
         int? attemptId;
+        var reviewCount = 0;
+        var isManualOverride = false;
 
         if (a['creation_mode'] == 'manual') {
-          score = manualScores[key];
+          score = manualOverride;
           status = score == null ? 'pending' : 'completed';
+        } else if (manualOverride != null) {
+          // Manual override (bonus points, damaged sheet, or special/makeup
+          // exam score) on a scanned assessment column.
+          attemptId = attempt?['attempt_id'] as int?;
+          score = manualOverride;
+          status = 'completed';
+          isManualOverride = true;
+          final storedMax = attempt?['max_score'] as num?;
+          if (storedMax != null && storedMax > 0) {
+            maxScore = storedMax;
+          }
+          if (maxScore != null && maxScore > 0) {
+            earnedSum += score.toDouble();
+            maxSum += maxScore.toDouble();
+            completedCount++;
+          }
         } else if (attempt != null) {
           attemptId = attempt['attempt_id'] as int?;
           final attStatus = attempt['status'];
           final rev = attempt['review_count'] as int;
+          reviewCount = rev;
           score = attempt['score'] as num?;
           final storedMax = attempt['max_score'] as num?;
           if (storedMax != null && storedMax > 0) {
@@ -727,11 +741,11 @@ class MySubjectsService {
             status = 'needs_review';
           } else {
             status = 'completed';
-            if (score != null && maxScore != null && maxScore > 0) {
-              earnedSum += score.toDouble();
-              maxSum += maxScore.toDouble();
-              completedCount++;
-            }
+          }
+          if (score != null && maxScore != null && maxScore > 0) {
+            earnedSum += score.toDouble();
+            maxSum += maxScore.toDouble();
+            completedCount++;
           }
         } else if (absences.contains(key)) {
           status = 'absent';
@@ -746,6 +760,8 @@ class MySubjectsService {
           'status': status,
           'score': score,
           'max_score': maxScore,
+          'review_count': reviewCount,
+          'is_manual_override': isManualOverride,
         };
       }).toList();
 
@@ -797,6 +813,7 @@ class MySubjectsService {
       );
       return;
     }
+
     if (attemptId != null) {
       final owned = await Database.pool.execute(
         Sql.named(
@@ -812,7 +829,17 @@ class MySubjectsService {
         throw MySubjectsException('Score not found.', statusCode: 404);
       }
     }
+
     await Database.pool.runTx((tx) async {
+      // Remove any manual override or special-exam score on this column.
+      await tx.execute(
+        Sql.named('''
+          DELETE FROM assessment_manual_scores
+          WHERE exam_id = @exam_id AND student_id = @student_id
+        '''),
+        parameters: {'exam_id': examId, 'student_id': studentId},
+      );
+
       if (attemptId != null && attemptId > 0) {
         await tx.execute(
           Sql.named('''
@@ -921,12 +948,22 @@ class MySubjectsService {
     await _ownedClassSubjects(teacherId, [classId]);
     final rows = await Database.pool.execute(
       Sql.named('''
-      SELECT e.creation_mode, e.manual_max_score
-      FROM exams e JOIN classes owner ON owner.id=e.class_id
-      WHERE e.id=@exam_id AND owner.teacher_id=@teacher_id
-       AND EXISTS (SELECT 1 FROM students WHERE id=@student_id AND class_id=@class_id)
-       AND (e.class_id=@class_id OR EXISTS (SELECT 1 FROM exam_class_assignments WHERE exam_id=e.id AND class_id=@class_id))
-    '''),
+        SELECT e.creation_mode,
+               COALESCE(
+                 e.manual_max_score,
+                 (SELECT COALESCE(SUM(q.points), 0)
+                    FROM questions q
+                    JOIN exam_sections es ON es.id = q.section_id
+                   WHERE es.exam_id = e.id)
+               ) AS max_score
+        FROM exams e JOIN classes owner ON owner.id = e.class_id
+        WHERE e.id = @exam_id AND owner.teacher_id = @teacher_id
+          AND EXISTS (SELECT 1 FROM students WHERE id = @student_id AND class_id = @class_id)
+          AND (e.class_id = @class_id OR EXISTS (
+            SELECT 1 FROM exam_class_assignments
+            WHERE exam_id = e.id AND class_id = @class_id
+          ))
+      '''),
       parameters: {
         'exam_id': examId,
         'student_id': studentId,
@@ -940,6 +977,9 @@ class MySubjectsService {
     return {'creation_mode': rows.first[0], 'maximum': _num(rows.first[1])};
   }
 
+  /// Saves (or clears when [score] is null) a manual score for either a manual
+  /// column OR a scanned assessment column (e.g., bonus points, damaged sheet,
+  /// or special/makeup exam score for a previously absent student).
   static Future<void> saveManualScore({
     required int teacherId,
     required int classId,
@@ -948,12 +988,12 @@ class MySubjectsService {
     required num? score,
   }) async {
     final target = await _scoreTarget(teacherId, classId, examId, studentId);
-    if (target['creation_mode'] != 'manual') {
+    final max = target['maximum'] as num?;
+    if (max == null || max <= 0) {
       throw MySubjectsException(
-        'Use the existing answer review workflow for scanned assessments.',
+        'This assessment has no maximum score configured yet.',
       );
     }
-    final max = target['maximum'] as num;
     if (score != null &&
         (!score.isFinite ||
             score < 0 ||
@@ -973,10 +1013,10 @@ class MySubjectsService {
     } else {
       await Database.pool.execute(
         Sql.named('''
-        INSERT INTO assessment_manual_scores(exam_id,student_id,score,updated_by)
-        VALUES(@exam_id,@student_id,@score,@teacher_id)
-        ON CONFLICT(exam_id,student_id) DO UPDATE SET score=EXCLUDED.score,updated_by=EXCLUDED.updated_by,updated_at=NOW()
-      '''),
+          INSERT INTO assessment_manual_scores(exam_id,student_id,score,updated_by)
+          VALUES(@exam_id,@student_id,@score,@teacher_id)
+          ON CONFLICT(exam_id,student_id) DO UPDATE SET score=EXCLUDED.score,updated_by=EXCLUDED.updated_by,updated_at=NOW()
+        '''),
         parameters: {
           'exam_id': examId,
           'student_id': studentId,
@@ -1026,11 +1066,11 @@ class MySubjectsService {
     }
     await Database.pool.execute(
       Sql.named('''
-      INSERT INTO class_grading_preferences(class_id,pt,quiz,exam,prelims,midterm,pre_finals,finals,updated_by)
-      VALUES(@id,@pt,@quiz,@exam,@prelims,@midterm,@pre_finals,@finals,@teacher)
-      ON CONFLICT(class_id) DO UPDATE SET pt=EXCLUDED.pt,quiz=EXCLUDED.quiz,exam=EXCLUDED.exam,
-       prelims=EXCLUDED.prelims,midterm=EXCLUDED.midterm,pre_finals=EXCLUDED.pre_finals,finals=EXCLUDED.finals,updated_by=EXCLUDED.updated_by,updated_at=NOW()
-    '''),
+        INSERT INTO class_grading_preferences(class_id,pt,quiz,exam,prelims,midterm,pre_finals,finals,updated_by)
+        VALUES(@id,@pt,@quiz,@exam,@prelims,@midterm,@pre_finals,@finals,@teacher)
+        ON CONFLICT(class_id) DO UPDATE SET pt=EXCLUDED.pt,quiz=EXCLUDED.quiz,exam=EXCLUDED.exam,
+         prelims=EXCLUDED.prelims,midterm=EXCLUDED.midterm,pre_finals=EXCLUDED.pre_finals,finals=EXCLUDED.finals,updated_by=EXCLUDED.updated_by,updated_at=NOW()
+      '''),
       parameters: {...weights, 'id': classId, 'teacher': teacherId},
     );
     return weights;

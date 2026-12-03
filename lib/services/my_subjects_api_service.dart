@@ -6,7 +6,7 @@ import 'package:http/http.dart' as http;
 import 'api_service.dart';
 
 /// Deep-link target used when routing from the Scanner's Post-Scoring Dialog
-/// ("View in My Subjects") into `MySubjectsScreen`.
+/// ("View in My Subjects") or Dashboard ("Review now") into `MySubjectsScreen`.
 class MySubjectsScorebookTarget {
   const MySubjectsScorebookTarget({
     required this.classId,
@@ -17,6 +17,7 @@ class MySubjectsScorebookTarget {
     this.sectionName,
     this.subjectId,
     this.attemptId,
+    this.initialFilter,
   });
 
   final int classId;
@@ -27,6 +28,9 @@ class MySubjectsScorebookTarget {
   final String? sectionName;
   final int? subjectId;
   final int? attemptId;
+
+  /// Optional scorebook status chip to pre-select (e.g. `'needs_review'`).
+  final String? initialFilter;
 }
 
 /// Global notifier observed by `MySubjectsScreen` to open a specific section's
@@ -90,7 +94,7 @@ class MySubjectsApi {
     return _list(_decode(r), 'assessments');
   }
 
-  /// Creates a draft assessment for the chosen sections.
+  /// Creates a draft assessment or manual scorebook column for the chosen sections.
   static Future<Map<String, dynamic>> createAssessment(
     String token, {
     required List<int> classIds,
@@ -127,9 +131,10 @@ class MySubjectsApi {
     return _decode(r);
   }
 
-  /// Records (or updates/upserts) a verified answer sheet scan into PostgreSQL
-  /// (`exam_attempts` + `student_answers`) and clears any absence mark for that
-  /// student on that exam.
+  /// Records (or updates/upserts) a scanned answer sheet into PostgreSQL
+  /// (`exam_attempts` + `student_answers`), preserving per-item
+  /// `verification_status` (`'verified'` or `'needs_review'`) and clearing any
+  /// absence or manual override for that student on that exam.
   static Future<Map<String, dynamic>> recordScannedAttempt(
     String token, {
     required int examId,
@@ -154,8 +159,8 @@ class MySubjectsApi {
     return _decode(r);
   }
 
-  /// Fetches full attempt details (including per-question verified answers)
-  /// for a completed scorebook cell.
+  /// Fetches full attempt details (including per-question answers and
+  /// `verification_status`) for a scanned or needs-review scorebook cell.
   static Future<Map<String, dynamic>> getAttemptDetail(
     String token,
     int attemptId,
@@ -171,8 +176,8 @@ class MySubjectsApi {
         : (attempt is Map ? Map<String, dynamic>.from(attempt) : decoded);
   }
 
-  /// Deletes a recorded student score for an exam in a section so the cell
-  /// returns to `Pending`.
+  /// Deletes a recorded student score (attempt and/or manual override) for an
+  /// exam in a section so the cell returns to `Pending`.
   static Future<void> deleteScore(
     String token, {
     required int classId,
@@ -220,6 +225,9 @@ class MySubjectsApi {
     _decode(r);
   }
 
+  /// Saves (or clears when [score] is null) a manual score for either a
+  /// scorebook-only column OR a manual override / special-exam score on a
+  /// scanned assessment column.
   static Future<void> saveManualScore(
     String token, {
     required int classId,

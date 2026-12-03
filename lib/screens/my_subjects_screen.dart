@@ -13,6 +13,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../services/my_subjects_api_service.dart';
 import 'exams_tab.dart';
+import 'scorebook_review_modal.dart';
 import 'teacher_dashboard.dart' show TeacherPage, TeacherShell;
 
 // =============================================================
@@ -41,8 +42,6 @@ final ValueNotifier<bool> mySubjectsScorebookVisible = ValueNotifier<bool>(
 
 const double _kDesktop = 900;
 const double _kTablet = 600;
-
-// Brand Palette & Visual Tokens
 
 // ---------------------------------------------------------------
 // Helpers
@@ -227,6 +226,7 @@ class _View {
     this.examId,
     this.highlightStudentId,
     this.highlightExamId,
+    this.initialFilter,
   });
 
   final _Kind kind;
@@ -235,6 +235,7 @@ class _View {
   final int? examId;
   final int? highlightStudentId;
   final int? highlightExamId;
+  final String? initialFilter;
 }
 
 // =============================================================
@@ -347,6 +348,7 @@ class _MySubjectsScreenState extends State<MySubjectsScreen> {
               section: matchedSection,
               highlightStudentId: target.studentId,
               highlightExamId: target.examId,
+              initialFilter: target.initialFilter,
             ),
           );
       });
@@ -530,12 +532,13 @@ class _MySubjectsScreenState extends State<MySubjectsScreen> {
         final section = v.section!;
         return _SectionPage(
           key: ValueKey(
-            'section-${section.classId}-${v.highlightStudentId ?? 0}-${v.highlightExamId ?? 0}',
+            'section-${section.classId}-${v.highlightStudentId ?? 0}-${v.highlightExamId ?? 0}-${v.initialFilter ?? ''}',
           ),
           subject: subject,
           section: section,
           highlightStudentId: v.highlightStudentId,
           highlightExamId: v.highlightExamId,
+          initialFilter: v.initialFilter,
           onGoList: _goList,
           onGoSubject: _goSubject,
           onSwitchSection: (sec) => _switchSectionInScorebook(subject, sec),
@@ -1405,6 +1408,7 @@ class _SubjectPageState extends State<_SubjectPage> {
     if (created?.manual == true && mounted) {
       final section = s.sections.firstWhere(
         (sec) => sec.classId == created!.classId,
+        orElse: () => s.sections.first,
       );
       widget.onOpenSection(section);
       return;
@@ -1422,7 +1426,6 @@ class _SubjectPageState extends State<_SubjectPage> {
     final s = widget.subject;
     final narrow = MediaQuery.sizeOf(context).width < _kTablet;
 
-    // Deep Navy Primary CTA Button (never amber/orange).
     final newButton = narrow
         ? IconButton.filled(
             tooltip: 'New assessment',
@@ -1755,6 +1758,7 @@ class _SectionPage extends StatefulWidget {
     required this.onOpenBuilder,
     this.highlightStudentId,
     this.highlightExamId,
+    this.initialFilter,
   });
 
   final _Subject subject;
@@ -1765,13 +1769,15 @@ class _SectionPage extends StatefulWidget {
   final ValueChanged<int> onOpenBuilder;
   final int? highlightStudentId;
   final int? highlightExamId;
+  final String? initialFilter;
 
   @override
   State<_SectionPage> createState() => _SectionPageState();
 }
 
 class _SectionPageState extends State<_SectionPage> {
-  static const double _colW = 76;
+  // Widened from 76 -> 96 so "Review - 35" fits cleanly on one line.
+  static const double _colW = 96;
   static const double _totalColW = 84;
   static const double _avgColW = 108;
   static const double _rowH = 56;
@@ -1786,8 +1792,10 @@ class _SectionPageState extends State<_SectionPage> {
     'quiz': 'Quizzes',
     'exam': 'Major Examination',
   };
+
   Map<String, dynamic> get _preferences =>
       Map<String, dynamic>.from(_book['preferences'] as Map? ?? {});
+
   List<Map<String, dynamic>> get _assessments {
     final result = _allAssessments
         .where(
@@ -1809,8 +1817,10 @@ class _SectionPageState extends State<_SectionPage> {
 
   Map<String, dynamic> _periodGrade(Map<String, dynamic> s) =>
       Map<String, dynamic>.from((s['grading'] as Map?)?[_period] as Map? ?? {});
+
   String _percentage(Object? v) =>
       v is num ? '${v.toStringAsFixed(2)}%' : 'INC';
+
   String _categoryPercentage(Map<String, dynamic> student, String key) =>
       _percentage(
         (_periodGrade(student)['categories'] as Map?)?[key]?['percentage'],
@@ -1834,6 +1844,9 @@ class _SectionPageState extends State<_SectionPage> {
     super.initState();
     _activeHighlightStudentId = widget.highlightStudentId;
     _activeHighlightExamId = widget.highlightExamId;
+    if (widget.initialFilter != null && widget.initialFilter!.isNotEmpty) {
+      _filter = widget.initialFilter!;
+    }
     _load();
   }
 
@@ -1878,7 +1891,7 @@ class _SectionPageState extends State<_SectionPage> {
         _loading = false;
       });
 
-      if (_activeHighlightStudentId != null) {
+      if (_activeHighlightStudentId != null && _activeHighlightStudentId! > 0) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           _scrollToHighlightedRecord();
         });
@@ -1912,8 +1925,9 @@ class _SectionPageState extends State<_SectionPage> {
     if (eid != null && _hScroll.hasClients) {
       final idx = _assessments.indexWhere((a) => _int(a['id']) == eid);
       if (idx > 0) {
-        final targetOffset = _assessmentHorizontalOffset(eid)
-            .clamp(0.0, _hScroll.position.maxScrollExtent);
+        final targetOffset = _assessmentHorizontalOffset(
+          eid,
+        ).clamp(0.0, _hScroll.position.maxScrollExtent);
         _hScroll.animateTo(
           targetOffset,
           duration: const Duration(milliseconds: 450),
@@ -1978,6 +1992,10 @@ class _SectionPageState extends State<_SectionPage> {
     }).toList();
   }
 
+  // ------------------------------------------------------------
+  // CELL TAP HANDLER (Manual, Needs Review, Completed, Pending/Absent)
+  // ------------------------------------------------------------
+
   Future<void> _onCellTapped(
     Map<String, dynamic> student,
     Map<String, dynamic> cell,
@@ -1987,62 +2005,85 @@ class _SectionPageState extends State<_SectionPage> {
       await _editManualScore(student, cell, assessment);
       return;
     }
+
     final status = cell['status']?.toString() ?? 'pending';
     final examTitle = assessment['title']?.toString() ?? 'Assessment';
 
-    if (status == 'completed' || status == 'needs_review') {
+    if (status == 'needs_review') {
+      await _openScorebookVerification(student, cell, assessment);
+      return;
+    }
+
+    if (status == 'completed') {
       await _showManageScoreModal(student, cell, assessment);
       return;
     }
 
     if (status != 'pending' && status != 'absent') return;
 
-    final marking = status == 'pending';
+    final markingAbsent = status == 'pending';
     final name = _studentName(student);
 
-    final ok = await showDialog<bool>(
+    // Unified Pending / Absent modal: supports damaged-sheet manual entry AND
+    // STI Special Exam score entry directly inside the exact same column.
+    final action = await showDialog<String>(
       context: context,
       builder: (c) => AlertDialog(
         backgroundColor: CmTheme.surfaceWhite,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        surfaceTintColor: CmTheme.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Text(
-          marking ? 'Mark as absent?' : 'Remove absent mark?',
+          markingAbsent ? 'Manage Pending Score' : 'Student Marked Absent',
           style: const TextStyle(
             fontWeight: FontWeight.w700,
             color: CmTheme.navy,
           ),
         ),
         content: Text(
-          marking
-              ? '$name will be recorded as absent for "$examTitle". '
-                    'Only do this once you have confirmed they did not take it.'
-              : '$name will go back to Pending for "$examTitle".',
+          markingAbsent
+              ? '$name has no scanned sheet yet for "$examTitle". You can enter a score manually (for damaged/unscannable sheets) or mark them as absent.'
+              : '$name is marked absent for "$examTitle". Enter their special/makeup exam score directly in this column or remove the absent mark.',
         ),
         actions: [
           TextButton(
             style: TextButton.styleFrom(
               foregroundColor: CmTheme.slateText,
-              minimumSize: const Size(88, 44),
+              minimumSize: const Size(76, 42),
             ),
-            onPressed: () => Navigator.pop(c, false),
+            onPressed: () => Navigator.pop(c),
             child: const Text('Cancel'),
+          ),
+          OutlinedButton(
+            style: _scorebookOutline,
+            onPressed: () => Navigator.pop(c, 'toggle_absent'),
+            child: Text(markingAbsent ? 'Mark as Absent' : 'Remove Absent'),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
               backgroundColor: CmTheme.navy,
               foregroundColor: CmTheme.surfaceWhite,
-              minimumSize: const Size(88, 44),
+              minimumSize: const Size(0, 42),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(10),
               ),
             ),
-            onPressed: () => Navigator.pop(c, true),
-            child: Text(marking ? 'Mark absent' : 'Remove'),
+            onPressed: () => Navigator.pop(c, 'manual_score'),
+            child: Text(
+              markingAbsent
+                  ? 'Enter Score Manually'
+                  : 'Enter Special Exam Score',
+            ),
           ),
         ],
       ),
     );
-    if (ok != true || !mounted) return;
+
+    if (action == null || !mounted) return;
+
+    if (action == 'manual_score') {
+      await _editManualScore(student, cell, assessment);
+      return;
+    }
 
     try {
       final token = await _token();
@@ -2051,15 +2092,86 @@ class _SectionPageState extends State<_SectionPage> {
         classId: widget.section.classId,
         examId: _int(cell['exam_id']) ?? 0,
         studentId: _int(student['id']) ?? 0,
-        absent: marking,
+        absent: markingAbsent,
       );
       if (!mounted) return;
-      setState(() => cell['status'] = marking ? 'absent' : 'pending');
+      setState(() => cell['status'] = markingAbsent ? 'absent' : 'pending');
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         CmTheme.feedbackSnackBar(_err(e), color: CmTheme.redDanger),
       );
+    }
+  }
+
+  /// Opens the Stage-2 [ScorebookReviewModal] for a student's saved scanned
+  /// attempt. When [singleStudentOnly] is false (default for `needs_review`
+  /// cells), builds a `< Prev` / `Next >` queue of all flagged sheets in this
+  /// section for the same assessment.
+  Future<void> _openScorebookVerification(
+    Map<String, dynamic> student,
+    Map<String, dynamic> cell,
+    Map<String, dynamic> assessment, {
+    bool singleStudentOnly = false,
+  }) async {
+    final examId = _int(assessment['id']);
+    final tappedStudentId = _int(student['id']);
+    final tappedAttemptId = _int(cell['attempt_id']);
+    if (examId == null || tappedAttemptId == null) {
+      await _editManualScore(student, cell, assessment);
+      return;
+    }
+
+    final queue = <ScorebookReviewItem>[];
+    if (singleStudentOnly) {
+      queue.add(
+        ScorebookReviewItem(
+          student: student,
+          cell: cell,
+          attemptId: tappedAttemptId,
+        ),
+      );
+    } else {
+      for (final s in _students) {
+        final sc = _cells(
+          s,
+        ).where((c) => _int(c['exam_id']) == examId).firstOrNull;
+        final attId = _int(sc?['attempt_id']);
+        if (sc != null && attId != null && sc['status'] == 'needs_review') {
+          queue.add(
+            ScorebookReviewItem(student: s, cell: sc, attemptId: attId),
+          );
+        }
+      }
+      if (!queue.any((q) => _int(q.student['id']) == tappedStudentId)) {
+        queue.insert(
+          0,
+          ScorebookReviewItem(
+            student: student,
+            cell: cell,
+            attemptId: tappedAttemptId,
+          ),
+        );
+      }
+    }
+
+    final initialIndex = queue.indexWhere(
+      (q) => _int(q.student['id']) == tappedStudentId,
+    );
+
+    final updated = await showScorebookReviewModal(
+      context,
+      classId: widget.section.classId,
+      subjectDisplay: '${widget.subject.code} · ${widget.subject.name}',
+      sectionName: widget.section.name,
+      assessment: assessment,
+      queue: queue,
+      initialIndex: initialIndex < 0 ? 0 : initialIndex,
+      onEditTotalScore: (s, c) => _editManualScore(s, c, assessment),
+    );
+
+    if (updated == true && mounted) {
+      await _load();
     }
   }
 
@@ -2074,20 +2186,21 @@ class _SectionPageState extends State<_SectionPage> {
     final examId = _int(cell['exam_id']) ?? _int(assessment['id']) ?? 0;
     final studentId = _int(student['id']) ?? 0;
     final attemptId = _int(cell['attempt_id']);
+    final isManualOverride = cell['is_manual_override'] == true;
     final score = cell['score'] is num ? cell['score'] as num : null;
     final maxScore = cell['max_score'] is num ? cell['max_score'] as num : null;
     final pct = (score != null && maxScore != null && maxScore > 0)
         ? ((score.toDouble() / maxScore.toDouble()) * 100.0).round()
         : null;
 
-    final deleteRequested = await showDialog<bool>(
+    final action = await showDialog<String>(
       context: context,
       builder: (dialogContext) => Dialog(
         backgroundColor: CmTheme.surfaceWhite,
         surfaceTintColor: CmTheme.transparent,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 440),
+          constraints: const BoxConstraints(maxWidth: 480),
           child: Padding(
             padding: const EdgeInsets.all(24),
             child: Column(
@@ -2132,7 +2245,7 @@ class _SectionPageState extends State<_SectionPage> {
                       ),
                     ),
                     IconButton(
-                      onPressed: () => Navigator.pop(dialogContext, false),
+                      onPressed: () => Navigator.pop(dialogContext, 'done'),
                       icon: const Icon(Icons.close, color: CmTheme.slateText),
                     ),
                   ],
@@ -2166,7 +2279,10 @@ class _SectionPageState extends State<_SectionPage> {
                         ),
                       ),
                       const SizedBox(height: 12),
-                      Row(
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           Text(
                             maxScore != null
@@ -2178,55 +2294,77 @@ class _SectionPageState extends State<_SectionPage> {
                               color: CmTheme.navy,
                             ),
                           ),
-                          if (pct != null) ...[
-                            const SizedBox(width: 10),
+                          if (pct != null)
                             _Pill(
                               text: '$pct%',
                               background: CmTheme.lineBorder,
                               color: CmTheme.navy,
                             ),
-                          ],
+                          if (isManualOverride)
+                            _Pill(
+                              text: 'Manually edited',
+                              background: CmTheme.navy.withValues(alpha: 0.08),
+                              color: CmTheme.navy,
+                            ),
                         ],
                       ),
                     ],
                   ),
                 ),
                 const SizedBox(height: 20),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    OutlinedButton.icon(
-                      onPressed: () => Navigator.pop(dialogContext, true),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: CmTheme.redDanger,
-                        side: BorderSide(
-                          color: CmTheme.redDanger.withValues(alpha: 0.4),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: Wrap(
+                    alignment: WrapAlignment.end,
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: () => Navigator.pop(dialogContext, 'delete'),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: CmTheme.redDanger,
+                          side: BorderSide(
+                            color: CmTheme.redDanger.withValues(alpha: 0.4),
+                          ),
+                          minimumSize: const Size(0, 42),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
                         ),
-                        minimumSize: const Size(0, 44),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                      icon: const Icon(Icons.delete_outline, size: 18),
-                      label: const Text(
-                        'Delete Score',
-                        style: TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    FilledButton(
-                      onPressed: () => Navigator.pop(dialogContext, false),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: CmTheme.navy,
-                        foregroundColor: CmTheme.surfaceWhite,
-                        minimumSize: const Size(88, 44),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
+                        icon: const Icon(Icons.delete_outline, size: 17),
+                        label: const Text(
+                          'Delete',
+                          style: TextStyle(fontWeight: FontWeight.w600),
                         ),
                       ),
-                      child: const Text('Done'),
-                    ),
-                  ],
+                      if (attemptId != null)
+                        OutlinedButton.icon(
+                          onPressed: () =>
+                              Navigator.pop(dialogContext, 'review'),
+                          style: _scorebookOutline,
+                          icon: const Icon(Icons.fact_check_outlined, size: 17),
+                          label: const Text('Review Answers'),
+                        ),
+                      OutlinedButton.icon(
+                        onPressed: () => Navigator.pop(dialogContext, 'edit'),
+                        style: _scorebookOutline,
+                        icon: const Icon(Icons.edit_outlined, size: 17),
+                        label: const Text('Edit Score'),
+                      ),
+                      FilledButton(
+                        onPressed: () => Navigator.pop(dialogContext, 'done'),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: CmTheme.navy,
+                          foregroundColor: CmTheme.surfaceWhite,
+                          minimumSize: const Size(80, 42),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        child: const Text('Done'),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -2235,7 +2373,21 @@ class _SectionPageState extends State<_SectionPage> {
       ),
     );
 
-    if (deleteRequested != true || !mounted) return;
+    if (!mounted) return;
+    if (action == 'review') {
+      await _openScorebookVerification(
+        student,
+        cell,
+        assessment,
+        singleStudentOnly: true,
+      );
+      return;
+    }
+    if (action == 'edit') {
+      await _editManualScore(student, cell, assessment);
+      return;
+    }
+    if (action != 'delete') return;
 
     final confirmDelete = await showDialog<bool>(
       context: context,
@@ -2285,6 +2437,7 @@ class _SectionPageState extends State<_SectionPage> {
         cell['status'] = 'pending';
         cell['score'] = null;
         cell['attempt_id'] = null;
+        cell['is_manual_override'] = false;
         student['average_percentage'] = null;
       });
       await _load();
@@ -2574,15 +2727,18 @@ class _SectionPageState extends State<_SectionPage> {
         _assessments.any((a) => a['grading_category'] == null))
       'unknown',
   ];
+
   List<Map<String, dynamic>> _groupAssessments(String key) => _assessments
       .where((a) => (a['grading_category'] ?? 'unknown') == key)
       .toList();
+
   Color _assessmentHeaderColor(String key) => switch (key) {
     'pt' => CmTheme.lineBorder,
     'quiz' => CmTheme.background,
     'exam' => CmTheme.lineBorder,
     _ => CmTheme.background,
   };
+
   double _assessmentHorizontalOffset(int examId) {
     double offset = 0;
     for (final group in _scorebookGroups) {
@@ -2625,11 +2781,16 @@ class _SectionPageState extends State<_SectionPage> {
     Map<String, dynamic> cell,
     Map<String, dynamic> assessment,
   ) async {
+    final isManualColumn = assessment['creation_mode'] == 'manual';
+    final rawMax = cell['max_score'] ?? assessment['total_points'];
+    final maxScore = rawMax is num ? rawMax : num.tryParse('$rawMax') ?? 0;
+
     final controller = TextEditingController(
       text: _formatScore(cell['score'] as num?),
     );
     String? error;
     bool saving = false;
+
     await showDialog<void>(
       context: context,
       barrierDismissible: false,
@@ -2649,7 +2810,7 @@ class _SectionPageState extends State<_SectionPage> {
             ),
           ),
           content: SizedBox(
-            width: 360,
+            width: 380,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2666,14 +2827,17 @@ class _SectionPageState extends State<_SectionPage> {
                 TextField(
                   controller: controller,
                   enabled: !saving,
+                  autofocus: true,
                   style: const TextStyle(color: CmTheme.navy),
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
                   ),
                   decoration: InputDecoration(
-                    labelText: 'Score / ${assessment['total_points']}',
-                    helperText:
-                        'Leave blank to clear. Zero is a recorded score.',
+                    labelText: 'Score / ${_formatScore(maxScore)}',
+                    helperText: isManualColumn
+                        ? 'Leave blank to clear. Zero is a recorded score.'
+                        : 'Overrides scanned score (bonus points, damaged sheet, or special exam). Leave blank to clear override.',
+                    helperMaxLines: 2,
                     errorText: error,
                     filled: true,
                     fillColor: CmTheme.background,
@@ -2720,13 +2884,22 @@ class _SectionPageState extends State<_SectionPage> {
                   : () async {
                       final raw = controller.text.trim();
                       final score = raw.isEmpty ? null : num.tryParse(raw);
-                      final max = assessment['total_points'] as num;
+                      if (maxScore <= 0) {
+                        setS(
+                          () => error =
+                              'This assessment has no maximum score yet.',
+                        );
+                        return;
+                      }
                       if (raw.isNotEmpty &&
                           (score == null ||
                               !score.isFinite ||
                               score < 0 ||
-                              score > max)) {
-                        setS(() => error = 'Enter a score between 0 and $max.');
+                              score > maxScore)) {
+                        setS(
+                          () => error =
+                              'Enter a score between 0 and ${_formatScore(maxScore)}.',
+                        );
                         return;
                       }
                       setS(() {
@@ -2809,7 +2982,8 @@ class _SectionPageState extends State<_SectionPage> {
                   ) !=
                   10000) {
                 setS(
-                  () => error = 'Category weights and period weights must each total exactly 100%.',
+                  () => error =
+                      'Category weights and period weights must each total exactly 100%.',
                 );
                 return;
               }
@@ -3165,7 +3339,6 @@ class _SectionPageState extends State<_SectionPage> {
           'subject': {'id': s.subjectId, 'code': s.code, 'name': s.name},
         },
     ];
-    // Fetch full saved details so header/instructions/assignments are preserved.
     try {
       final full = await ApiService.getExamById(
         await _token(),
@@ -3529,12 +3702,14 @@ class _SectionPageState extends State<_SectionPage> {
                                 statCard(
                                   'Equivalent',
                                   '—',
-                                  tooltip: 'A grade-equivalence scale has not been supplied.',
+                                  tooltip:
+                                      'A grade-equivalence scale has not been supplied.',
                                 ),
                                 statCard(
                                   'Class Rank',
                                   '—',
-                                  tooltip: 'Class rank is not supplied by the current gradebook.',
+                                  tooltip:
+                                      'Class rank is not supplied by the current gradebook.',
                                 ),
                                 statCard(
                                   'Status',
@@ -3765,7 +3940,8 @@ class _SectionPageState extends State<_SectionPage> {
 
   String _detailAssessmentPercentage(Map<String, dynamic> cell) {
     final score = cell['score'], maximum = cell['max_score'];
-    return cell['status'] == 'completed' &&
+    return (cell['status'] == 'completed' ||
+                cell['status'] == 'needs_review') &&
             score is num &&
             maximum is num &&
             score.isFinite &&
@@ -3777,7 +3953,8 @@ class _SectionPageState extends State<_SectionPage> {
 
   String _reportScoreStatus(Map<String, dynamic> cell) =>
       switch (cell['status']) {
-        'completed' => 'Recorded',
+        'completed' =>
+          cell['is_manual_override'] == true ? 'Manually edited' : 'Recorded',
         'needs_review' => 'Needs review',
         'absent' => 'Absent',
         _ => 'Pending',
@@ -4368,7 +4545,6 @@ class _SectionPageState extends State<_SectionPage> {
     Map<String, dynamic>? student,
   }) async {
     try {
-      // The full unfiltered server book is used, regardless of the selected tab.
       final title = '${widget.subject.code} · ${widget.subject.name}';
       final section =
           '${widget.section.name} · ${widget.subject.fullContextLine}';
@@ -4403,7 +4579,8 @@ class _SectionPageState extends State<_SectionPage> {
             : 'student_grades_${student['id']}.xlsx';
         final file = XFile.fromData(
           bytes,
-          mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          mimeType:
+              'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
           name: name,
         );
         if (kIsWeb) {
@@ -4537,7 +4714,7 @@ class _SectionPageState extends State<_SectionPage> {
         _table(rows),
       const SizedBox(height: 12),
       const Text(
-        'Blank scores remain Pending; recorded zero is valid. Tap a manual column to enter or edit a score. Draft assessments do not affect grades. Click a student name for grade information.',
+        'Blank scores remain Pending; recorded zero is valid. Tap any cell to verify answers, edit scores, or manage absences. Draft assessments do not affect grades. Click a student name for grade information.',
         style: TextStyle(fontSize: 12, color: CmTheme.slateText),
       ),
     ];
@@ -5076,7 +5253,9 @@ class _MobileScoreChip extends StatelessWidget {
         bg = CmTheme.background;
         fg = score == null ? CmTheme.slateText : CmTheme.navy;
       case 'needs_review':
-        valueText = 'Needs Review';
+        valueText = score != null
+            ? 'Review - ${_formatScore(score)}'
+            : 'Needs Review';
         bg = CmTheme.amberWarning.withValues(alpha: 0.20);
         fg = CmTheme.navy;
       case 'absent':
@@ -5153,9 +5332,12 @@ class _ScoreCell extends StatelessWidget {
     final status = cell['status']?.toString() ?? 'pending';
     final score = cell['score'] is num ? cell['score'] as num : null;
     final max = cell['max_score'] is num ? cell['max_score'] as num : null;
+    final isOverride = cell['is_manual_override'] == true;
+
     final label = switch (status) {
       'completed' => _formatScore(score),
-      'needs_review' => 'Review',
+      'needs_review' =>
+        score != null ? 'Review - ${_formatScore(score)}' : 'Review',
       'absent' => 'Absent',
       _ => '—',
     };
@@ -5165,12 +5347,13 @@ class _ScoreCell extends StatelessWidget {
       _ => CmTheme.slateText,
     };
     final tooltip = status == 'completed'
-        ? 'Score ${_formatScore(score)} / ${_formatScore(max)} · Click to review'
+        ? '${isOverride ? 'Manually edited · ' : ''}Score ${_formatScore(score)} / ${_formatScore(max)} · Click to manage'
         : status == 'needs_review'
-        ? 'Needs review · Click to review answers'
+        ? 'Needs review (${_formatScore(score)} / ${_formatScore(max)}) · Click to verify answers'
         : status == 'absent'
-        ? 'Absent · Click to manage'
-        : 'Missing score · Click to enter a manual score or manage absence';
+        ? 'Absent · Click to enter special exam score or remove absence'
+        : 'Pending · Click to enter manual score or mark absent';
+
     return Opacity(
       opacity: dimmed ? 0.4 : 1,
       child: Tooltip(
@@ -5190,10 +5373,10 @@ class _ScoreCell extends StatelessWidget {
               ),
             ),
             child: Container(
-              width: 58,
+              width: 84,
               height: 34,
               alignment: Alignment.center,
-              padding: const EdgeInsets.symmetric(horizontal: 3),
+              padding: const EdgeInsets.symmetric(horizontal: 4),
               decoration: BoxDecoration(
                 color: status == 'needs_review'
                     ? CmTheme.amberWarning.withValues(alpha: 0.20)
@@ -5207,7 +5390,13 @@ class _ScoreCell extends StatelessWidget {
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 12, color: color),
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: status == 'needs_review'
+                      ? FontWeight.w700
+                      : FontWeight.w400,
+                  color: color,
+                ),
               ),
             ),
           ),

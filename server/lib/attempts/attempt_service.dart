@@ -119,11 +119,13 @@ class AttemptService {
     return _attemptFromRow(result.first);
   }
 
-  /// Upserts a verified answer sheet scan for `(examId, studentId)` in a single
+  /// Upserts a scanned answer sheet for `(examId, studentId)` in a single
   /// transaction, grades all submitted answers against `questions` and
-  /// `acceptable_answers`, updates `exam_attempts` to `'completed'`, removes
-  /// any record in `assessment_absences`, and ensures `(exam_id, class_id)` is
-  /// linked in `exam_class_assignments` so the scorebook updates immediately.
+  /// `acceptable_answers`, preserves per-item `verification_status`
+  /// (`'needs_review'` for unresolved Double Shade / Can't Read Handwriting,
+  /// `'verified'` otherwise), removes any absence mark or previous manual
+  /// score override, and ensures `(exam_id, class_id)` is linked in
+  /// `exam_class_assignments` so the scorebook updates immediately.
   static Future<Map<String, dynamic>> recordVerifiedScan({
     required int examId,
     required List<Map<String, dynamic>> answers,
@@ -304,8 +306,7 @@ class AttemptService {
         maxScore += _toDouble(q[3]);
       }
 
-      // 4. Upsert exam_attempts row for (exam_id, student_id) — or any existing
-      // attempt row for the same student_number in this class on this exam.
+      // 4. Upsert exam_attempts row for (exam_id, student_id).
       final existingAttempts = await tx.execute(
         Sql.named('''
           SELECT a.id
@@ -334,7 +335,6 @@ class AttemptService {
 
       if (updatedExisting) {
         attemptId = existingAttempts.first[0]! as int;
-        // Remove any older duplicate attempts for the same student + exam.
         if (existingAttempts.length > 1) {
           final duplicateIds = existingAttempts
               .skip(1)
@@ -423,7 +423,6 @@ class AttemptService {
         }
       }
 
-      // Map section order index (0..N-1) for fallback lookup.
       final distinctSectionIds = <int>[];
       for (final q in questionRows) {
         final sid = q[1]! as int;
@@ -433,6 +432,7 @@ class AttemptService {
       }
 
       double totalEarnedScore = 0;
+      var reviewCount = 0;
       final sectionStats = <int, Map<String, dynamic>>{};
       final savedAnswers = <Map<String, dynamic>>[];
 
@@ -459,6 +459,17 @@ class AttemptService {
         final confidenceRaw = _toDouble(submitted?['confidence'] ?? 1.0);
         final confidence = confidenceRaw.clamp(0.0, 1.0);
 
+        final requestedStatus = submitted?['verification_status']
+            ?.toString()
+            .trim()
+            .toLowerCase();
+        final verificationStatus = requestedStatus == 'needs_review'
+            ? 'needs_review'
+            : 'verified';
+        if (verificationStatus == 'needs_review') {
+          reviewCount++;
+        }
+
         final normalizedStudent = _normalizeAnswerForComparison(
           rawAnswerText,
           secType,
@@ -484,11 +495,24 @@ class AttemptService {
         final earned = isCorrect ? points : 0.0;
         totalEarnedScore += earned;
 
-        final storedAnswer = normalizedStudent.isEmpty
-            ? 'Unanswered'
-            : (secType.toLowerCase() == 'identification'
-                  ? normalizedStudent
-                  : rawAnswerText.toUpperCase());
+        // Preserve Double Shade ('Multiple' / 'Ambiguous') and failed OCR
+        // ('OCR Pending') markers so reopening the attempt from the Scorebook
+        // displays the exact red notices.
+        final upperRaw = rawAnswerText.toUpperCase();
+        final String storedAnswer;
+        if (upperRaw == 'MULTIPLE') {
+          storedAnswer = 'Multiple';
+        } else if (upperRaw == 'AMBIGUOUS') {
+          storedAnswer = 'Ambiguous';
+        } else if (upperRaw == 'OCR PENDING') {
+          storedAnswer = 'OCR Pending';
+        } else if (normalizedStudent.isEmpty) {
+          storedAnswer = 'Unanswered';
+        } else if (secType.toLowerCase() == 'identification') {
+          storedAnswer = normalizedStudent;
+        } else {
+          storedAnswer = rawAnswerText.toUpperCase();
+        }
 
         final insertedAns = await tx.execute(
           Sql.named('''
@@ -510,7 +534,7 @@ class AttemptService {
               @points_earned,
               @is_correct,
               @confidence,
-              'verified'
+              @verification_status
             )
             ON CONFLICT (attempt_id, question_id)
             DO UPDATE SET
@@ -519,7 +543,7 @@ class AttemptService {
               points_earned = EXCLUDED.points_earned,
               is_correct = EXCLUDED.is_correct,
               confidence = EXCLUDED.confidence,
-              verification_status = 'verified'
+              verification_status = EXCLUDED.verification_status
             RETURNING id
           '''),
           parameters: {
@@ -530,6 +554,7 @@ class AttemptService {
             'points_earned': earned,
             'is_correct': isCorrect,
             'confidence': confidence,
+            'verification_status': verificationStatus,
           },
         );
 
@@ -563,11 +588,13 @@ class AttemptService {
           'points_earned': earned,
           'is_correct': isCorrect,
           'confidence': confidence,
-          'verification_status': 'verified',
+          'verification_status': verificationStatus,
         });
       }
 
-      // 5. Complete the attempt and clear any absence mark for this student + exam.
+      // 5. Save the attempt score (keeping exam_attempts.status = 'completed'
+      // for DB schema compatibility; Scorebook & Dashboard detect pending
+      // verification via student_answers.verification_status = 'needs_review').
       final finalized = await tx.execute(
         Sql.named('''
           UPDATE exam_attempts
@@ -594,9 +621,21 @@ class AttemptService {
         },
       );
 
+      // Clear any absence mark and any previous manual score override so the
+      // newly verified/scanned answers take precedence.
       await tx.execute(
         Sql.named('''
           DELETE FROM assessment_absences
+          WHERE exam_id = @exam_id AND student_id = @student_id
+        '''),
+        parameters: {
+          'exam_id': examId,
+          'student_id': resolvedStudentId,
+        },
+      );
+      await tx.execute(
+        Sql.named('''
+          DELETE FROM assessment_manual_scores
           WHERE exam_id = @exam_id AND student_id = @student_id
         '''),
         parameters: {
@@ -616,6 +655,8 @@ class AttemptService {
         'class_id': resolvedClassId,
         'section': resolvedSection,
         'updated_existing': updatedExisting,
+        'needs_review': reviewCount > 0,
+        'review_count': reviewCount,
         'percentage': percentage,
         'exam': {
           'id': examId,
@@ -708,7 +749,8 @@ class AttemptService {
           sa.verification_status,
           es.id AS section_id,
           es.name AS section_name,
-          es.question_type
+          es.question_type,
+          q.correct_answer
         FROM student_answers sa
         JOIN questions q ON q.id = sa.question_id
         JOIN exam_sections es ON es.id = q.section_id
@@ -736,6 +778,7 @@ class AttemptService {
         'section_id': answer[11],
         'section_name': answer[12],
         'question_type': answer[13],
+        'correct_answer': answer[14],
       };
     }).toList();
 

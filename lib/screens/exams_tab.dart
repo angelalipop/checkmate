@@ -2842,6 +2842,7 @@ Future<AssessmentCreationResult?> showAssessmentCreation(
   String type = 'quiz';
   String period = 'prelims';
   String? mode;
+
   final selected = await showDialog<bool>(
     context: context,
     builder: (c) => StatefulBuilder(
@@ -2863,15 +2864,6 @@ Future<AssessmentCreationResult?> showAssessmentCreation(
             onPressed: () => Navigator.pop(c, false),
             child: const Text('Cancel'),
           ),
-          if (!['performance_task', 'laboratory'].contains(type))
-            FilledButton(
-              style: _compactPrimaryStyle,
-              onPressed: () {
-                mode = 'builder';
-                Navigator.pop(c, true);
-              },
-              child: const Text('Continue'),
-            ),
         ],
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -2916,39 +2908,41 @@ Future<AssessmentCreationResult?> showAssessmentCreation(
                       if (v != null) setS(() => period = v);
                     },
             ),
-            const SizedBox(height: 16),
-            if (['performance_task', 'laboratory'].contains(type)) ...[
-              OutlinedButton.icon(
-                style: _outlineStyle,
-                onPressed: () {
-                  mode = 'builder';
-                  Navigator.pop(c, true);
-                },
-                icon: const Icon(Icons.edit_document),
-                label: const Text('Create an Assessment'),
-              ),
-              const SizedBox(height: 8),
-              OutlinedButton.icon(
-                style: _outlineStyle,
-                onPressed: () {
-                  mode = 'manual';
-                  Navigator.pop(c, true);
-                },
-                icon: const Icon(Icons.table_chart_outlined),
-                label: const Text('Create Scorebook Column Only'),
-              ),
-            ] else
-              Text(
-                ['quiz', 'short_quiz', 'long_quiz'].contains(type)
-                    ? 'Counts under Quizzes.'
-                    : 'Counts under Major Examination.',
-                style: const TextStyle(color: CmTheme.slateText, fontSize: 13),
-              ),
+            const SizedBox(height: 10),
+            Text(
+              ['quiz', 'short_quiz', 'long_quiz'].contains(type)
+                  ? 'Counts under Quizzes.'
+                  : ['performance_task', 'laboratory'].contains(type)
+                  ? 'Counts under Performance Tasks / Laboratory.'
+                  : 'Counts under Major Examination.',
+              style: const TextStyle(color: CmTheme.slateText, fontSize: 13),
+            ),
+            const SizedBox(height: 14),
+            OutlinedButton.icon(
+              style: _outlineStyle,
+              onPressed: () {
+                mode = 'builder';
+                Navigator.pop(c, true);
+              },
+              icon: const Icon(Icons.edit_document),
+              label: const Text('Create an Assessment'),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              style: _outlineStyle,
+              onPressed: () {
+                mode = 'manual';
+                Navigator.pop(c, true);
+              },
+              icon: const Icon(Icons.table_chart_outlined),
+              label: const Text('Create Scorebook Column Only'),
+            ),
           ],
         ),
       ),
     ),
   );
+
   if (selected != true || !context.mounted) return null;
   if (mode == 'manual') {
     return _showManualColumnForm(
@@ -2978,29 +2972,105 @@ Future<AssessmentCreationResult?> _showManualColumnForm(
   required String period,
   int? initialClassId,
 }) async {
-  final groups = _buildSubjectGroups(classes);
-  if (groups.isEmpty) {
-    _toast(context, 'No assigned subjects or sections.');
-    return null;
+  final subjectGroups = _buildSubjectGroups(classes);
+  _SubjectOptionGroup? activeGroup;
+  if (initialClassId != null) {
+    for (final g in subjectGroups) {
+      if (g.classIds.contains(initialClassId)) {
+        activeGroup = g;
+        break;
+      }
+    }
   }
-  var group = groups.firstWhere(
-    (g) => g.classIds.contains(initialClassId),
-    orElse: () => groups.first,
-  );
-  final selected = <int>{...group.classIds};
-  final name = TextEditingController();
-  final maximum = TextEditingController(text: '30');
+  activeGroup ??= subjectGroups.isNotEmpty ? subjectGroups.first : null;
+
+  final selected = <int>{};
+  if (initialClassId != null &&
+      (activeGroup?.classIds.contains(initialClassId) ?? false)) {
+    selected.add(initialClassId);
+  } else if (activeGroup != null) {
+    selected.addAll(activeGroup.classIds);
+  }
+
+  var selectedPeriod = _majorGradingPeriod(type) ?? period;
+  final titleC = TextEditingController();
+  final maxC = TextEditingController();
   var saving = false;
   String? error;
+
   final result = await showDialog<AssessmentCreationResult>(
     context: context,
     barrierDismissible: false,
-    builder: (c) => StatefulBuilder(
-      builder: (c, setS) => PopScope(
-        canPop: !saving,
-        child: _CmDialog(
-          title: 'Create ${_kAssessmentTypes[type]} column',
-          maxWidth: 500,
+    builder: (dialogContext) => StatefulBuilder(
+      builder: (dialogContext, setS) {
+        final siblings = activeGroup?.sections ?? const <_Json>[];
+        final isPeriodLocked = _majorGradingPeriod(type) != null;
+
+        Future<void> save() async {
+          final cleanTitle = titleC.text.trim();
+          final maxScore = num.tryParse(maxC.text.trim());
+          if (cleanTitle.isEmpty) {
+            setS(() => error = 'Assessment name is required.');
+            return;
+          }
+          if (maxScore == null ||
+              !maxScore.isFinite ||
+              maxScore <= 0 ||
+              maxScore > 9999999999.99 ||
+              (maxScore * 100 - (maxScore * 100).round()).abs() > 0.000001) {
+            setS(
+              () => error =
+                  'Enter a positive maximum score with at most two decimal places.',
+            );
+            return;
+          }
+          if (selected.isEmpty) {
+            setS(() => error = 'Choose at least one section.');
+            return;
+          }
+
+          setS(() {
+            saving = true;
+            error = null;
+          });
+
+          try {
+            final token = await _token();
+            final sortedIds = selected.toList()..sort();
+            final created = await MySubjectsApi.createAssessment(
+              token,
+              classIds: sortedIds,
+              title: cleanTitle,
+              assessmentType: type,
+              gradingPeriod: selectedPeriod,
+              creationMode: 'manual',
+              maximumScore: maxScore,
+            );
+            final examId = _id(created['id']) ?? 0;
+            if (dialogContext.mounted) {
+              Navigator.pop(
+                dialogContext,
+                AssessmentCreationResult(
+                  examId,
+                  manual: true,
+                  classId: sortedIds.first,
+                ),
+              );
+            }
+          } catch (e) {
+            if (dialogContext.mounted) {
+              setS(() {
+                saving = false;
+                error = _err(e);
+              });
+            }
+          }
+        }
+
+        return _CmDialog(
+          title: 'Create Scorebook Column',
+          subtitle: activeGroup?.displayLabel ?? 'Manual score column',
+          maxWidth: 480,
           actions: [
             TextButton(
               style: TextButton.styleFrom(
@@ -3013,167 +3083,169 @@ Future<AssessmentCreationResult?> _showManualColumnForm(
                   fontSize: 13.5,
                 ),
               ),
-              onPressed: saving ? null : () => Navigator.pop(c),
+              onPressed: saving ? null : () => Navigator.pop(dialogContext),
               child: const Text('Cancel'),
             ),
             FilledButton(
               style: _compactPrimaryStyle,
-              onPressed: saving
-                  ? null
-                  : () async {
-                      final max = num.tryParse(maximum.text.trim());
-                      if (name.text.trim().isEmpty ||
-                          selected.isEmpty ||
-                          max == null ||
-                          !max.isFinite ||
-                          max <= 0) {
-                        setS(
-                          () => error = 'Enter a name, sections, and positive maximum score.',
-                        );
-                        return;
-                      }
-                      setS(() {
-                        saving = true;
-                        error = null;
-                      });
-                      try {
-                        final ids = selected.toList()..sort();
-                        final record = await MySubjectsApi.createAssessment(
-                          await _token(),
-                          classIds: ids,
-                          title: name.text.trim(),
-                          assessmentType: type,
-                          gradingPeriod: period,
-                          creationMode: 'manual',
-                          maximumScore: max,
-                        );
-                        if (c.mounted) {
-                          Navigator.pop(
-                            c,
-                            AssessmentCreationResult(
-                              _id(record['id'])!,
-                              manual: true,
-                              classId: ids.first,
-                            ),
-                          );
-                        }
-                      } catch (e) {
-                        if (c.mounted) {
-                          setS(() {
-                            saving = false;
-                            error = _err(e);
-                          });
-                        }
-                      }
-                    },
-              child: Text(saving ? 'Saving…' : 'Create Column'),
+              onPressed: saving ? null : save,
+              child: saving ? const _Spin() : const Text('Create column'),
             ),
           ],
           child: Column(
-            mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              TextFormField(
-                controller: name,
-                enabled: !saving,
-                style: _inputText,
-                decoration: _floatingDeco('Assessment Name'),
-              ),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
-                initialValue: group.key,
-                isExpanded: true,
-                style: _inputText,
-                decoration: _floatingDeco('Subject'),
-                items: [
-                  for (final g in groups)
-                    DropdownMenuItem(
-                      value: g.key,
-                      child: Text(
-                        g.displayLabel,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                ],
-                onChanged: saving
-                    ? null
-                    : (v) => setS(() {
-                        group = groups.firstWhere((g) => g.key == v);
-                        selected
-                          ..clear()
-                          ..addAll(group.classIds);
-                      }),
-              ),
-              const SizedBox(height: 12),
-              const Text(
-                'Assigned Sections',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                  color: CmTheme.navy,
+              InputDecorator(
+                decoration: _floatingDeco('Assessment Type', locked: true),
+                child: Text(
+                  _kAssessmentTypes[type] ?? type,
+                  style: _inputText.copyWith(color: CmTheme.slateText),
                 ),
               ),
-              const SizedBox(height: 4),
-              for (final sec in group.sections)
-                CheckboxListTile(
-                  contentPadding: EdgeInsets.zero,
-                  controlAffinity: ListTileControlAffinity.leading,
-                  activeColor: CmTheme.navy,
-                  dense: true,
-                  title: Text('${sec['section'] ?? ''}', style: _inputText),
-                  value: selected.contains(_id(sec['id'])),
-                  onChanged: saving
-                      ? null
-                      : (v) => setS(() {
-                          final id = _id(sec['id'])!;
-                          if (v == true) {
-                            selected.add(id);
-                          } else {
-                            selected.remove(id);
-                          }
-                        }),
-                ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 14),
               DropdownButtonFormField<String>(
-                initialValue: period,
+                key: ValueKey('manual-period-$selectedPeriod'),
+                initialValue: selectedPeriod,
                 isExpanded: true,
                 style: _inputText,
-                decoration: _floatingDeco('Grading Period'),
+                decoration: _floatingDeco(
+                  'Grading Period',
+                  locked: isPeriodLocked,
+                ),
                 items: [
                   for (final e in gradingPeriodLabels.entries)
                     DropdownMenuItem(value: e.key, child: Text(e.value)),
                 ],
-                onChanged: saving
+                onChanged: (saving || isPeriodLocked)
                     ? null
                     : (v) {
-                        if (v != null) setS(() => period = v);
+                        if (v != null) setS(() => selectedPeriod = v);
                       },
               ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: maximum,
+              const SizedBox(height: 14),
+              if (subjectGroups.length > 1) ...[
+                DropdownButtonFormField<String>(
+                  key: ValueKey('manual-subj-${activeGroup?.key}'),
+                  initialValue: activeGroup?.key,
+                  isExpanded: true,
+                  style: _inputText,
+                  decoration: _floatingDeco('Subject name'),
+                  items: [
+                    for (final g in subjectGroups)
+                      DropdownMenuItem(
+                        value: g.key,
+                        child: Text(
+                          g.displayLabel,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                  ],
+                  onChanged: saving
+                      ? null
+                      : (v) {
+                          if (v == null) return;
+                          final found = subjectGroups
+                              .where((g) => g.key == v)
+                              .firstOrNull;
+                          if (found != null) {
+                            setS(() {
+                              activeGroup = found;
+                              selected
+                                ..clear()
+                                ..addAll(found.classIds);
+                            });
+                          }
+                        },
+                ),
+                const SizedBox(height: 14),
+              ],
+              TextField(
+                controller: titleC,
+                enabled: !saving,
+                style: _inputText,
+                decoration: _floatingDeco(
+                  'Assessment name',
+                  hint: 'e.g. Activity 1 - Case Study',
+                ),
+              ),
+              const SizedBox(height: 14),
+              TextField(
+                controller: maxC,
                 enabled: !saving,
                 keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,
                 ),
+                inputFormatters: [
+                  FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}$')),
+                ],
                 style: _inputText,
-                decoration: _floatingDeco('Maximum Score'),
+                decoration: _floatingDeco('Maximum score', hint: 'e.g. 50'),
               ),
-              if (error != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 12),
-                  child: Text(
-                    error!,
-                    style: const TextStyle(color: CmTheme.redDanger),
+              if (siblings.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                const Text(
+                  'Sections',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: CmTheme.navy,
                   ),
                 ),
+                const SizedBox(height: 4),
+                for (final sec in siblings)
+                  if (_id(sec['id']) != null)
+                    InkWell(
+                      borderRadius: BorderRadius.circular(6),
+                      onTap: saving
+                          ? null
+                          : () {
+                              final sid = _id(sec['id'])!;
+                              setS(() {
+                                if (selected.contains(sid)) {
+                                  selected.remove(sid);
+                                } else {
+                                  selected.add(sid);
+                                }
+                              });
+                            },
+                      child: Row(
+                        children: [
+                          Checkbox(
+                            value: selected.contains(_id(sec['id'])),
+                            activeColor: CmTheme.navy,
+                            onChanged: saving
+                                ? null
+                                : (v) {
+                                    final sid = _id(sec['id'])!;
+                                    setS(() {
+                                      if (v == true) {
+                                        selected.add(sid);
+                                      } else {
+                                        selected.remove(sid);
+                                      }
+                                    });
+                                  },
+                          ),
+                          Expanded(
+                            child: Text(
+                              sec['section']?.toString() ?? 'Section',
+                              style: _inputText,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+              ],
+              const SizedBox(height: 10),
+              if (error != null) _ErrorText(error!),
             ],
           ),
-        ),
-      ),
+        );
+      },
     ),
   );
-  _disposeControllersLater([name, maximum]);
+
+  _disposeControllersLater([titleC, maxC]);
   return result;
 }
 
@@ -3998,8 +4070,7 @@ Future<int?> showExamDetailsModal(
               const SizedBox(height: 14),
               if (!editing &&
                   importedPaper == null &&
-                  onManualCreated != null &&
-                  ['performance_task', 'laboratory'].contains(type)) ...[
+                  onManualCreated != null) ...[
                 OutlinedButton.icon(
                   onPressed: saving
                       ? null

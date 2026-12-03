@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 
 import '../services/api_service.dart';
 import '../services/auth_storage.dart';
+import '../services/my_subjects_api_service.dart';
 import 'answer_sheet_input_screen.dart';
 import 'exams_tab.dart';
 import 'login_screen.dart' show LoginScreen;
@@ -76,6 +77,7 @@ String _classCode(JsonMap c) {
 class _ExamInfo {
   const _ExamInfo({
     this.id,
+    this.classId,
     required this.title,
     required this.code,
     required this.date,
@@ -85,6 +87,7 @@ class _ExamInfo {
   });
 
   final int? id;
+  final int? classId;
   final String title, code, date, status;
   final int students;
   final bool requiresScan;
@@ -96,10 +99,12 @@ class _ExamAnalytics {
     required this.idReviewCount,
     required this.omrReviewCount,
     required this.pendingScanCount,
+    this.firstFlaggedClassId,
   });
 
   final List<JsonMap> attempts;
   final int idReviewCount, omrReviewCount, pendingScanCount;
+  final int? firstFlaggedClassId;
 }
 
 class _DashboardMetrics {
@@ -108,10 +113,14 @@ class _DashboardMetrics {
     required this.omrReviewPapers,
     required this.unscannedPapers,
     required this.firstReviewExamId,
+    this.firstFlaggedExamId,
+    this.firstFlaggedClassId,
   });
 
   final int idReviewPapers, omrReviewPapers, unscannedPapers;
   final int? firstReviewExamId;
+  final int? firstFlaggedExamId;
+  final int? firstFlaggedClassId;
   int get totalForReview => idReviewPapers + omrReviewPapers + unscannedPapers;
 
   factory _DashboardMetrics.fromExams(
@@ -120,12 +129,18 @@ class _DashboardMetrics {
   ) {
     int idReview = 0, omrReview = 0, pending = 0;
     int? first;
+    int? firstFlaggedExam;
+    int? firstFlaggedClass;
     for (final exam in exams) {
       final a = byExam[exam.id];
       if (a == null) continue;
       idReview += a.idReviewCount;
       omrReview += a.omrReviewCount;
       pending += a.pendingScanCount;
+      if (a.idReviewCount + a.omrReviewCount > 0) {
+        firstFlaggedExam ??= exam.id;
+        firstFlaggedClass ??= a.firstFlaggedClassId ?? exam.classId;
+      }
       if (a.idReviewCount + a.omrReviewCount + a.pendingScanCount > 0) {
         first ??= exam.id;
       }
@@ -135,6 +150,8 @@ class _DashboardMetrics {
       omrReviewPapers: omrReview,
       unscannedPapers: pending,
       firstReviewExamId: first ?? (exams.isNotEmpty ? exams.first.id : null),
+      firstFlaggedExamId: firstFlaggedExam,
+      firstFlaggedClassId: firstFlaggedClass,
     );
   }
 }
@@ -1002,6 +1019,7 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
     }
 
     int idReview = 0, omrReview = 0;
+    int? firstFlaggedClassId;
     final scannedStudents = <String>{};
     for (final attempt in attempts) {
       final answers = (attempt['answers'] as List).whereType<Map>();
@@ -1021,6 +1039,12 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
       }
       if (idFlagged) idReview++;
       if (omrFlagged) omrReview++;
+      if (idFlagged || omrFlagged) {
+        final stu = attempt['student'];
+        if (stu is Map) {
+          firstFlaggedClassId ??= int.tryParse('${stu['class_id'] ?? ''}');
+        }
+      }
     }
 
     return _ExamAnalytics(
@@ -1030,6 +1054,7 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
       pendingScanCount: _isDone(examInfo.status)
           ? 0
           : math.max(0, examInfo.students - scannedStudents.length),
+      firstFlaggedClassId: firstFlaggedClassId,
     );
   }
 
@@ -1091,8 +1116,13 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
 
       for (final e in rawExams) {
         final id = int.tryParse(e['id']?.toString() ?? '');
+        final cd = e['class'];
+        final classId = int.tryParse(
+          '${e['class_id'] ?? (cd is Map ? cd['id'] : '')}',
+        );
         final info = _ExamInfo(
           id: id,
+          classId: classId,
           title: e['title']?.toString() ?? 'Untitled exam',
           code: codeForExam(e),
           date: (e['created_at']?.toString() ?? '').split('T').first,
@@ -1202,15 +1232,9 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
 }
 
 class _DesktopTopBar extends StatelessWidget {
-  const _DesktopTopBar({
-    this.title,
-    this.hint = 'Search classes, exams, students',
-    this.onSearchChanged,
-  });
+  const _DesktopTopBar({required this.title});
 
-  final String? title;
-  final String hint;
-  final ValueChanged<String>? onSearchChanged;
+  final String title;
 
   @override
   Widget build(BuildContext context) {
@@ -1238,60 +1262,16 @@ class _DesktopTopBar extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           Expanded(
-            child: title != null
-                ? Text(
-                    title!,
-                    style:
-                        Theme.of(context).appBarTheme.titleTextStyle ??
-                        Theme.of(context).textTheme.titleLarge?.copyWith(
-                          fontFamily: CmTheme.fontFamily,
-                          fontWeight: FontWeight.w700,
-                          color: CmTheme.navy,
-                        ),
-                  )
-                : Align(
-                    alignment: Alignment.centerLeft,
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 480),
-                      child: TextField(
-                        onChanged: onSearchChanged,
-                        style: const TextStyle(color: CmTheme.navy),
-                        decoration: InputDecoration(
-                          hintText: hint,
-                          hintStyle: const TextStyle(
-                            color: CmTheme.slateText,
-                            fontSize: 14,
-                          ),
-                          prefixIcon: const Icon(
-                            Icons.search,
-                            color: CmTheme.slateText,
-                          ),
-                          isDense: true,
-                          filled: true,
-                          fillColor: CmTheme.background,
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10),
-                            borderSide: const BorderSide(
-                              color: CmTheme.lineBorder,
-                            ),
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10),
-                            borderSide: const BorderSide(
-                              color: CmTheme.lineBorder,
-                            ),
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10),
-                            borderSide: const BorderSide(
-                              color: _Pal.sidebar,
-                              width: 1.5,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
+            child: Text(
+              title,
+              style:
+                  Theme.of(context).appBarTheme.titleTextStyle ??
+                  Theme.of(context).textTheme.titleLarge?.copyWith(
+                    fontFamily: CmTheme.fontFamily,
+                    fontWeight: FontWeight.w700,
+                    color: CmTheme.navy,
                   ),
+            ),
           ),
           const _NotificationBell(),
           const SizedBox(width: 8),
@@ -1529,6 +1509,20 @@ class _DashboardContent extends StatelessWidget {
     final review = _ReviewQueueCard(
       metrics: metrics,
       onReview: () {
+        // Route straight to the Section Scorebook filtered by "Needs Review"
+        // when flagged sheets exist; otherwise launch the Scanner for unscanned sheets.
+        if ((metrics.idReviewPapers > 0 || metrics.omrReviewPapers > 0) &&
+            metrics.firstFlaggedClassId != null &&
+            metrics.firstFlaggedExamId != null) {
+          mySubjectsScorebookTarget.value = MySubjectsScorebookTarget(
+            classId: metrics.firstFlaggedClassId!,
+            examId: metrics.firstFlaggedExamId!,
+            studentId: 0,
+            initialFilter: 'needs_review',
+          );
+          onNavigate(TeacherPage.subjects);
+          return;
+        }
         final targetExamId = metrics.firstReviewExamId;
         if (targetExamId != null) {
           openTeacherScansForExam(context, targetExamId);

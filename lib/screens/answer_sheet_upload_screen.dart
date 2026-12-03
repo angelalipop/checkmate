@@ -71,6 +71,7 @@ class _VerificationDraft {
   const _VerificationDraft({
     required this.edits,
     required this.overriddenKeys,
+    required this.confirmedZeroKeys,
     required this.selectedStudentId,
     required this.studentName,
     required this.studentNumber,
@@ -79,6 +80,7 @@ class _VerificationDraft {
 
   final Map<String, String> edits;
   final Set<String> overriddenKeys;
+  final Set<String> confirmedZeroKeys;
   final int? selectedStudentId;
   final String studentName;
   final String studentNumber;
@@ -184,6 +186,7 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
   JsonMap? _qrMatchedStudent;
   JsonMap? _lastRecordedStudent;
   bool _lastUpdatedExisting = false;
+  bool _lastNeedsReview = false;
 
   @override
   void initState() {
@@ -495,6 +498,7 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
         }
     }
   }
+
   // ------------------------------------------------------------
   // PROCESS ANSWER SHEET & DETECT CORNER REGISTRATION MARKERS
   // ------------------------------------------------------------
@@ -695,7 +699,7 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
 
     const fallback =
         'Identification OCR is unavailable. '
-        'Enter the answers manually.';
+        'Enter answers now or review later in My Subjects → Scorebook.';
     try {
       final token = await AuthStorage.getToken();
       final image = img.decodeImage(alignedImageBytes);
@@ -844,7 +848,7 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
       final notice = missed == 0
           ? null
           : 'OCR could not process $missed Identification '
-                'field(s). Review the sheet and enter missing answers manually.';
+                'field(s). Enter missing answers now or review later in My Subjects → Scorebook.';
 
       return (
         OMRProcessingResult(
@@ -990,13 +994,20 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
             ? bubbles[1]
             : null;
 
+        // Low / lightly shaded mark (0.46 - 0.54):
+        // - If only one bubble is lightly shaded, keep its letter marked so it
+        //   scores against the answer key (correct if it matches, wrong if not)
+        //   while staying flagged as Light Shade (Needs Review).
+        // - If two bubbles are both lightly shaded, treat as Double Shade.
         if (strongest.fillRatio >= 0.46 &&
             strongest.fillRatio < markedThreshold) {
+          final bothLightlyMarked =
+              second != null && second.fillRatio >= 0.46;
           answers.add(
             OMRAnswer(
               questionNumber: question.questionNumber,
-              answer: 'Ambiguous',
-              confidence: strongest.fillRatio,
+              answer: bothLightlyMarked ? 'Multiple' : strongest.label,
+              confidence: strongest.fillRatio.clamp(0.46, 0.78),
             ),
           );
           continue;
@@ -1006,7 +1017,7 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
             OMRAnswer(
               questionNumber: question.questionNumber,
               answer: 'Unanswered',
-              confidence: strongest.fillRatio,
+              confidence: 0,
             ),
           );
           continue;
@@ -1030,8 +1041,8 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
           answers.add(
             OMRAnswer(
               questionNumber: question.questionNumber,
-              answer: 'Ambiguous',
-              confidence: strongest.fillRatio,
+              answer: strongest.label,
+              confidence: math.min(strongest.fillRatio, 0.75),
             ),
           );
           continue;
@@ -1171,12 +1182,6 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
 
   /// Enforces a strict 1-to-1 match between the scanned answer sheet and the
   /// selected assessment ([widget.examId]).
-  ///
-  /// Checks:
-  /// 1. Explicit `CHECKMATE-EXAM-<id>` or `Exam ID: <id>` in OCR text / file name.
-  /// 2. Explicit assessment title mismatch in uploaded answer sheet file name.
-  /// 3. Top-right QR code carrying the assessment and optional enrollment IDs.
-
   void _verifyAnswerSheetMatchesAssessment(
     Uint8List alignedImageBytes, {
     String? ocrText,
@@ -1504,7 +1509,7 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
   }
 
   // ------------------------------------------------------------
-  // STEP 4: VERIFY STUDENT ANSWERS & SCANNING DETAILS MODAL // UPDATED
+  // STEP 4: VERIFY STUDENT ANSWERS & SCANNING DETAILS MODAL
   // ------------------------------------------------------------
 
   Future<void> _verifyDetectedAnswers(OMRProcessingResult rawResult) async {
@@ -1513,8 +1518,15 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
     if (!mounted) return;
 
     final draft = _verificationDraft;
-    final edits = draft?.edits ?? <String, String>{};
-    final overriddenKeys = draft?.overriddenKeys ?? <String>{};
+    final edits = Map<String, String>.of(
+      draft?.edits ?? const <String, String>{},
+    );
+    final overriddenKeys = Set<String>.of(
+      draft?.overriddenKeys ?? const <String>{},
+    );
+    final confirmedZeroKeys = Set<String>.of(
+      draft?.confirmedZeroKeys ?? const <String>{},
+    );
 
     for (
       var sectionIndex = 0;
@@ -1594,15 +1606,24 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
                   OMRAnswer(
                     questionNumber: a.questionNumber,
                     answer: () {
-                      final val = (edits['$i:${a.questionNumber}'] ?? a.answer)
-                          .trim();
-                      if (val.isEmpty || val == 'OCR Pending') {
+                      final key = '$i:${a.questionNumber}';
+                      final raw = (edits[key] ?? a.answer).trim();
+                      if (rawResult.sections[i].sectionType ==
+                          'identification') {
+                        if (raw.isEmpty) {
+                          return (!overriddenKeys.contains(key) &&
+                                  a.answer == 'OCR Pending')
+                              ? 'OCR Pending'
+                              : 'Unanswered';
+                        }
+                        return raw.toUpperCase();
+                      }
+                      if (raw.isEmpty) return 'Unanswered';
+                      if ((raw == 'Multiple' || raw == 'Ambiguous') &&
+                          overriddenKeys.contains(key)) {
                         return 'Unanswered';
                       }
-                      return rawResult.sections[i].sectionType ==
-                              'identification'
-                          ? val.toUpperCase()
-                          : val;
+                      return raw;
                     }(),
                     confidence:
                         overriddenKeys.contains('$i:${a.questionNumber}')
@@ -1624,48 +1645,35 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
       required bool keyboardOpen,
     }) {
       final ocrNotice = _identificationOcrNotice;
-      final unresolvedCount = rawResult.sections.asMap().entries.fold<int>(0, (
-        total,
-        sectionEntry,
-      ) {
-        final sectionIndex = sectionEntry.key;
-        final section = sectionEntry.value;
 
-        final sectionUnresolved = section.answers.where((answer) {
-          final key = '$sectionIndex:${answer.questionNumber}';
+      // Only unconfirmed Double Shade (Multiple / Ambiguous / low-confidence
+      // marked bubble) and Can't Read Handwriting (failed OCR) count as
+      // unresolved. Blank / No Shade items score 0 pts and are NOT flagged.
+      final unresolvedKeys = <String>{};
+      for (var sIdx = 0; sIdx < rawResult.sections.length; sIdx++) {
+        final section = rawResult.sections[sIdx];
+        for (final answer in section.answers) {
+          final key = '$sIdx:${answer.questionNumber}';
+          if (overriddenKeys.contains(key)) continue;
           final value = (edits[key] ?? answer.answer).trim();
-
-          // Manually reviewed answers are no longer unresolved.
-          if (overriddenKeys.contains(key)) return false;
-
-          // Ambiguous or multiple detected answers.
-          if (value == 'Ambiguous' || value == 'Multiple') {
-            return true;
+          final isDoubleShadeOrLowConf =
+              section.sectionType != 'identification' &&
+              (value == 'Ambiguous' ||
+                  value == 'Multiple' ||
+                  (value.isNotEmpty &&
+                      value != 'Unanswered' &&
+                      answer.confidence > 0 &&
+                      answer.confidence < 0.80));
+          final isCantRead =
+              section.sectionType == 'identification' &&
+              answer.answer == 'OCR Pending' &&
+              value.isEmpty;
+          if (isDoubleShadeOrLowConf || isCantRead) {
+            unresolvedKeys.add(key);
           }
-
-          // OCR failed or is still pending.
-          if (answer.answer == 'OCR Pending') {
-            return true;
-          }
-
-          // Low-confidence bubble detection.
-          if (answer.confidence > 0 && answer.confidence < 0.80) {
-            return true;
-          }
-
-          // OCR produced text but it still needs teacher review.
-          if (section.sectionType == 'identification' &&
-              answer.confidence == 0 &&
-              value.isNotEmpty &&
-              value != 'Unanswered') {
-            return true;
-          }
-
-          return false;
-        }).length;
-
-        return total + sectionUnresolved;
-      });
+        }
+      }
+      final unresolvedCount = unresolvedKeys.length;
 
       final matchedStudent = _matchEnrolledStudent(
         selectedId: selectedStudentId,
@@ -1902,7 +1910,8 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
                               iconDisabledColor: CmTheme.mutedInk(modalContext),
                               decoration: _verificationInputDecoration(
                                 modalContext,
-                                hint: 'Choose student from section roster (LAST NAME, FIRST NAME)',
+                                hint:
+                                    'Choose student from section roster (LAST NAME, FIRST NAME)',
                                 prefixIcon: Icons.person_search_outlined,
                               ),
                               selectedItemBuilder: (context) =>
@@ -2196,6 +2205,7 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
                           : const <String, dynamic>{},
                       edits: edits,
                       overriddenKeys: overriddenKeys,
+                      confirmedZeroKeys: confirmedZeroKeys,
                       idControllers: idControllers,
                       refresh: refresh,
                     ),
@@ -2211,10 +2221,12 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
                 child: _buildVerificationFooter(
                   modalContext,
                   score: liveScore,
+                  unresolvedCount: unresolvedCount,
                   onCancel: () => _closeDialog(modalContext, false),
+                  // Always enabled once student is matched — never blocks fast
+                  // scanning when Double Shade or Can't Read items exist.
                   onConfirm:
-                      unresolvedCount > 0 ||
-                          ((_students.isNotEmpty || sectionLocked) &&
+                      ((_students.isNotEmpty || sectionLocked) &&
                               matchedStudent == null)
                       ? null
                       : () => _closeDialog(modalContext, true),
@@ -2315,6 +2327,7 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
       _verificationDraft = _VerificationDraft(
         edits: edits,
         overriddenKeys: overriddenKeys,
+        confirmedZeroKeys: confirmedZeroKeys,
         selectedStudentId: selectedStudentId,
         studentName: finalName,
         studentNumber: finalNumber,
@@ -2383,18 +2396,38 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
           )
         : int.tryParse('${_exam?['class_id'] ?? ''}');
 
-    // Build flat answers payload for POST /attempts.
+    // Build flat answers payload for POST /attempts, preserving per-item
+    // verification_status ('needs_review' vs 'verified').
+    var hasNeedsReview = false;
     final answersPayload = <JsonMap>[];
     for (var sIdx = 0; sIdx < score.sections.length; sIdx++) {
       final sec = score.sections[sIdx];
-      for (final ans in sec.answers) {
+      final omrSec = sIdx < verifiedOmr.sections.length
+          ? verifiedOmr.sections[sIdx]
+          : null;
+      for (var aIdx = 0; aIdx < sec.answers.length; aIdx++) {
+        final ans = sec.answers[aIdx];
+        final omrAns = (omrSec != null && aIdx < omrSec.answers.length)
+            ? omrSec.answers[aIdx]
+            : null;
+        final rawAns = (omrAns?.answer ?? ans.studentAnswer).trim();
+        final isUnresolved =
+            rawAns == 'Multiple' ||
+            rawAns == 'Ambiguous' ||
+            rawAns == 'OCR Pending' ||
+            (rawAns.isNotEmpty &&
+                rawAns != 'Unanswered' &&
+                ans.confidence > 0 &&
+                ans.confidence < 0.80);
+        if (isUnresolved) hasNeedsReview = true;
         answersPayload.add({
           if (ans.questionId != null) 'question_id': ans.questionId,
           if (sec.sectionId != null) 'section_id': sec.sectionId,
           'section_index': sIdx,
           'question_number': ans.questionNumber,
-          'answer': ans.studentAnswer,
+          'answer': rawAns,
           'confidence': ans.confidence,
+          'verification_status': isUnresolved ? 'needs_review' : 'verified',
         });
       }
     }
@@ -2418,6 +2451,9 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
       updatedExisting = response['updated_existing'] == true;
       final attemptMap = response['attempt'];
       if (attemptMap is Map) {
+        if (attemptMap['needs_review'] == true) {
+          hasNeedsReview = true;
+        }
         recordedAttemptId = int.tryParse(
           '${attemptMap['attempt_id'] ?? attemptMap['id'] ?? ''}',
         );
@@ -2453,6 +2489,7 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
     setState(() {
       _phase = _ScanPhase.recorded;
       _lastUpdatedExisting = updatedExisting;
+      _lastNeedsReview = hasNeedsReview;
       _lastRecordedStudent = {
         'id': resolvedStudentId,
         'class_id': resolvedClassId,
@@ -2465,6 +2502,7 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
     final String? nextAction = await _showPostScoringDialog(
       score: score,
       updatedExisting: updatedExisting,
+      needsReview: hasNeedsReview,
       studentName: studentName.isEmpty ? 'ENROLLED STUDENT' : studentName,
       studentNumber: studentNumber.isEmpty ? '—' : studentNumber,
       sectionName: sectionName.isEmpty ? _defaultExamSection() : sectionName,
@@ -2520,6 +2558,7 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
   Future<String?> _showPostScoringDialog({
     required ScoringResult score,
     required bool updatedExisting,
+    required bool needsReview,
     required String studentName,
     required String studentNumber,
     required String sectionName,
@@ -2547,30 +2586,40 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  // Top Celebration Badge
+                  // Top Status Badge (Emerald when finalized, Amber when Needs Review)
                   Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 14,
                       vertical: 6,
                     ),
                     decoration: BoxDecoration(
-                      color: CmTheme.emeraldSuccess.withValues(alpha: 0.14),
+                      color: needsReview
+                          ? CmTheme.amberWarning.withValues(alpha: 0.16)
+                          : CmTheme.emeraldSuccess.withValues(alpha: 0.14),
                       borderRadius: BorderRadius.circular(999),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(
-                          Icons.check_circle,
+                        Icon(
+                          needsReview
+                              ? Icons.warning_amber_rounded
+                              : Icons.check_circle,
                           size: 16,
-                          color: CmTheme.navy,
+                          color: needsReview
+                              ? CmTheme.amberWarning
+                              : CmTheme.navy,
                         ),
                         const SizedBox(width: 6),
                         Flexible(
                           child: Text(
-                            updatedExisting
-                                ? 'Score updated in Scorebook'
-                                : 'Saved to Scorebook',
+                            needsReview
+                                ? (updatedExisting
+                                      ? 'Score updated (Needs Review)'
+                                      : 'Saved to Scorebook (Needs Review)')
+                                : (updatedExisting
+                                      ? 'Score updated in Scorebook'
+                                      : 'Saved to Scorebook'),
                             style: const TextStyle(
                               fontSize: 12.5,
                               fontWeight: FontWeight.w700,
@@ -2981,7 +3030,7 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
                     const SizedBox(width: CmTheme.spaceSm),
                     Expanded(
                       child: Text(
-                        '$unresolvedCount bubble detection(s) need manual review before recording.',
+                        '$unresolvedCount item(s) flagged for review. You can confirm or edit them now, or record and review later in My Subjects → Scorebook.',
                         style: CmTheme.calloutTextStyle(context).copyWith(
                           color: CmTheme.verificationWarningInk(context),
                         ),
@@ -3000,6 +3049,7 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
   Widget _buildVerificationFooter(
     BuildContext context, {
     required ScoringResult score,
+    required int unresolvedCount,
     required VoidCallback onCancel,
     required VoidCallback? onConfirm,
   }) {
@@ -3028,6 +3078,18 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
               ),
             ],
           ),
+          if (unresolvedCount > 0)
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(
+                'Will save as Needs Review (editable in Scorebook)',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  color: CmTheme.verificationWarningInk(context),
+                ),
+              ),
+            ),
         ],
       ),
     );
@@ -3060,14 +3122,16 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
               ),
             ),
           ),
-          child: const Row(
+          child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.check_circle_outline, size: 18),
-              SizedBox(width: CmTheme.spaceSm),
+              const Icon(Icons.check_circle_outline, size: 18),
+              const SizedBox(width: CmTheme.spaceSm),
               Flexible(
                 child: Text(
-                  'Confirm & Record Score',
+                  unresolvedCount > 0
+                      ? 'Record & Review Later'
+                      : 'Confirm & Record Score',
                   textAlign: TextAlign.center,
                 ),
               ),
@@ -3151,6 +3215,7 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
     required JsonMap sourceSection,
     required Map<String, String> edits,
     required Set<String> overriddenKeys,
+    required Set<String> confirmedZeroKeys,
     required Map<String, TextEditingController> idControllers,
     required StateSetter refresh,
   }) {
@@ -3194,21 +3259,37 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
       final key = '$sectionIndex:${answer.questionNumber}';
       final currentVal = (edits[key] ?? answer.answer).trim();
       final wasOverridden = overriddenKeys.contains(key);
+      final isConfirmedZero = confirmedZeroKeys.contains(key);
       final qMeta = findQuestion(answer.questionNumber);
       final expectedKey = (qMeta?['correct_answer']?.toString() ?? '').trim();
 
-      final bool isLowConfidence =
+      final hasBubbles = options.isNotEmpty;
+      final isDoubleShade =
+          hasBubbles &&
           !wasOverridden &&
-          (currentVal == 'Ambiguous' ||
-              currentVal == 'Multiple' ||
-              currentVal == 'OCR Pending' ||
-              (currentVal != 'Unanswered' &&
-                  answer.confidence > 0 &&
-                  answer.confidence < 0.80) ||
-              (section.sectionType == 'identification' && currentVal.isEmpty));
+          (currentVal == 'Multiple' || currentVal == 'Ambiguous');
+      final isLightShade =
+          hasBubbles &&
+          !wasOverridden &&
+          !isDoubleShade &&
+          currentVal.isNotEmpty &&
+          currentVal != 'Unanswered' &&
+          answer.confidence > 0 &&
+          answer.confidence < 0.80;
+      final isCantRead =
+          !hasBubbles &&
+          !wasOverridden &&
+          answer.answer == 'OCR Pending' &&
+          currentVal.isEmpty;
+
+      final bool isLowConfidence =
+          isDoubleShade || isLightShade || isCantRead;
 
       final bool isHighConfidence =
-          wasOverridden ||
+          (wasOverridden &&
+              !isConfirmedZero &&
+              currentVal.isNotEmpty &&
+              currentVal != 'Unanswered') ||
           (!isLowConfidence &&
               currentVal.isNotEmpty &&
               currentVal != 'Unanswered' &&
@@ -3219,24 +3300,60 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
           : (answer.confidence * 100).round().clamp(0, 99);
 
       final isOcrSuggestion =
-          section.sectionType == 'identification' &&
+          !hasBubbles &&
           !wasOverridden &&
           !isLowConfidence &&
           answer.confidence == 0 &&
           currentVal.isNotEmpty &&
           currentVal != 'Unanswered';
-      final confidencePill = _buildItemConfidencePill(
-        context,
-        isHighConfidence: isHighConfidence,
-        isLowConfidence: isLowConfidence,
-        wasOverridden: wasOverridden,
-        confPct: confPct,
-        currentVal: isOcrSuggestion ? 'OCR · Review' : currentVal,
-      );
+
+      final Widget confidencePill;
+      if (isLowConfidence) {
+        confidencePill = InkWell(
+          borderRadius: BorderRadius.circular(CmTheme.radiusPill),
+          onTap: () => refresh(() {
+            if (isLightShade) {
+              // Confirm the lightly-shaded bubble as the student's actual answer.
+              overriddenKeys.add(key);
+              confirmedZeroKeys.remove(key);
+            } else {
+              // Confirm Double Shade or Can't Read Handwriting as 0 pts.
+              if (hasBubbles) edits[key] = 'Unanswered';
+              overriddenKeys.add(key);
+              confirmedZeroKeys.add(key);
+            }
+          }),
+          child: Tooltip(
+            message: isLightShade
+                ? 'Click to confirm "$currentVal" (or tap the bubble to unmark)'
+                : 'Click to confirm as 0 pts',
+            child: _buildConfidencePill(
+              context,
+              isConfident: false,
+              confidentText: 'Verified',
+              warningText: 'Needs Review',
+            ),
+          ),
+        );
+      } else if (isConfirmedZero) {
+        confidencePill = _verificationBadge(
+          context,
+          'Confirmed · 0 pts',
+          icon: Icons.check_circle_outline,
+        );
+      } else {
+        confidencePill = _buildItemConfidencePill(
+          context,
+          isHighConfidence: isHighConfidence,
+          isLowConfidence: false,
+          wasOverridden: wasOverridden,
+          confPct: confPct,
+          currentVal: isOcrSuggestion ? 'OCR · Detected' : currentVal,
+        );
+      }
 
       final selectedOption = bubbleValue(currentVal);
       final keyOption = bubbleValue(expectedKey);
-      final hasBubbles = options.isNotEmpty;
       final questionLabel = Text(
         'Q${answer.questionNumber}',
         style: CmTheme.partTitleStyle(context),
@@ -3250,7 +3367,7 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
               style: CmTheme.bodyMutedStyle(context),
             );
 
-      // Identification rows keep stacked text input
+      // Identification rows: stacked text input + plain red notice only if Can't Read Handwriting
       if (!hasBubbles) {
         return Container(
           margin: const EdgeInsets.only(bottom: CmTheme.spaceSm),
@@ -3267,7 +3384,27 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
             children: [
               Row(
                 children: [
-                  Expanded(child: questionLabel),
+                  questionLabel,
+                  if (isCantRead) ...[
+                    const SizedBox(width: 8),
+                    Icon(
+                      Icons.error_outline,
+                      size: 15,
+                      color: CmTheme.dangerColor(context),
+                    ),
+                    const SizedBox(width: 4),
+                    Flexible(
+                      child: Text(
+                        "Can't Read Handwriting",
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: CmTheme.dangerColor(context),
+                        ),
+                      ),
+                    ),
+                  ],
+                  const Spacer(),
                   const SizedBox(width: CmTheme.spaceSm),
                   confidencePill,
                 ],
@@ -3286,6 +3423,7 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
                   refresh(() {
                     edits[key] = value.trim().toUpperCase();
                     overriddenKeys.add(key);
+                    confirmedZeroKeys.remove(key);
                   });
                 },
               ),
@@ -3340,9 +3478,33 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
                           edits[key] = opt;
                         }
                         overriddenKeys.add(key);
+                        confirmedZeroKeys.remove(key);
                       });
                     },
                   ),
+                // Plain red notice (NOT a button) shown ONLY on Double Shade or Light Shade items.
+                if (isDoubleShade || isLightShade) ...[
+                  const SizedBox(width: 4),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.error_outline,
+                        size: 15,
+                        color: CmTheme.dangerColor(context),
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        isDoubleShade ? 'Double Shade' : 'Light Shade',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: CmTheme.dangerColor(context),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ],
             );
 
@@ -3489,7 +3651,7 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
         context,
         isConfident: !isLowConfidence,
         confidentText: wasOverridden ? 'Verified' : '$confPct% Confident',
-        warningText: 'Review Needed',
+        warningText: 'Needs Review',
       );
     }
     return _verificationBadge(
@@ -4437,7 +4599,7 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
           Container(
             width: 64,
             height: 64,
-            decoration: BoxDecoration(
+            decoration: const BoxDecoration(
               color: CmTheme.lineBorder,
               shape: BoxShape.circle,
             ),
@@ -4474,13 +4636,17 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
                           vertical: 3,
                         ),
                         decoration: BoxDecoration(
-                          color: CmTheme.emeraldSuccess.withValues(alpha: 0.14),
+                          color: _lastNeedsReview
+                              ? CmTheme.amberWarning.withValues(alpha: 0.18)
+                              : CmTheme.emeraldSuccess.withValues(alpha: 0.14),
                           borderRadius: BorderRadius.circular(999),
                         ),
                         child: Text(
-                          _lastUpdatedExisting
-                              ? 'Updated in Scorebook'
-                              : 'Saved to Scorebook',
+                          _lastNeedsReview
+                              ? 'Saved (Needs Review)'
+                              : (_lastUpdatedExisting
+                                    ? 'Updated in Scorebook'
+                                    : 'Saved to Scorebook'),
                           style: const TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
@@ -4543,11 +4709,11 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          const Row(
             children: [
-              const Icon(Icons.crop_free, size: 19, color: CmTheme.navy),
-              const SizedBox(width: 8),
-              const Expanded(
+              Icon(Icons.crop_free, size: 19, color: CmTheme.navy),
+              SizedBox(width: 8),
+              Expanded(
                 child: Text(
                   'Detected Corner Registration Markers',
                   style: TextStyle(
@@ -4559,7 +4725,7 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
               ),
               Text(
                 'Normalized 1500×2129 px',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
                   color: CmTheme.slateText,

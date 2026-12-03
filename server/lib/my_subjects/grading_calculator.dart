@@ -11,6 +11,7 @@ class GradingCalculator {
     'pre_finals': 20,
     'finals': 40,
   };
+
   static String? category(Object? type) {
     return switch (type) {
       'quiz' || 'short_quiz' || 'long_quiz' => 'quiz',
@@ -32,6 +33,7 @@ class GradingCalculator {
     'final' || 'finals' => 'finals',
     _ => null,
   };
+
   static String? validatePeriod(String? raw, Object? type) {
     final forced = majorPeriod(type);
     if (raw != null && !periods.contains(raw)) {
@@ -83,6 +85,7 @@ class GradingCalculator {
     double applicable = 0;
     double applicableWeight = 0;
     var finalComplete = !unclassified;
+
     for (final p in periods) {
       final cats = <String, dynamic>{};
       double total = 0;
@@ -100,9 +103,12 @@ class GradingCalculator {
         var valid = items.isNotEmpty;
         for (final a in items) {
           final c = byId[a['id']];
+          final status = c?['status'];
           final score = num.tryParse('${c?['score']}');
           final max = num.tryParse('${c?['max_score']}');
-          if (c?['status'] != 'completed' ||
+          // Both finalized ('completed') and provisional ('needs_review')
+          // scanned scores count immediately in Total % and Period Grade.
+          if ((status != 'completed' && status != 'needs_review') ||
               score == null ||
               max == null ||
               !score.isFinite ||
@@ -159,6 +165,7 @@ class GradingCalculator {
         'status': grade == null ? 'INC' : 'Recorded',
       };
     }
+
     result['final_grade'] = finalComplete ? applicable : null;
     // Interim is explicitly labeled: contribution of completed periods, unnormalized.
     result['interim_contribution'] = applicableWeight > 0 ? applicable : null;
