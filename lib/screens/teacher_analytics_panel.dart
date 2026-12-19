@@ -59,24 +59,24 @@ class _TeacherAnalyticsPanelState extends State<TeacherAnalyticsPanel> {
     decoration: InputDecoration(
       labelText: label,
       filled: true,
-      fillColor: CmTheme.background,
+      fillColor: CmTheme.activePage,
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: CmTheme.lineBorder),
+        borderSide: BorderSide(color: CmTheme.activeLine),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: CmTheme.lineBorder),
+        borderSide: BorderSide(color: CmTheme.activeLine),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: CmTheme.navy),
+        borderSide: BorderSide(color: CmTheme.activeInk),
       ),
     ),
-    dropdownColor: CmTheme.surfaceWhite,
-    style: const TextStyle(
-      color: CmTheme.navy,
+    dropdownColor: CmTheme.activeSurface,
+    style: TextStyle(
+      color: CmTheme.activeInk,
       fontFamily: CmTheme.fontFamily,
       fontSize: 13,
     ),
@@ -94,6 +94,7 @@ class _TeacherAnalyticsPanelState extends State<TeacherAnalyticsPanel> {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context); // Refresh context-free styles on theme changes.
     final subjects = <int, String>{0: 'All subjects'};
     for (final c in widget.classes) {
       final subject = c['subject'];
@@ -184,16 +185,16 @@ class _TeacherAnalyticsPanelState extends State<TeacherAnalyticsPanel> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: CmTheme.surfaceWhite,
+        color: CmTheme.cardSurface(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: CmTheme.lineBorder),
+        border: Border.all(color: CmTheme.hairline(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -202,13 +203,16 @@ class _TeacherAnalyticsPanelState extends State<TeacherAnalyticsPanel> {
                       style: TextStyle(
                         fontSize: 19,
                         fontWeight: FontWeight.w700,
-                        color: CmTheme.navy,
+                        color: CmTheme.primaryInk(context),
                       ),
                     ),
                     SizedBox(height: 4),
                     Text(
                       'Analyze stored examination results by subject, section and examination.',
-                      style: TextStyle(fontSize: 12, color: CmTheme.slateText),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: CmTheme.mutedInk(context),
+                      ),
                     ),
                   ],
                 ),
@@ -221,9 +225,9 @@ class _TeacherAnalyticsPanelState extends State<TeacherAnalyticsPanel> {
                   _exam = 0;
                   _showAll = false;
                 }),
-                icon: const Icon(
+                icon: Icon(
                   Icons.filter_alt_off_outlined,
-                  color: CmTheme.slateText,
+                  color: CmTheme.mutedInk(context),
                 ),
               ),
               IconButton(
@@ -231,7 +235,7 @@ class _TeacherAnalyticsPanelState extends State<TeacherAnalyticsPanel> {
                 onPressed: () async {
                   await widget.onRefresh();
                 },
-                icon: const Icon(Icons.refresh, color: CmTheme.navy),
+                icon: Icon(Icons.refresh, color: CmTheme.primaryInk(context)),
               ),
             ],
           ),
@@ -280,7 +284,7 @@ class _TeacherAnalyticsPanelState extends State<TeacherAnalyticsPanel> {
                       ? (summary.items.isEmpty ? '—' : '0.0%')
                       : _pct(summary.missed.first.missedRate),
                   color: summary.missed.isEmpty
-                      ? CmTheme.slateText
+                      ? CmTheme.mutedInk(context)
                       : CmTheme.redDanger,
                 ),
               ],
@@ -297,9 +301,12 @@ class _TeacherAnalyticsPanelState extends State<TeacherAnalyticsPanel> {
             else ...[
               _heading('Item difficulty'),
               const SizedBox(height: 6),
-              const Text(
+              Text(
                 'Based on the percentage of scored responses that are correct.',
-                style: TextStyle(fontSize: 12, color: CmTheme.slateText),
+                style: TextStyle(
+                  fontSize: 12,
+                  color: CmTheme.mutedInk(context),
+                ),
               ),
               const SizedBox(height: 10),
               Wrap(
@@ -314,7 +321,7 @@ class _TeacherAnalyticsPanelState extends State<TeacherAnalyticsPanel> {
                   _metric(
                     'Moderate · 40–79%',
                     '${summary.moderate}',
-                    color: CmTheme.slateText,
+                    color: CmTheme.mutedInk(context),
                   ),
                   _metric(
                     'Difficult · below 40%',
@@ -326,9 +333,12 @@ class _TeacherAnalyticsPanelState extends State<TeacherAnalyticsPanel> {
               const SizedBox(height: 20),
               _heading('Frequently missed questions'),
               const SizedBox(height: 4),
-              const Text(
+              Text(
                 'Ranked by incorrect-response rate. Expand an item for answer details.',
-                style: TextStyle(color: CmTheme.slateText, fontSize: 12),
+                style: TextStyle(
+                  color: CmTheme.mutedInk(context),
+                  fontSize: 12,
+                ),
               ),
               const SizedBox(height: 8),
               if (summary.missed.isEmpty)
@@ -346,7 +356,7 @@ class _TeacherAnalyticsPanelState extends State<TeacherAnalyticsPanel> {
                       _showAll
                           ? 'Show fewer'
                           : 'Show all ${summary.missed.length} missed questions',
-                      style: const TextStyle(color: CmTheme.navy),
+                      style: TextStyle(color: CmTheme.primaryInk(context)),
                     ),
                   ),
               ],
@@ -363,9 +373,9 @@ class _TeacherAnalyticsPanelState extends State<TeacherAnalyticsPanel> {
               ),
             ],
             const SizedBox(height: 10),
-            const Text(
+            Text(
               'Only completed, scored attempts and finalized question responses are included. An exam attempt is one student–exam record; combined results are not a final grade. Manual score-only assessments are excluded.',
-              style: TextStyle(fontSize: 11, color: CmTheme.slateText),
+              style: TextStyle(fontSize: 11, color: CmTheme.mutedInk(context)),
             ),
           ],
         ],
@@ -376,40 +386,36 @@ class _TeacherAnalyticsPanelState extends State<TeacherAnalyticsPanel> {
   String _pct(double? n) => n == null ? '—' : '${n.toStringAsFixed(1)}%';
   Widget _heading(String text) => Text(
     text,
-    style: const TextStyle(
+    style: TextStyle(
       fontSize: 15,
       fontWeight: FontWeight.w700,
-      color: CmTheme.navy,
+      color: CmTheme.activeInk,
     ),
   );
 
-  Widget _metric(String label, String value, {Color color = CmTheme.navy}) =>
-      Container(
-        constraints: const BoxConstraints(minWidth: 130),
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: CmTheme.background,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: CmTheme.lineBorder),
+  Widget _metric(String label, String value, {Color? color}) => Container(
+    constraints: const BoxConstraints(minWidth: 130),
+    padding: const EdgeInsets.all(12),
+    decoration: BoxDecoration(
+      color: CmTheme.activePage,
+      borderRadius: BorderRadius.circular(10),
+      border: Border.all(color: CmTheme.activeLine),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          value,
+          style: TextStyle(
+            color: color ?? CmTheme.activeInk,
+            fontSize: 20,
+            fontWeight: FontWeight.w700,
+          ),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              value,
-              style: TextStyle(
-                color: color,
-                fontSize: 20,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            Text(
-              label,
-              style: const TextStyle(color: CmTheme.slateText, fontSize: 12),
-            ),
-          ],
-        ),
-      );
+        Text(label, style: TextStyle(color: CmTheme.activeMuted, fontSize: 12)),
+      ],
+    ),
+  );
 
   Widget _distribution(TeacherAnalyticsSummary summary) {
     final buckets = summary.buckets;
@@ -428,14 +434,14 @@ class _TeacherAnalyticsPanelState extends State<TeacherAnalyticsPanel> {
                   children: [
                     Text(
                       '${entry.value}',
-                      style: const TextStyle(color: CmTheme.navy, fontSize: 12),
+                      style: TextStyle(color: CmTheme.activeInk, fontSize: 12),
                     ),
                     const SizedBox(height: 4),
                     Container(
                       height: entry.value == 0 ? 3 : 80 * entry.value / max,
                       decoration: BoxDecoration(
                         color: entry.value == 0
-                            ? CmTheme.lineBorder
+                            ? CmTheme.activeLine
                             : CmTheme.navy,
                         borderRadius: BorderRadius.circular(5),
                       ),
@@ -443,8 +449,8 @@ class _TeacherAnalyticsPanelState extends State<TeacherAnalyticsPanel> {
                     const SizedBox(height: 4),
                     Text(
                       entry.key,
-                      style: const TextStyle(
-                        color: CmTheme.slateText,
+                      style: TextStyle(
+                        color: CmTheme.activeMuted,
                         fontSize: 10,
                       ),
                     ),
@@ -461,12 +467,12 @@ class _TeacherAnalyticsPanelState extends State<TeacherAnalyticsPanel> {
     final difficultyColor = item.accuracy < 40
         ? CmTheme.amberWarning
         : item.accuracy < 80
-        ? CmTheme.slateText
+        ? CmTheme.activeMuted
         : CmTheme.emeraldSuccess;
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       decoration: BoxDecoration(
-        border: Border.all(color: CmTheme.lineBorder),
+        border: Border.all(color: CmTheme.activeLine),
         borderRadius: BorderRadius.circular(10),
       ),
       child: ExpansionTile(
@@ -477,12 +483,12 @@ class _TeacherAnalyticsPanelState extends State<TeacherAnalyticsPanel> {
         collapsedShape: const RoundedRectangleBorder(
           side: BorderSide(color: CmTheme.transparent),
         ),
-        iconColor: CmTheme.navy,
-        collapsedIconColor: CmTheme.slateText,
+        iconColor: CmTheme.activeInk,
+        collapsedIconColor: CmTheme.activeMuted,
         title: Text(
           '${item.section} · Item ${item.number}',
-          style: const TextStyle(
-            color: CmTheme.navy,
+          style: TextStyle(
+            color: CmTheme.activeInk,
             fontWeight: FontWeight.w600,
             fontSize: 13,
           ),
@@ -492,7 +498,7 @@ class _TeacherAnalyticsPanelState extends State<TeacherAnalyticsPanel> {
           children: [
             Text(
               item.examTitle,
-              style: const TextStyle(color: CmTheme.slateText, fontSize: 12),
+              style: TextStyle(color: CmTheme.activeMuted, fontSize: 12),
             ),
             Text(
               '${_pct(item.missedRate)} missed · ${item.incorrect}/${item.total} responses',
@@ -507,7 +513,7 @@ class _TeacherAnalyticsPanelState extends State<TeacherAnalyticsPanel> {
             item.question.isEmpty
                 ? 'Question text not available (answer-key-only item).'
                 : item.question,
-            style: const TextStyle(color: CmTheme.navy),
+            style: TextStyle(color: CmTheme.activeInk),
           ),
           const SizedBox(height: 8),
           Text(
@@ -522,24 +528,27 @@ class _TeacherAnalyticsPanelState extends State<TeacherAnalyticsPanel> {
             'Correct key: ${item.correctAnswer.isEmpty ? 'Not available' : item.correctAnswer}',
             style: TextStyle(
               color: item.correctAnswer.isEmpty
-                  ? CmTheme.slateText
+                  ? CmTheme.activeMuted
                   : CmTheme.emeraldSuccess,
             ),
           ),
           const SizedBox(height: 4),
           Text(
             'Correct: ${item.correct}  |  Incorrect: ${item.incorrect}  |  Unanswered: ${item.unanswered}',
-            style: const TextStyle(color: CmTheme.slateText, fontSize: 12),
+            style: TextStyle(color: CmTheme.activeMuted, fontSize: 12),
           ),
           const SizedBox(height: 8),
-          const Text(
+          Text(
             'Common incorrect answers',
-            style: TextStyle(color: CmTheme.navy, fontWeight: FontWeight.w600),
+            style: TextStyle(
+              color: CmTheme.activeInk,
+              fontWeight: FontWeight.w600,
+            ),
           ),
           if (item.commonWrongAnswers.isEmpty)
-            const Text(
+            Text(
               'No nonblank incorrect responses recorded.',
-              style: TextStyle(color: CmTheme.slateText),
+              style: TextStyle(color: CmTheme.activeMuted),
             ),
           for (final entry in item.commonWrongAnswers.take(3))
             Text(
@@ -563,21 +572,21 @@ class _AnalyticsNotice extends StatelessWidget {
     decoration: BoxDecoration(
       color: warning
           ? CmTheme.amberWarning.withValues(alpha: 0.10)
-          : CmTheme.background,
+          : CmTheme.pageBackground(context),
       borderRadius: BorderRadius.circular(10),
     ),
     child: Row(
       children: [
         Icon(
           warning ? Icons.warning_amber_rounded : Icons.info_outline,
-          color: warning ? CmTheme.amberWarning : CmTheme.slateText,
+          color: warning ? CmTheme.amberWarning : CmTheme.mutedInk(context),
           size: 20,
         ),
         const SizedBox(width: 10),
         Expanded(
           child: Text(
             message,
-            style: const TextStyle(color: CmTheme.navy, fontSize: 13),
+            style: TextStyle(color: CmTheme.primaryInk(context), fontSize: 13),
           ),
         ),
       ],

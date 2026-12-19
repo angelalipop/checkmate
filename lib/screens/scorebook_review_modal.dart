@@ -208,8 +208,10 @@ class _ScorebookReviewDialogBodyState
   String _normalizeType(Object? raw) {
     final t = raw?.toString().trim().toLowerCase() ?? '';
     return switch (t) {
-      'multiple_choice' || 'multiple choice' || 'mc' || 'mcq' =>
-        'multiple_choice',
+      'multiple_choice' ||
+      'multiple choice' ||
+      'mc' ||
+      'mcq' => 'multiple_choice',
       'true_false' || 'true or false' || 'true/false' || 'tf' => 'true_false',
       'identification' || 'identify' || 'id' => 'identification',
       _ => t,
@@ -362,8 +364,10 @@ class _ScorebookReviewDialogBodyState
     return false;
   }
 
-  double get _earnedPoints =>
-      _answers.fold<double>(0, (sum, a) => sum + (_isCorrect(a) ? a.points : 0));
+  double get _earnedPoints => _answers.fold<double>(
+    0,
+    (sum, a) => sum + (_isCorrect(a) ? a.points : 0),
+  );
 
   double get _totalPoints =>
       _answers.fold<double>(0, (sum, a) => sum + a.points);
@@ -533,10 +537,7 @@ class _ScorebookReviewDialogBodyState
                           ? null
                           : () => Navigator.pop(context, _anySaved),
                       tooltip: 'Close',
-                      icon: Icon(
-                        Icons.close,
-                        color: CmTheme.mutedInk(context),
-                      ),
+                      icon: Icon(Icons.close, color: CmTheme.mutedInk(context)),
                     ),
                   ],
                 ),
@@ -581,8 +582,10 @@ class _ScorebookReviewDialogBodyState
           // Body
           Expanded(
             child: _loading
-                ? const Center(
-                    child: CircularProgressIndicator(color: CmTheme.navy),
+                ? Center(
+                    child: CircularProgressIndicator(
+                      color: CmTheme.primaryInk(context),
+                    ),
                   )
                 : _error != null
                 ? Center(
@@ -600,7 +603,9 @@ class _ScorebookReviewDialogBodyState
                           Text(
                             _error!,
                             textAlign: TextAlign.center,
-                            style: const TextStyle(color: CmTheme.navy),
+                            style: TextStyle(
+                              color: CmTheme.primaryInk(context),
+                            ),
                           ),
                           const SizedBox(height: 12),
                           OutlinedButton(
@@ -753,8 +758,8 @@ class _ScorebookReviewDialogBodyState
                             ? () => _stepQueue(-1)
                             : null,
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: CmTheme.navy,
-                          side: const BorderSide(color: CmTheme.lineBorder),
+                          foregroundColor: CmTheme.primaryInk(context),
+                          side: BorderSide(color: CmTheme.hairline(context)),
                           minimumSize: const Size(0, 38),
                           padding: const EdgeInsets.symmetric(horizontal: 10),
                           shape: RoundedRectangleBorder(
@@ -765,10 +770,10 @@ class _ScorebookReviewDialogBodyState
                       ),
                       Text(
                         '${_queueIndex + 1} of ${widget.queue.length}',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
-                          color: CmTheme.slateText,
+                          color: CmTheme.mutedInk(context),
                         ),
                       ),
                       OutlinedButton(
@@ -777,8 +782,8 @@ class _ScorebookReviewDialogBodyState
                             ? () => _stepQueue(1)
                             : null,
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: CmTheme.navy,
-                          side: const BorderSide(color: CmTheme.lineBorder),
+                          foregroundColor: CmTheme.primaryInk(context),
+                          side: BorderSide(color: CmTheme.hairline(context)),
                           minimumSize: const Size(0, 38),
                           padding: const EdgeInsets.symmetric(horizontal: 10),
                           shape: RoundedRectangleBorder(
@@ -801,8 +806,8 @@ class _ScorebookReviewDialogBodyState
                                 );
                               },
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: CmTheme.navy,
-                          side: const BorderSide(color: CmTheme.lineBorder),
+                          foregroundColor: CmTheme.primaryInk(context),
+                          side: BorderSide(color: CmTheme.hairline(context)),
                           minimumSize: const Size(0, 42),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),
@@ -1190,7 +1195,12 @@ class _ScorebookReviewDialogBodyState
         CmTheme.verificationKeyInk(context),
         3.0,
       ),
-      (true, false, false) => (CmTheme.fieldFill(context), neutral, neutral, 2.5),
+      (true, false, false) => (
+        CmTheme.fieldFill(context),
+        neutral,
+        neutral,
+        2.5,
+      ),
       _ => (surface, CmTheme.hairline(context), neutral, 1.2),
     };
 

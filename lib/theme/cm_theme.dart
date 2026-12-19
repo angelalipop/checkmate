@@ -1,6 +1,36 @@
+import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/material.dart';
 
 class CmTheme {
+  static const _appearanceKey = 'checkmate.appearance.dark.v1';
+  static final _mode = ValueNotifier<ThemeMode>(ThemeMode.light);
+  static ValueListenable<ThemeMode> get appearance => _mode;
+
+  static Future<void> restoreAppearance() async {
+    try {
+      final dark = await SharedPreferencesAsync().getBool(_appearanceKey);
+      _mode.value = dark == true ? ThemeMode.dark : ThemeMode.light;
+    } catch (_) {
+      // Storage can be unavailable in a private browser window.
+      _mode.value = ThemeMode.light;
+    }
+  }
+
+  static Future<void> setDark(bool dark) async {
+    await SharedPreferencesAsync().setBool(_appearanceKey, dark);
+    _mode.value = dark ? ThemeMode.dark : ThemeMode.light;
+  }
+
+  // Helpers for existing style factories without a BuildContext.
+  static bool get _night => _mode.value == ThemeMode.dark;
+  static Color get activeInk => _night ? textPrimaryDark : navy;
+  static Color get activeMuted => _night ? textSecondaryDark : slateText;
+  static Color get activeLine => _night ? hairlineDividerDark : lineBorder;
+  static Color get activePage => _night ? backgroundDark : background;
+  static Color get activeSurface => _night ? surfaceDark : surfaceWhite;
+  static Color get activeFill => _night ? mutedFieldFillDark : mutedFieldFill;
+
   static const String fontFamily = 'CheckMate';
 
   static const Color navy = Color(0xFF111C33);
@@ -549,12 +579,12 @@ class CmTheme {
 
     return InputDecoration(
       hintText: hint,
-      prefixIcon: Icon(icon, color: navy),
+      prefixIcon: Icon(icon, color: activeInk),
       filled: true,
-      fillColor: background,
-      border: border(lineBorder),
-      enabledBorder: border(lineBorder),
-      focusedBorder: border(navy, 1.5),
+      fillColor: activePage,
+      border: border(_night ? textSecondaryDark : lineBorder),
+      enabledBorder: border(_night ? textSecondaryDark : lineBorder),
+      focusedBorder: border(activeInk, 1.5),
       errorBorder: border(redDanger),
       focusedErrorBorder: border(redDanger, 1.5),
     );
@@ -721,11 +751,11 @@ class CmTheme {
     ),
     colorScheme: const ColorScheme.dark(
       primary: brandIndigoDark,
-      onPrimary: surfaceWhite,
+      onPrimary: backgroundDark,
       primaryContainer: brandSoftDark,
       onPrimaryContainer: textPrimaryDark,
       secondary: brandIndigoDark,
-      onSecondary: surfaceWhite,
+      onSecondary: backgroundDark,
       secondaryContainer: hairlineDividerDark,
       onSecondaryContainer: textPrimaryDark,
       tertiary: successDark,
@@ -778,18 +808,49 @@ class CmTheme {
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
     ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        backgroundColor: brandBorderDark,
+        foregroundColor: surfaceWhite,
+        disabledBackgroundColor: disabledFillDark,
+        disabledForegroundColor: textSecondaryDark,
+        side: const BorderSide(color: textSecondaryDark),
+      ),
+    ),
     elevatedButtonTheme: ElevatedButtonThemeData(
       style: ElevatedButton.styleFrom(
-        backgroundColor: const Color(0xFF334155),
+        backgroundColor: brandBorderDark,
         foregroundColor: surfaceWhite,
+        disabledBackgroundColor: disabledFillDark,
+        disabledForegroundColor: textSecondaryDark,
+        side: const BorderSide(color: textSecondaryDark),
+      ),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: textPrimaryDark,
+        disabledForegroundColor: textSecondaryDark,
+        side: const BorderSide(color: textSecondaryDark),
+      ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(
+        foregroundColor: textPrimaryDark,
+        disabledForegroundColor: textSecondaryDark,
       ),
     ),
     progressIndicatorTheme: const ProgressIndicatorThemeData(
       color: brandIndigoDark,
     ),
     inputDecorationTheme: const InputDecorationThemeData(
+      labelStyle: TextStyle(color: textSecondaryDark),
+      floatingLabelStyle: TextStyle(color: textPrimaryDark),
+      hintStyle: TextStyle(color: textSecondaryDark),
+      helperStyle: TextStyle(color: textSecondaryDark),
+      prefixIconColor: textSecondaryDark,
+      suffixIconColor: textSecondaryDark,
       enabledBorder: UnderlineInputBorder(
-        borderSide: BorderSide(color: hairlineDividerDark),
+        borderSide: BorderSide(color: textSecondaryDark),
       ),
       focusedBorder: UnderlineInputBorder(
         borderSide: BorderSide(color: brandIndigoDark, width: 2),

@@ -410,12 +410,12 @@ InputDecoration _fieldDecoration({String? errorText}) {
   return InputDecoration(
     isDense: true,
     filled: true,
-    fillColor: CmTheme.surfaceWhite,
+    fillColor: CmTheme.activeSurface,
     errorText: errorText,
     contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-    border: border(CmTheme.lineBorder),
-    enabledBorder: border(CmTheme.lineBorder),
-    focusedBorder: border(CmTheme.navy, 1.5),
+    border: border(CmTheme.activeLine),
+    enabledBorder: border(CmTheme.activeLine),
+    focusedBorder: border(CmTheme.activeInk, 1.5),
     errorBorder: border(CmTheme.redDanger),
     focusedErrorBorder: border(CmTheme.redDanger, 1.5),
   );
@@ -429,9 +429,9 @@ Widget _labeled(String label, Widget field) {
         padding: const EdgeInsets.only(bottom: 6),
         child: Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 13,
-            color: CmTheme.slateText,
+            color: CmTheme.activeMuted,
             fontWeight: FontWeight.w500,
           ),
         ),
@@ -443,23 +443,23 @@ Widget _labeled(String label, Widget field) {
 
 ButtonStyle get _primaryButtonStyle => FilledButton.styleFrom(
   backgroundColor: CmTheme.navy,
-  disabledBackgroundColor: CmTheme.slateText,
+  disabledBackgroundColor: CmTheme.activeMuted,
   disabledForegroundColor: CmTheme.surfaceWhite,
   minimumSize: const Size.fromHeight(50),
   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
 );
 
 ButtonStyle get _secondaryButtonStyle => OutlinedButton.styleFrom(
-  foregroundColor: CmTheme.navy,
-  backgroundColor: CmTheme.background,
-  side: const BorderSide(color: CmTheme.lineBorder),
+  foregroundColor: CmTheme.activeInk,
+  backgroundColor: CmTheme.activePage,
+  side: BorderSide(color: CmTheme.activeLine),
   minimumSize: const Size.fromHeight(50),
   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
 );
 
 Widget _dialogShell({required Widget child}) {
   return Dialog(
-    backgroundColor: CmTheme.surfaceWhite,
+    backgroundColor: CmTheme.activeSurface,
     surfaceTintColor: CmTheme.transparent,
     insetPadding: const EdgeInsets.all(24),
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
@@ -479,10 +479,10 @@ Widget _dialogHeader(String title, VoidCallback? onClose) {
       Expanded(
         child: Text(
           title,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 19,
             fontWeight: FontWeight.w700,
-            color: CmTheme.navy,
+            color: CmTheme.activeInk,
           ),
         ),
       ),
@@ -900,7 +900,7 @@ class _TeachersScreenState extends State<TeachersScreen> {
     return showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: CmTheme.surfaceWhite,
+        backgroundColor: CmTheme.activeSurface,
         surfaceTintColor: CmTheme.transparent,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         title: Text(
@@ -909,15 +909,12 @@ class _TeachersScreenState extends State<TeachersScreen> {
         ),
         content: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 420),
-          child: Text(
-            message,
-            style: const TextStyle(color: CmTheme.slateText),
-          ),
+          child: Text(message, style: TextStyle(color: CmTheme.activeMuted)),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            style: TextButton.styleFrom(foregroundColor: CmTheme.navy),
+            style: TextButton.styleFrom(foregroundColor: CmTheme.activeInk),
             child: const Text('Cancel'),
           ),
           FilledButton(
@@ -964,6 +961,7 @@ class _TeachersScreenState extends State<TeachersScreen> {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context); // Refresh context-free styles on theme changes.
     return Scaffold(
       appBar: AppBar(title: const Text('Teachers')),
       floatingActionButton: FloatingActionButton.extended(
@@ -1007,20 +1005,20 @@ class _TeachersScreenState extends State<TeachersScreen> {
                           },
                         ),
                   filled: true,
-                  fillColor: CmTheme.surfaceWhite,
+                  fillColor: CmTheme.cardSurface(context),
                   contentPadding: const EdgeInsets.symmetric(vertical: 16),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(14),
-                    borderSide: const BorderSide(color: CmTheme.lineBorder),
+                    borderSide: BorderSide(color: CmTheme.hairline(context)),
                   ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(14),
-                    borderSide: const BorderSide(color: CmTheme.lineBorder),
+                    borderSide: BorderSide(color: CmTheme.hairline(context)),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(14),
-                    borderSide: const BorderSide(
-                      color: CmTheme.navy,
+                    borderSide: BorderSide(
+                      color: CmTheme.primaryInk(context),
                       width: 1.5,
                     ),
                   ),
@@ -1081,7 +1079,7 @@ class _TeachersScreenState extends State<TeachersScreen> {
                   Icon(
                     _teachers.isEmpty ? Icons.people_outline : Icons.search_off,
                     size: 56,
-                    color: _teachers.isEmpty ? null : CmTheme.slateText,
+                    color: _teachers.isEmpty ? null : CmTheme.activeMuted,
                   ),
                   const SizedBox(height: 16),
                   const Text(
@@ -1117,11 +1115,11 @@ class _TeachersScreenState extends State<TeachersScreen> {
   }
 
   Widget _chip(String text, {Color? color, Color? background}) {
-    final fg = color ?? CmTheme.slateText;
+    final fg = color ?? CmTheme.activeMuted;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: background ?? CmTheme.slateText.withValues(alpha: 0.12),
+        color: background ?? CmTheme.activeMuted.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(20),
       ),
       child: Text(
@@ -1150,11 +1148,11 @@ class _TeachersScreenState extends State<TeachersScreen> {
 
     return Card(
       elevation: 0,
-      color: CmTheme.surfaceWhite,
+      color: CmTheme.activeSurface,
       margin: const EdgeInsets.only(bottom: 10),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(18),
-        side: const BorderSide(color: CmTheme.lineBorder),
+        side: BorderSide(color: CmTheme.activeLine),
       ),
       child: InkWell(
         borderRadius: BorderRadius.circular(18),
@@ -1167,7 +1165,7 @@ class _TeachersScreenState extends State<TeachersScreen> {
               CircleAvatar(
                 radius: 24,
                 backgroundColor: CmTheme.navy.withValues(alpha: 0.07),
-                foregroundColor: CmTheme.navy,
+                foregroundColor: CmTheme.activeInk,
                 child: Text(
                   name.isNotEmpty ? name[0].toUpperCase() : '?',
                   style: const TextStyle(fontWeight: FontWeight.w700),
@@ -1185,16 +1183,16 @@ class _TeachersScreenState extends State<TeachersScreen> {
                       children: [
                         Text(
                           name,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w600,
-                            color: CmTheme.navy,
+                            color: CmTheme.activeInk,
                           ),
                         ),
                         active
                             ? _chip(
                                 'Active',
-                                color: CmTheme.navy,
+                                color: CmTheme.activeInk,
                                 background: CmTheme.emeraldSuccess.withValues(
                                   alpha: 0.14,
                                 ),
@@ -1203,7 +1201,7 @@ class _TeachersScreenState extends State<TeachersScreen> {
                         if (incomplete)
                           _chip(
                             'Profile incomplete',
-                            color: CmTheme.navy,
+                            color: CmTheme.activeInk,
                             background: CmTheme.amberWarning.withValues(
                               alpha: 0.16,
                             ),
@@ -1215,7 +1213,7 @@ class _TeachersScreenState extends State<TeachersScreen> {
                         padding: const EdgeInsets.only(top: 2),
                         child: Text(
                           email,
-                          style: const TextStyle(color: CmTheme.slateText),
+                          style: TextStyle(color: CmTheme.activeMuted),
                         ),
                       ),
                     if (meta.isNotEmpty)
@@ -1223,18 +1221,18 @@ class _TeachersScreenState extends State<TeachersScreen> {
                         padding: const EdgeInsets.only(top: 2),
                         child: Text(
                           meta,
-                          style: const TextStyle(
-                            color: CmTheme.slateText,
+                          style: TextStyle(
+                            color: CmTheme.activeMuted,
                             fontSize: 13,
                           ),
                         ),
                       ),
                     const SizedBox(height: 8),
                     if (assignments.isEmpty)
-                      const Text(
+                      Text(
                         'No assignments yet',
                         style: TextStyle(
-                          color: CmTheme.slateText,
+                          color: CmTheme.activeMuted,
                           fontSize: 12,
                         ),
                       )
@@ -1249,10 +1247,10 @@ class _TeachersScreenState extends State<TeachersScreen> {
                             children: [
                               Text(
                                 a.subjectName,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 12.5,
                                   fontWeight: FontWeight.w600,
-                                  color: CmTheme.navy,
+                                  color: CmTheme.activeInk,
                                 ),
                               ),
                               for (final sec
@@ -1261,7 +1259,7 @@ class _TeachersScreenState extends State<TeachersScreen> {
                                   )))
                                 _chip(
                                   sec.section,
-                                  color: CmTheme.navy,
+                                  color: CmTheme.activeInk,
                                   background: CmTheme.navy.withValues(
                                     alpha: 0.07,
                                   ),
@@ -1321,7 +1319,7 @@ class _TeachersScreenState extends State<TeachersScreen> {
     String label, {
     bool danger = false,
   }) {
-    final color = danger ? CmTheme.redDanger : CmTheme.navy;
+    final color = danger ? CmTheme.redDanger : CmTheme.activeInk;
     return PopupMenuItem<String>(
       value: value,
       child: Row(
@@ -1590,6 +1588,7 @@ class _TeacherFormDialogState extends State<_TeacherFormDialog> {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context); // Refresh context-free styles on theme changes.
     final firstError = _firstError(_first.text);
     final middleError = _middleError(_middle.text);
     final lastError = _lastError(_last.text);
@@ -1627,7 +1626,7 @@ class _TeacherFormDialogState extends State<_TeacherFormDialog> {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: CmTheme.lineBorder,
+                color: CmTheme.hairline(context),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Text(
@@ -1635,7 +1634,10 @@ class _TeacherFormDialogState extends State<_TeacherFormDialog> {
                 'Teacher IDs and separate name fields existed. Enter the '
                 'details below to complete the profile. Saving will change '
                 'the login email to the generated institutional address.',
-                style: const TextStyle(fontSize: 12.5, color: CmTheme.navy),
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: CmTheme.primaryInk(context),
+                ),
               ),
             ),
           ],
@@ -1650,7 +1652,7 @@ class _TeacherFormDialogState extends State<_TeacherFormDialog> {
                           ? 'Assigned when profile is saved'
                           : _teacherNo.text)
                     : 'Generated when the account is created',
-                style: const TextStyle(color: CmTheme.slateText),
+                style: TextStyle(color: CmTheme.mutedInk(context)),
               ),
             ),
           ),
@@ -1673,11 +1675,11 @@ class _TeacherFormDialogState extends State<_TeacherFormDialog> {
                     vertical: 14,
                   ),
                   decoration: BoxDecoration(
-                    color: CmTheme.background,
+                    color: CmTheme.pageBackground(context),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
                       color: emailError == null
-                          ? CmTheme.lineBorder
+                          ? CmTheme.hairline(context)
                           : CmTheme.redDanger,
                     ),
                   ),
@@ -1687,7 +1689,9 @@ class _TeacherFormDialogState extends State<_TeacherFormDialog> {
                             ? 'Complete the teacher profile to generate email'
                             : 'Generated automatically when the account is created'),
                     style: TextStyle(
-                      color: email == null ? CmTheme.slateText : CmTheme.navy,
+                      color: email == null
+                          ? CmTheme.mutedInk(context)
+                          : CmTheme.primaryInk(context),
                       fontWeight: email == null
                           ? FontWeight.w400
                           : FontWeight.w600,
@@ -1711,7 +1715,10 @@ class _TeacherFormDialogState extends State<_TeacherFormDialog> {
                     child: Text(
                       'The login email will change from '
                       '${_tEmail(widget.teacher!)}. Tell the teacher.',
-                      style: const TextStyle(color: CmTheme.navy, fontSize: 12),
+                      style: TextStyle(
+                        color: CmTheme.primaryInk(context),
+                        fontSize: 12,
+                      ),
                     ),
                   ),
               ],
@@ -1721,9 +1728,9 @@ class _TeacherFormDialogState extends State<_TeacherFormDialog> {
           _labeled(
             'Department',
             widget.departments.isEmpty
-                ? const Text(
+                ? Text(
                     'No departments available.',
-                    style: TextStyle(color: CmTheme.slateText),
+                    style: TextStyle(color: CmTheme.mutedInk(context)),
                   )
                 : DropdownButtonFormField<String>(
                     initialValue: _department,
@@ -1774,8 +1781,8 @@ class _TeacherFormDialogState extends State<_TeacherFormDialog> {
                     height: 48,
                     child: OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: CmTheme.navy,
-                        side: const BorderSide(color: CmTheme.lineBorder),
+                        foregroundColor: CmTheme.primaryInk(context),
+                        side: BorderSide(color: CmTheme.hairline(context)),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
                         ),
@@ -1804,9 +1811,9 @@ class _TeacherFormDialogState extends State<_TeacherFormDialog> {
                 _active
                     ? 'The teacher can sign in.'
                     : 'Disabled: the teacher cannot sign in or use the app.',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12.5,
-                  color: CmTheme.slateText,
+                  color: CmTheme.mutedInk(context),
                 ),
               ),
             ),
@@ -2292,13 +2299,14 @@ class _AssignmentEditorState extends State<_AssignmentEditor> {
   }
 
   BoxDecoration get _cardDecoration => BoxDecoration(
-    color: CmTheme.surfaceWhite,
+    color: CmTheme.activeSurface,
     borderRadius: BorderRadius.circular(14),
-    border: Border.all(color: CmTheme.lineBorder),
+    border: Border.all(color: CmTheme.activeLine),
   );
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context); // Refresh context-free styles on theme changes.
     final enabled = widget.enabled;
 
     return Column(
@@ -2317,12 +2325,12 @@ class _AssignmentEditorState extends State<_AssignmentEditor> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'Section Assignments',
                   style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
-                    color: CmTheme.navy,
+                    color: CmTheme.primaryInk(context),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -2344,10 +2352,10 @@ class _AssignmentEditorState extends State<_AssignmentEditor> {
             child: _assignedList(enabled),
           )
         else
-          const Text(
+          Text(
             'Choose a department and a program or strand to assign '
             'sections.',
-            style: TextStyle(fontSize: 12.5, color: CmTheme.slateText),
+            style: TextStyle(fontSize: 12.5, color: CmTheme.mutedInk(context)),
           ),
       ],
     );
@@ -2448,10 +2456,10 @@ class _AssignmentEditorState extends State<_AssignmentEditor> {
     }
 
     if (_programSubjects.isEmpty) {
-      return const Text(
+      return Text(
         'This program has no published curriculum subjects yet. Add them in '
         'Academic Management first.',
-        style: TextStyle(color: CmTheme.slateText),
+        style: TextStyle(color: CmTheme.activeMuted),
       );
     }
 
@@ -2545,10 +2553,10 @@ class _AssignmentEditorState extends State<_AssignmentEditor> {
     }
 
     if (_options.isEmpty) {
-      return const Text(
+      return Text(
         'No sections exist for this year level and semester yet. Add them '
         'in the Sections screen first.',
-        style: TextStyle(color: CmTheme.slateText),
+        style: TextStyle(color: CmTheme.activeMuted),
       );
     }
 
@@ -2576,12 +2584,12 @@ class _AssignmentEditorState extends State<_AssignmentEditor> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+            Text(
               'Sections',
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
-                color: CmTheme.navy,
+                color: CmTheme.activeInk,
               ),
             ),
             for (final y in years) ...[
@@ -2589,10 +2597,10 @@ class _AssignmentEditorState extends State<_AssignmentEditor> {
                 padding: const EdgeInsets.only(top: 10, bottom: 2),
                 child: Text(
                   _yearLabel(y, shs: _programIsShs),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
-                    color: CmTheme.slateText,
+                    color: CmTheme.activeMuted,
                   ),
                 ),
               ),
@@ -2607,8 +2615,8 @@ class _AssignmentEditorState extends State<_AssignmentEditor> {
             const SizedBox(height: 10),
             OutlinedButton.icon(
               style: OutlinedButton.styleFrom(
-                foregroundColor: CmTheme.navy,
-                side: const BorderSide(color: CmTheme.lineBorder),
+                foregroundColor: CmTheme.activeInk,
+                side: BorderSide(color: CmTheme.activeLine),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
@@ -2650,14 +2658,14 @@ class _AssignmentEditorState extends State<_AssignmentEditor> {
         style: TextStyle(
           fontSize: 14,
           color: blocked
-              ? CmTheme.slateText.withValues(alpha: 0.6)
-              : CmTheme.navy,
+              ? CmTheme.activeMuted.withValues(alpha: 0.6)
+              : CmTheme.activeInk,
         ),
       ),
       subtitle: blocked
           ? Text(
               'Assigned to $owner',
-              style: const TextStyle(fontSize: 11.5, color: CmTheme.slateText),
+              style: TextStyle(fontSize: 11.5, color: CmTheme.activeMuted),
             )
           : null,
     );
@@ -2667,10 +2675,10 @@ class _AssignmentEditorState extends State<_AssignmentEditor> {
   /// grouped Program/Strand -> Subject -> Sections.
   Widget _assignedList(bool enabled) {
     if (_draft.isEmpty) {
-      return const Text(
+      return Text(
         'No assignments yet. Choose a subject, tick its sections, then '
         'press "Add assignment".',
-        style: TextStyle(fontSize: 12.5, color: CmTheme.slateText),
+        style: TextStyle(fontSize: 12.5, color: CmTheme.activeMuted),
       );
     }
 
@@ -2707,10 +2715,10 @@ class _AssignmentEditorState extends State<_AssignmentEditor> {
             padding: const EdgeInsets.only(top: 4, bottom: 6),
             child: Text(
               program,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
-                color: CmTheme.slateText,
+                color: CmTheme.activeMuted,
               ),
             ),
           ),
@@ -2732,7 +2740,7 @@ class _AssignmentEditorState extends State<_AssignmentEditor> {
           margin: const EdgeInsets.only(bottom: 8),
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: CmTheme.background,
+            color: CmTheme.activePage,
             borderRadius: BorderRadius.circular(12),
           ),
           child: Column(
@@ -2740,9 +2748,9 @@ class _AssignmentEditorState extends State<_AssignmentEditor> {
             children: [
               Text(
                 a.subjectName,
-                style: const TextStyle(
+                style: TextStyle(
                   fontWeight: FontWeight.w700,
-                  color: CmTheme.navy,
+                  color: CmTheme.activeInk,
                 ),
               ),
               const SizedBox(height: 6),
@@ -2754,8 +2762,8 @@ class _AssignmentEditorState extends State<_AssignmentEditor> {
                     InputChip(
                       label: Text(e.value.section),
                       labelStyle: const TextStyle(fontSize: 12.5),
-                      backgroundColor: CmTheme.surfaceWhite,
-                      side: const BorderSide(color: CmTheme.lineBorder),
+                      backgroundColor: CmTheme.activeSurface,
+                      side: BorderSide(color: CmTheme.activeLine),
                       visualDensity: VisualDensity.compact,
                       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       onDeleted: enabled ? () => _remove(a.key, e.key) : null,
@@ -2771,12 +2779,12 @@ class _AssignmentEditorState extends State<_AssignmentEditor> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
+        Text(
           'Assigned to this teacher',
           style: TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.w600,
-            color: CmTheme.navy,
+            color: CmTheme.activeInk,
           ),
         ),
         const SizedBox(height: 8),
@@ -2837,6 +2845,7 @@ class _AssignSectionsDialogState extends State<_AssignSectionsDialog> {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context); // Refresh context-free styles on theme changes.
     return _dialogShell(
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -2848,7 +2857,7 @@ class _AssignSectionsDialogState extends State<_AssignSectionsDialog> {
           ),
           Text(
             widget.teacherName,
-            style: const TextStyle(color: CmTheme.slateText),
+            style: TextStyle(color: CmTheme.mutedInk(context)),
           ),
           const SizedBox(height: 12),
           _AssignmentEditor(
@@ -2947,7 +2956,7 @@ class _CredentialsDialogState extends State<_CredentialsDialog> {
         children: [
           Text(
             label,
-            style: const TextStyle(fontSize: 12, color: CmTheme.slateText),
+            style: TextStyle(fontSize: 12, color: CmTheme.activeMuted),
           ),
           const SizedBox(height: 4),
           SelectableText(
@@ -2955,7 +2964,7 @@ class _CredentialsDialogState extends State<_CredentialsDialog> {
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w600,
-              color: CmTheme.navy,
+              color: CmTheme.activeInk,
             ),
           ),
         ],
@@ -2965,6 +2974,7 @@ class _CredentialsDialogState extends State<_CredentialsDialog> {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context); // Refresh context-free styles on theme changes.
     final c = widget.creds;
 
     return _dialogShell(
@@ -2974,19 +2984,19 @@ class _CredentialsDialogState extends State<_CredentialsDialog> {
         children: [
           Text(
             widget.title,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 19,
               fontWeight: FontWeight.w700,
-              color: CmTheme.navy,
+              color: CmTheme.primaryInk(context),
             ),
           ),
           const SizedBox(height: 16),
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: CmTheme.background,
+              color: CmTheme.pageBackground(context),
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: CmTheme.lineBorder),
+              border: Border.all(color: CmTheme.hairline(context)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -2998,10 +3008,10 @@ class _CredentialsDialogState extends State<_CredentialsDialog> {
             ),
           ),
           const SizedBox(height: 12),
-          const Text(
+          Text(
             'Copy this now. The password will not be shown again, and the '
             'teacher must change it on first sign-in.',
-            style: TextStyle(fontSize: 13, color: CmTheme.slateText),
+            style: TextStyle(fontSize: 13, color: CmTheme.mutedInk(context)),
           ),
           const SizedBox(height: 20),
           Row(

@@ -74,12 +74,12 @@ InputDecoration _fieldDecoration({String? hint}) {
   return InputDecoration(
     isDense: true,
     filled: true,
-    fillColor: CmTheme.surfaceWhite,
+    fillColor: CmTheme.activeSurface,
     hintText: hint,
     contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-    border: border(CmTheme.lineBorder),
-    enabledBorder: border(CmTheme.lineBorder),
-    focusedBorder: border(CmTheme.navy, 1.5),
+    border: border(CmTheme.activeLine),
+    enabledBorder: border(CmTheme.activeLine),
+    focusedBorder: border(CmTheme.activeInk, 1.5),
   );
 }
 
@@ -91,9 +91,9 @@ Widget _labeled(String label, Widget field) => Column(
       padding: const EdgeInsets.only(bottom: 6),
       child: Text(
         label,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 13,
-          color: CmTheme.slateText,
+          color: CmTheme.activeMuted,
           fontWeight: FontWeight.w500,
         ),
       ),
@@ -104,7 +104,7 @@ Widget _labeled(String label, Widget field) => Column(
 
 ButtonStyle get _primaryButtonStyle => FilledButton.styleFrom(
   backgroundColor: CmTheme.navy,
-  disabledBackgroundColor: CmTheme.slateText,
+  disabledBackgroundColor: CmTheme.activeMuted,
   disabledForegroundColor: CmTheme.surfaceWhite,
   minimumSize: const Size(0, 44),
   padding: const EdgeInsets.symmetric(horizontal: 18),
@@ -112,9 +112,9 @@ ButtonStyle get _primaryButtonStyle => FilledButton.styleFrom(
 );
 
 ButtonStyle get _secondaryButtonStyle => OutlinedButton.styleFrom(
-  foregroundColor: CmTheme.navy,
-  backgroundColor: CmTheme.background,
-  side: const BorderSide(color: CmTheme.lineBorder),
+  foregroundColor: CmTheme.activeInk,
+  backgroundColor: CmTheme.activePage,
+  side: BorderSide(color: CmTheme.activeLine),
   minimumSize: const Size(0, 44),
   padding: const EdgeInsets.symmetric(horizontal: 18),
   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -127,18 +127,18 @@ InputDecoration _softFieldDecoration({String? hint, Widget? prefix}) {
     borderRadius: BorderRadius.circular(10),
     borderSide: BorderSide(color: c, width: w),
   );
-  final faint = CmTheme.lineBorder.withValues(alpha: 0.7);
+  final faint = CmTheme.activeLine.withValues(alpha: 0.7);
   return InputDecoration(
     isDense: true,
     filled: true,
-    fillColor: CmTheme.surfaceWhite,
+    fillColor: CmTheme.activeSurface,
     hintText: hint,
-    hintStyle: const TextStyle(color: CmTheme.slateText, fontSize: 14),
+    hintStyle: TextStyle(color: CmTheme.activeMuted, fontSize: 14),
     prefixIcon: prefix,
     contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
     border: border(faint),
     enabledBorder: border(faint),
-    focusedBorder: border(CmTheme.navy, 1.5),
+    focusedBorder: border(CmTheme.activeInk, 1.5),
   );
 }
 
@@ -171,8 +171,8 @@ Widget _groupedFilter({
   bool showGroupHeadings = true,
   bool soft = false,
 }) {
-  const hoverColor = CmTheme.background;
-  const selectedColor = CmTheme.lineBorder;
+  final hoverColor = CmTheme.pageBackground(context);
+  final selectedColor = CmTheme.hairline(context);
 
   Widget option(String? item, String label) {
     final selected = value == item;
@@ -187,8 +187,8 @@ Widget _groupedFilter({
           padding: const WidgetStatePropertyAll(
             EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           ),
-          foregroundColor: const WidgetStatePropertyAll(CmTheme.navy),
-          iconColor: const WidgetStatePropertyAll(CmTheme.navy),
+          foregroundColor: WidgetStatePropertyAll(CmTheme.primaryInk(context)),
+          iconColor: WidgetStatePropertyAll(CmTheme.primaryInk(context)),
           overlayColor: const WidgetStatePropertyAll(CmTheme.transparent),
           shape: WidgetStatePropertyAll(
             RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -228,7 +228,7 @@ Widget _groupedFilter({
     width: width,
     child: MenuAnchor(
       style: MenuStyle(
-        backgroundColor: const WidgetStatePropertyAll(CmTheme.surfaceWhite),
+        backgroundColor: WidgetStatePropertyAll(CmTheme.cardSurface(context)),
         surfaceTintColor: const WidgetStatePropertyAll(CmTheme.transparent),
         elevation: const WidgetStatePropertyAll(3),
         padding: const WidgetStatePropertyAll(
@@ -238,8 +238,8 @@ Widget _groupedFilter({
         maximumSize: WidgetStatePropertyAll(
           Size(menuWidth, MediaQuery.sizeOf(context).height * 0.55),
         ),
-        side: const WidgetStatePropertyAll(
-          BorderSide(color: CmTheme.lineBorder),
+        side: WidgetStatePropertyAll(
+          BorderSide(color: CmTheme.hairline(context)),
         ),
         shape: WidgetStatePropertyAll(
           RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -249,19 +249,19 @@ Widget _groupedFilter({
         if (includeAll) option(null, hint),
         for (var i = 0; i < visibleGroups.length; i++) ...[
           if (i > 0)
-            const Padding(
+            Padding(
               padding: EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              child: Divider(height: 1, color: CmTheme.lineBorder),
+              child: Divider(height: 1, color: CmTheme.hairline(context)),
             ),
           if (showGroupHeadings)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
               child: Text(
                 visibleGroups[i].key,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
-                  color: CmTheme.slateText,
+                  color: CmTheme.mutedInk(context),
                 ),
               ),
             ),
@@ -291,7 +291,7 @@ Widget _groupedFilter({
                     child: Text(
                       value ?? hint,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 14, color: CmTheme.navy),
+                      style: TextStyle(fontSize: 14, color: CmTheme.activeInk),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -300,7 +300,7 @@ Widget _groupedFilter({
                         ? Icons.keyboard_arrow_up
                         : Icons.keyboard_arrow_down,
                     size: 20,
-                    color: CmTheme.slateText,
+                    color: CmTheme.activeMuted,
                   ),
                 ],
               ),
@@ -447,7 +447,7 @@ class _SectionsScreenState extends State<SectionsScreen> {
         return Align(
           alignment: Alignment.centerRight,
           child: Material(
-            color: CmTheme.background,
+            color: CmTheme.activePage,
             child: SizedBox(
               width: width < 500 ? width : 460,
               height: double.infinity,
@@ -489,6 +489,7 @@ class _SectionsScreenState extends State<SectionsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context); // Refresh context-free styles on theme changes.
     return Scaffold(
       appBar: AppBar(title: const Text('Sections')),
       body: RefreshIndicator(
@@ -526,12 +527,12 @@ class _SectionsScreenState extends State<SectionsScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SizedBox(height: 8),
-        const Text(
+        Text(
           'Section catalog',
           style: TextStyle(
             fontSize: 30,
             fontWeight: FontWeight.w800,
-            color: CmTheme.navy,
+            color: CmTheme.activeInk,
             height: 1.1,
           ),
         ),
@@ -540,19 +541,19 @@ class _SectionsScreenState extends State<SectionsScreen> {
           spacing: 10,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            const Icon(
+            Icon(
               Icons.calendar_today_outlined,
               size: 15,
-              color: CmTheme.slateText,
+              color: CmTheme.activeMuted,
             ),
             Text(
               'School year ${_fSchoolYear ?? _currentSchoolYear()}',
-              style: const TextStyle(color: CmTheme.slateText, fontSize: 14),
+              style: TextStyle(color: CmTheme.activeMuted, fontSize: 14),
             ),
-            const Text('/', style: TextStyle(color: CmTheme.lineBorder)),
-            const Text(
+            Text('/', style: TextStyle(color: CmTheme.activeLine)),
+            Text(
               'College & Senior High School',
-              style: TextStyle(color: CmTheme.slateText, fontSize: 14),
+              style: TextStyle(color: CmTheme.activeMuted, fontSize: 14),
             ),
           ],
         ),
@@ -617,10 +618,10 @@ class _SectionsScreenState extends State<SectionsScreen> {
           key: ValueKey('$hint-$value'),
           initialValue: items.contains(value) ? value : null,
           isExpanded: true,
-          icon: const Icon(
+          icon: Icon(
             Icons.keyboard_arrow_down,
             size: 20,
-            color: CmTheme.slateText,
+            color: CmTheme.activeMuted,
           ),
           decoration: _softFieldDecoration(),
           items: [
@@ -639,7 +640,7 @@ class _SectionsScreenState extends State<SectionsScreen> {
         controller: _search,
         decoration: _softFieldDecoration(
           hint: 'Section or program...',
-          prefix: const Icon(Icons.search, size: 20, color: CmTheme.slateText),
+          prefix: Icon(Icons.search, size: 20, color: CmTheme.activeMuted),
         ),
       ),
     );
@@ -722,7 +723,7 @@ class _SectionsScreenState extends State<SectionsScreen> {
         icon: const Icon(Icons.close, size: 16),
         label: const Text('Reset'),
         style: TextButton.styleFrom(
-          foregroundColor: CmTheme.slateText,
+          foregroundColor: CmTheme.activeMuted,
           textStyle: const TextStyle(
             fontFamily: CmTheme.fontFamily,
             fontSize: 14,
@@ -739,15 +740,15 @@ class _SectionsScreenState extends State<SectionsScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
-          children: const [
-            Icon(Icons.tune, size: 18, color: CmTheme.navy),
+          children: [
+            Icon(Icons.tune, size: 18, color: CmTheme.activeInk),
             SizedBox(width: 8),
             Text(
               'Filter catalog',
               style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w700,
-                color: CmTheme.navy,
+                color: CmTheme.activeInk,
               ),
             ),
           ],
@@ -824,9 +825,9 @@ class _SectionsScreenState extends State<SectionsScreen> {
 
     return Container(
       decoration: BoxDecoration(
-        color: CmTheme.surfaceWhite,
+        color: CmTheme.activeSurface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: CmTheme.lineBorder),
+        border: Border.all(color: CmTheme.activeLine),
         boxShadow: [
           BoxShadow(
             color: CmTheme.panelShadow,
@@ -842,12 +843,12 @@ class _SectionsScreenState extends State<SectionsScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
             child: Row(
               children: [
-                const Text(
+                Text(
                   'All sections',
                   style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
-                    color: CmTheme.navy,
+                    color: CmTheme.activeInk,
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -857,15 +858,15 @@ class _SectionsScreenState extends State<SectionsScreen> {
                     vertical: 2,
                   ),
                   decoration: BoxDecoration(
-                    color: CmTheme.background,
+                    color: CmTheme.activePage,
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
                     '${rows.length}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
-                      color: CmTheme.slateText,
+                      color: CmTheme.activeMuted,
                     ),
                   ),
                 ),
@@ -876,26 +877,23 @@ class _SectionsScreenState extends State<SectionsScreen> {
                     size: 6,
                     color: _fSemester == _currentSemester()
                         ? CmTheme.emeraldSuccess
-                        : CmTheme.slateText,
+                        : CmTheme.activeMuted,
                   ),
                   const SizedBox(width: 6),
                   Text(
                     _fSemester == _currentSemester()
                         ? '${_semLabel(_fSemester!)} · Active'
                         : _semLabel(_fSemester!),
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: CmTheme.slateText,
-                    ),
+                    style: TextStyle(fontSize: 12, color: CmTheme.activeMuted),
                   ),
                 ],
               ],
             ),
           ),
-          const Divider(height: 1, color: CmTheme.lineBorder),
+          Divider(height: 1, color: CmTheme.activeLine),
           if (!compact) ...[
             _tableHeader(),
-            const Divider(height: 1, color: CmTheme.lineBorder),
+            Divider(height: 1, color: CmTheme.activeLine),
           ],
           if (_loading)
             const Padding(
@@ -924,7 +922,7 @@ class _SectionsScreenState extends State<SectionsScreen> {
       padding: const EdgeInsets.all(48),
       child: Column(
         children: [
-          Icon(icon, size: 44, color: CmTheme.slateText),
+          Icon(icon, size: 44, color: CmTheme.activeMuted),
           const SizedBox(height: 12),
           Text(text, textAlign: TextAlign.center),
           if (retry) ...[
@@ -943,10 +941,10 @@ class _SectionsScreenState extends State<SectionsScreen> {
   static const _flex = [3, 3, 2, 2, 2];
 
   Widget _tableHeader() {
-    const style = TextStyle(
+    final style = TextStyle(
       fontSize: 12.5,
       fontWeight: FontWeight.w600,
-      color: CmTheme.slateText,
+      color: CmTheme.activeMuted,
     );
     const labels = [
       'Section',
@@ -956,7 +954,7 @@ class _SectionsScreenState extends State<SectionsScreen> {
       'Semester',
     ];
     return Container(
-      color: CmTheme.background,
+      color: CmTheme.activePage,
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
       child: Row(
         children: [
@@ -1001,9 +999,9 @@ class _SectionsScreenState extends State<SectionsScreen> {
 
   Widget _row(_M s, bool alt) {
     final code = _s(s['program_code']);
-    const cell = TextStyle(fontSize: 14, color: CmTheme.slateText);
+    final cell = TextStyle(fontSize: 14, color: CmTheme.activeMuted);
     return Container(
-      color: alt ? CmTheme.background : CmTheme.surfaceWhite,
+      color: alt ? CmTheme.activePage : CmTheme.activeSurface,
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
       child: Row(
         children: [
@@ -1017,10 +1015,10 @@ class _SectionsScreenState extends State<SectionsScreen> {
                   child: Text(
                     _s(s['name']),
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 14.5,
                       fontWeight: FontWeight.w700,
-                      color: CmTheme.navy,
+                      color: CmTheme.activeInk,
                     ),
                   ),
                 ),
@@ -1033,7 +1031,10 @@ class _SectionsScreenState extends State<SectionsScreen> {
           ),
           Expanded(
             flex: _flex[2],
-            child: Text(_yearOf(s), style: cell.copyWith(color: CmTheme.navy)),
+            child: Text(
+              _yearOf(s),
+              style: cell.copyWith(color: CmTheme.activeInk),
+            ),
           ),
           Expanded(
             flex: _flex[3],
@@ -1052,8 +1053,8 @@ class _SectionsScreenState extends State<SectionsScreen> {
   Widget _cardRow(_M s) {
     final code = _s(s['program_code']);
     return Container(
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: CmTheme.lineBorder)),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: CmTheme.activeLine)),
       ),
       padding: const EdgeInsets.all(16),
       child: Row(
@@ -1066,19 +1067,16 @@ class _SectionsScreenState extends State<SectionsScreen> {
               children: [
                 Text(
                   _s(s['name']),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
-                    color: CmTheme.navy,
+                    color: CmTheme.activeInk,
                   ),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   '${_yearOf(s)} · ${_s(s['school_year'])} · ${_semLabel(_i(s['semester']))}',
-                  style: const TextStyle(
-                    fontSize: 13,
-                    color: CmTheme.slateText,
-                  ),
+                  style: TextStyle(fontSize: 13, color: CmTheme.activeMuted),
                 ),
               ],
             ),
@@ -1240,19 +1238,19 @@ class _AddSectionPanelState extends State<_AddSectionPanel> {
     required bool primary,
   }) {
     final enabled = onPressed != null;
-    final fg = primary ? CmTheme.navy : CmTheme.slateText;
+    final fg = primary ? CmTheme.activeInk : CmTheme.activeMuted;
     return Tooltip(
       message: tooltip,
       child: Material(
         color: primary
-            ? CmTheme.navy.withValues(alpha: enabled ? 0.08 : 0.04)
-            : CmTheme.background,
+            ? CmTheme.activeInk.withValues(alpha: enabled ? 0.08 : 0.04)
+            : CmTheme.activePage,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
           side: BorderSide(
             color: primary
-                ? CmTheme.navy.withValues(alpha: enabled ? 0.35 : 0.15)
-                : CmTheme.lineBorder,
+                ? CmTheme.activeInk.withValues(alpha: enabled ? 0.35 : 0.15)
+                : CmTheme.activeLine,
           ),
         ),
         child: InkWell(
@@ -1274,11 +1272,12 @@ class _AddSectionPanelState extends State<_AddSectionPanel> {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context); // Refresh context-free styles on theme changes.
     final shs = _isShs(_program);
     final names = _names;
     // Accent for the section-name preview. Change this one line to
     // recolor the chips / name (e.g. CmTheme.emeraldSuccess).
-    const accent = CmTheme.navy;
+    final accent = CmTheme.primaryInk(context);
 
     final canDecrease =
         !_saving && _availableNames.isNotEmpty && (_quantity ?? 0) > 1;
@@ -1300,27 +1299,27 @@ class _AddSectionPanelState extends State<_AddSectionPanel> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    Text(
                       'Add section',
                       style: TextStyle(
                         fontSize: 22,
                         fontWeight: FontWeight.w800,
-                        color: CmTheme.navy,
+                        color: CmTheme.primaryInk(context),
                       ),
                     ),
                     const SizedBox(height: 6),
                     Row(
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.calendar_today_outlined,
                           size: 15,
-                          color: CmTheme.slateText,
+                          color: CmTheme.mutedInk(context),
                         ),
                         const SizedBox(width: 8),
                         Text(
                           'School year $_schoolYear',
-                          style: const TextStyle(
-                            color: CmTheme.slateText,
+                          style: TextStyle(
+                            color: CmTheme.mutedInk(context),
                             fontSize: 14,
                           ),
                         ),
@@ -1337,7 +1336,7 @@ class _AddSectionPanelState extends State<_AddSectionPanel> {
             ],
           ),
         ),
-        const Divider(height: 1, color: CmTheme.lineBorder),
+        Divider(height: 1, color: CmTheme.hairline(context)),
 
         // ---------- form ----------
         Expanded(
@@ -1492,9 +1491,9 @@ class _AddSectionPanelState extends State<_AddSectionPanel> {
                                     LengthLimitingTextInputFormatter(2),
                                   ],
                                   textAlign: TextAlign.center,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontWeight: FontWeight.w800,
-                                    color: CmTheme.navy,
+                                    color: CmTheme.primaryInk(context),
                                   ),
                                   decoration: _fieldDecoration().copyWith(
                                     contentPadding: const EdgeInsets.symmetric(
@@ -1525,29 +1524,29 @@ class _AddSectionPanelState extends State<_AddSectionPanel> {
                   ],
                 ),
                 const SizedBox(height: 22),
-                const Divider(height: 1, color: CmTheme.lineBorder),
+                Divider(height: 1, color: CmTheme.hairline(context)),
                 const SizedBox(height: 18),
 
                 // ---------- section names preview ----------
                 Row(
                   children: [
-                    const Icon(Icons.layers_outlined, size: 18, color: accent),
+                    Icon(Icons.layers_outlined, size: 18, color: accent),
                     const SizedBox(width: 8),
                     Text(
                       names.length == 1 ? 'Section name' : 'Section names',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
-                        color: CmTheme.slateText,
+                        color: CmTheme.mutedInk(context),
                       ),
                     ),
                     const Spacer(),
                     Text(
                       '${names.length} section${names.length == 1 ? '' : 's'}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w500,
-                        color: CmTheme.slateText,
+                        color: CmTheme.mutedInk(context),
                       ),
                     ),
                   ],
@@ -1556,7 +1555,7 @@ class _AddSectionPanelState extends State<_AddSectionPanel> {
                 if (names.length == 1)
                   Text(
                     names.first,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 32,
                       fontWeight: FontWeight.w800,
                       color: accent,
@@ -1580,7 +1579,7 @@ class _AddSectionPanelState extends State<_AddSectionPanel> {
                           ),
                           child: Text(
                             name,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.w800,
                               color: accent,
@@ -1593,9 +1592,9 @@ class _AddSectionPanelState extends State<_AddSectionPanel> {
                 Text(
                   '${shs ? 'Senior High School' : 'College'} · '
                   '${_addYearLabel(_year)} · ${_semLabel(_semester)}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12.5,
-                    color: CmTheme.slateText,
+                    color: CmTheme.mutedInk(context),
                   ),
                 ),
                 if (!_canCreate) ...[
@@ -1620,7 +1619,7 @@ class _AddSectionPanelState extends State<_AddSectionPanel> {
         ),
 
         // ---------- footer ----------
-        const Divider(height: 1, color: CmTheme.lineBorder),
+        Divider(height: 1, color: CmTheme.hairline(context)),
         Padding(
           padding: const EdgeInsets.fromLTRB(24, 14, 24, 20),
           child: Row(

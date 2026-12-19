@@ -1001,8 +1001,7 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
         // - If two bubbles are both lightly shaded, treat as Double Shade.
         if (strongest.fillRatio >= 0.46 &&
             strongest.fillRatio < markedThreshold) {
-          final bothLightlyMarked =
-              second != null && second.fillRatio >= 0.46;
+          final bothLightlyMarked = second != null && second.fillRatio >= 0.46;
           answers.add(
             OMRAnswer(
               questionNumber: question.questionNumber,
@@ -1910,8 +1909,7 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
                               iconDisabledColor: CmTheme.mutedInk(modalContext),
                               decoration: _verificationInputDecoration(
                                 modalContext,
-                                hint:
-                                    'Choose student from section roster (LAST NAME, FIRST NAME)',
+                                hint: 'Choose student from section roster (LAST NAME, FIRST NAME)',
                                 prefixIcon: Icons.person_search_outlined,
                               ),
                               selectedItemBuilder: (context) =>
@@ -2227,7 +2225,7 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
                   // scanning when Double Shade or Can't Read items exist.
                   onConfirm:
                       ((_students.isNotEmpty || sectionLocked) &&
-                              matchedStudent == null)
+                          matchedStudent == null)
                       ? null
                       : () => _closeDialog(modalContext, true),
                 ),
@@ -2570,7 +2568,7 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
       barrierDismissible: false,
       builder: (dialogContext) {
         return Dialog(
-          backgroundColor: CmTheme.surfaceWhite,
+          backgroundColor: CmTheme.activeSurface,
           surfaceTintColor: CmTheme.transparent,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(24),
@@ -2608,7 +2606,7 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
                           size: 16,
                           color: needsReview
                               ? CmTheme.amberWarning
-                              : CmTheme.navy,
+                              : CmTheme.activeInk,
                         ),
                         const SizedBox(width: 6),
                         Flexible(
@@ -2620,10 +2618,10 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
                                 : (updatedExisting
                                       ? 'Score updated in Scorebook'
                                       : 'Saved to Scorebook'),
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12.5,
                               fontWeight: FontWeight.w700,
-                              color: CmTheme.navy,
+                              color: CmTheme.activeInk,
                             ),
                           ),
                         ),
@@ -2633,13 +2631,13 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
                   const SizedBox(height: 14),
 
                   // Header
-                  const Text(
+                  Text(
                     'Score Recorded',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 22,
                       fontWeight: FontWeight.w800,
-                      color: CmTheme.navy,
+                      color: CmTheme.activeInk,
                     ),
                   ),
                   const SizedBox(height: 4),
@@ -2648,10 +2646,10 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
                         ? '${_examTitle()} • $subjectDisplay'
                         : _examTitle(),
                     textAlign: TextAlign.center,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 13.5,
                       fontWeight: FontWeight.w500,
-                      color: CmTheme.slateText,
+                      color: CmTheme.activeMuted,
                     ),
                   ),
                   const SizedBox(height: 22),
@@ -2671,8 +2669,8 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
                         child: CustomPaint(
                           painter: _ScoreRingPainter(
                             progress: progress,
-                            trackColor: CmTheme.lineBorder,
-                            progressColor: CmTheme.navy,
+                            trackColor: CmTheme.activeLine,
+                            progressColor: CmTheme.activeInk,
                           ),
                           child: Center(
                             child: Column(
@@ -2680,19 +2678,19 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
                               children: [
                                 Text(
                                   '${_formatNum(score.earnedPoints)}/${_formatNum(score.totalPoints)}',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 26,
                                     fontWeight: FontWeight.w800,
-                                    color: CmTheme.navy,
+                                    color: CmTheme.activeInk,
                                   ),
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
                                   '${(progress * 100).round()}%',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 16,
                                     fontWeight: FontWeight.w700,
-                                    color: CmTheme.navy,
+                                    color: CmTheme.activeInk,
                                   ),
                                 ),
                               ],
@@ -2709,9 +2707,9 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
                     width: double.infinity,
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      color: CmTheme.background,
+                      color: CmTheme.activePage,
                       borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: CmTheme.lineBorder),
+                      border: Border.all(color: CmTheme.activeLine),
                     ),
                     child: Row(
                       children: [
@@ -2720,9 +2718,9 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
                           backgroundColor: CmTheme.navy.withValues(alpha: 0.1),
                           child: Text(
                             studentName.isNotEmpty ? studentName[0] : 'S',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontWeight: FontWeight.w800,
-                              color: CmTheme.navy,
+                              color: CmTheme.activeInk,
                             ),
                           ),
                         ),
@@ -2733,19 +2731,19 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
                             children: [
                               Text(
                                 studentName,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 14.5,
                                   fontWeight: FontWeight.w700,
-                                  color: CmTheme.navy,
+                                  color: CmTheme.activeInk,
                                 ),
                               ),
                               const SizedBox(height: 2),
                               Text(
                                 'ID: $studentNumber • Section: $sectionName',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 12.5,
                                   fontWeight: FontWeight.w500,
-                                  color: CmTheme.slateText,
+                                  color: CmTheme.activeMuted,
                                 ),
                               ),
                             ],
@@ -2761,29 +2759,29 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
                     width: double.infinity,
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      color: CmTheme.surfaceWhite,
+                      color: CmTheme.activeSurface,
                       borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: CmTheme.lineBorder),
+                      border: Border.all(color: CmTheme.activeLine),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
+                        Text(
                           'Part-by-Part Score Breakdown',
                           style: TextStyle(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w700,
-                            color: CmTheme.slateText,
+                            color: CmTheme.activeMuted,
                           ),
                         ),
                         const SizedBox(height: 10),
                         for (var i = 0; i < score.sections.length; i++) ...[
                           if (i > 0)
-                            const Padding(
+                            Padding(
                               padding: EdgeInsets.symmetric(vertical: 6),
                               child: Divider(
                                 height: 1,
-                                color: CmTheme.lineBorder,
+                                color: CmTheme.activeLine,
                               ),
                             ),
                           Row(
@@ -2791,16 +2789,16 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
                               Icon(
                                 _sectionIcon(score.sections[i].sectionType),
                                 size: 17,
-                                color: CmTheme.navy,
+                                color: CmTheme.activeInk,
                               ),
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
                                   score.sections[i].sectionName,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 13.5,
                                     fontWeight: FontWeight.w600,
-                                    color: CmTheme.navy,
+                                    color: CmTheme.activeInk,
                                   ),
                                 ),
                               ),
@@ -2817,10 +2815,10 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
                                 ),
                                 child: Text(
                                   '${_formatNum(score.sections[i].earnedPoints)} / ${_formatNum(score.sections[i].totalPoints)}',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 12.5,
                                     fontWeight: FontWeight.w700,
-                                    color: CmTheme.navy,
+                                    color: CmTheme.activeInk,
                                   ),
                                 ),
                               ),
@@ -2864,8 +2862,8 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
                     child: OutlinedButton.icon(
                       onPressed: () => _closeDialog(dialogContext, 'scan_next'),
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: CmTheme.navy,
-                        side: const BorderSide(color: CmTheme.navy, width: 1.3),
+                        foregroundColor: CmTheme.activeInk,
+                        side: BorderSide(color: CmTheme.activeInk, width: 1.3),
                         padding: const EdgeInsets.symmetric(vertical: 15),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),
@@ -3282,8 +3280,7 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
           answer.answer == 'OCR Pending' &&
           currentVal.isEmpty;
 
-      final bool isLowConfidence =
-          isDoubleShade || isLightShade || isCantRead;
+      final bool isLowConfidence = isDoubleShade || isLightShade || isCantRead;
 
       final bool isHighConfidence =
           (wasOverridden &&
@@ -3891,6 +3888,7 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context); // Refresh context-free styles on theme changes.
     if (widget.isInline) {
       return PopScope(
         canPop: !_isRunningAction && _phase == _ScanPhase.ready,
@@ -3902,20 +3900,20 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
     }
 
     return Scaffold(
-      backgroundColor: CmTheme.background,
+      backgroundColor: CmTheme.pageBackground(context),
       appBar: AppBar(
         automaticallyImplyLeading: !widget.autoProcessOnStart,
-        backgroundColor: CmTheme.surfaceWhite,
-        foregroundColor: CmTheme.navy,
+        backgroundColor: CmTheme.cardSurface(context),
+        foregroundColor: CmTheme.primaryInk(context),
         elevation: 0,
         surfaceTintColor: CmTheme.transparent,
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+            Text(
               'Answer Sheet Scanner',
               style: TextStyle(
-                color: CmTheme.navy,
+                color: CmTheme.primaryInk(context),
                 fontWeight: FontWeight.w700,
                 fontSize: 17,
               ),
@@ -3923,8 +3921,8 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
             if (_examTitle().isNotEmpty)
               Text(
                 _examTitle(),
-                style: const TextStyle(
-                  color: CmTheme.slateText,
+                style: TextStyle(
+                  color: CmTheme.mutedInk(context),
                   fontSize: 12,
                   fontWeight: FontWeight.w500,
                 ),
@@ -3933,7 +3931,7 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
         ),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(1),
-          child: Container(height: 1, color: CmTheme.lineBorder),
+          child: Container(height: 1, color: CmTheme.hairline(context)),
         ),
       ),
       body: LayoutBuilder(
@@ -3973,9 +3971,9 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
         Container(
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
-            color: CmTheme.surfaceWhite,
+            color: CmTheme.activeSurface,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: CmTheme.lineBorder),
+            border: Border.all(color: CmTheme.activeLine),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -3986,12 +3984,12 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
                     width: 40,
                     height: 40,
                     decoration: BoxDecoration(
-                      color: CmTheme.navy.withValues(alpha: 0.08),
+                      color: CmTheme.activeInk.withValues(alpha: 0.08),
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.image_outlined,
-                      color: CmTheme.navy,
+                      color: CmTheme.activeInk,
                       size: 22,
                     ),
                   ),
@@ -4000,20 +3998,20 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
+                        Text(
                           'Selected Answer Sheet',
                           style: TextStyle(
                             fontSize: 17,
                             fontWeight: FontWeight.w700,
-                            color: CmTheme.navy,
+                            color: CmTheme.activeInk,
                           ),
                         ),
                         const SizedBox(height: 2),
                         Text(
                           _fileName ?? 'Answer Sheet Image',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 13,
-                            color: CmTheme.slateText,
+                            color: CmTheme.activeMuted,
                           ),
                         ),
                       ],
@@ -4029,13 +4027,13 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
                         color: CmTheme.emeraldSuccess.withValues(alpha: 0.14),
                         borderRadius: BorderRadius.circular(999),
                       ),
-                      child: const Row(
+                      child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(
                             Icons.check_circle,
                             size: 15,
-                            color: CmTheme.navy,
+                            color: CmTheme.activeInk,
                           ),
                           SizedBox(width: 5),
                           Text(
@@ -4043,7 +4041,7 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
-                              color: CmTheme.navy,
+                              color: CmTheme.activeInk,
                             ),
                           ),
                         ],
@@ -4094,9 +4092,9 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
         vertical: widget.isInline ? 14 : 48,
       ),
       decoration: BoxDecoration(
-        color: CmTheme.surfaceWhite,
+        color: CmTheme.activeSurface,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: CmTheme.lineBorder, width: 1.5),
+        border: Border.all(color: CmTheme.activeLine, width: 1.5),
         boxShadow: [
           BoxShadow(
             color: CmTheme.scanCardShadow,
@@ -4112,32 +4110,32 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
             width: widget.isInline ? 44 : 76,
             height: widget.isInline ? 44 : 76,
             decoration: BoxDecoration(
-              color: CmTheme.navy.withValues(alpha: 0.08),
+              color: CmTheme.activeInk.withValues(alpha: 0.08),
               borderRadius: BorderRadius.circular(20),
             ),
             child: Icon(
               Icons.upload_file_outlined,
               size: widget.isInline ? 26 : 38,
-              color: CmTheme.navy,
+              color: CmTheme.activeInk,
             ),
           ),
           SizedBox(height: widget.isInline ? 6 : 20),
-          const Text(
+          Text(
             'Upload an Answer Sheet Image',
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 22,
               fontWeight: FontWeight.w800,
-              color: CmTheme.navy,
+              color: CmTheme.activeInk,
             ),
           ),
           const SizedBox(height: 8),
-          const Text(
+          Text(
             'Select a JPG, JPEG, or PNG answer sheet scan. CheckMate will automatically detect the four corner registration markers, align perspective, and read bubble answers.',
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 14,
-              color: CmTheme.slateText,
+              color: CmTheme.activeMuted,
               height: 1.45,
             ),
           ),
@@ -4174,8 +4172,8 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
                       ? () => _runScannerAction(_openCameraCapture)
                       : null,
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: CmTheme.navy,
-                    side: const BorderSide(color: CmTheme.navy, width: 1.2),
+                    foregroundColor: CmTheme.activeInk,
+                    side: BorderSide(color: CmTheme.activeInk, width: 1.2),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 20,
                       vertical: 16,
@@ -4208,8 +4206,8 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
       width: double.infinity,
       height: 460,
       decoration: BoxDecoration(
-        color: CmTheme.background,
-        border: Border.all(color: CmTheme.lineBorder),
+        color: CmTheme.activePage,
+        border: Border.all(color: CmTheme.activeLine),
         borderRadius: BorderRadius.circular(14),
       ),
       child: ClipRRect(
@@ -4248,18 +4246,18 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
       margin: const EdgeInsets.only(bottom: 20),
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: CmTheme.surfaceWhite,
+        color: CmTheme.activeSurface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: CmTheme.lineBorder),
+        border: Border.all(color: CmTheme.activeLine),
       ),
       child: Row(
         children: [
-          const SizedBox(
+          SizedBox(
             width: 24,
             height: 24,
             child: CircularProgressIndicator(
               strokeWidth: 2.5,
-              color: CmTheme.navy,
+              color: CmTheme.activeInk,
             ),
           ),
           const SizedBox(width: 16),
@@ -4268,9 +4266,9 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
               _isSavingScore
                   ? 'Saving verified student score to My Subjects scorebook...'
                   : 'Detecting registration markers, correcting perspective, and analyzing OMR bubbles...',
-              style: const TextStyle(
+              style: TextStyle(
                 fontWeight: FontWeight.w600,
-                color: CmTheme.navy,
+                color: CmTheme.activeInk,
               ),
             ),
           ),
@@ -4299,19 +4297,19 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
         'Your detected answers are still available. '
             'You can retry verification or select another answer sheet.',
         Icons.edit_note,
-        CmTheme.navy,
+        CmTheme.activeInk,
       ),
       _ScanPhase.verifying => (
         'Verify Detected Answers',
         'Review the answers and student details before recording the score.',
         Icons.edit_note,
-        CmTheme.navy,
+        CmTheme.activeInk,
       ),
       _ScanPhase.saving => (
         'Saving verified student score...',
         'Please wait while CheckMate saves the score to My Subjects.',
         Icons.check_circle_outline,
-        CmTheme.navy,
+        CmTheme.activeInk,
       ),
       _ScanPhase.recorded => (
         'Sheet Scored',
@@ -4329,7 +4327,7 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
         },
         'Please wait while CheckMate processes your answer sheet.',
         Icons.document_scanner_outlined,
-        CmTheme.navy,
+        CmTheme.activeInk,
       ),
     };
     final canRecoverVerification =
@@ -4345,8 +4343,8 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
             dimension: insideScannerCard ? 30 : 48,
             child: CircularProgressIndicator(
               strokeWidth: insideScannerCard ? 3 : 4,
-              color: CmTheme.navy,
-              backgroundColor: insideScannerCard ? CmTheme.lineBorder : null,
+              color: CmTheme.activeInk,
+              backgroundColor: insideScannerCard ? CmTheme.activeLine : null,
             ),
           )
         else if (!insideScannerCard)
@@ -4359,7 +4357,7 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
           style: TextStyle(
             fontSize: insideScannerCard ? 16 : 20,
             fontWeight: FontWeight.w700,
-            color: CmTheme.navy,
+            color: CmTheme.activeInk,
           ),
         ),
         SizedBox(height: insideScannerCard ? 4 : 8),
@@ -4368,7 +4366,7 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
           textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: insideScannerCard ? 12 : 14,
-            color: CmTheme.slateText,
+            color: CmTheme.activeMuted,
             height: insideScannerCard ? 1.35 : 1.5,
           ),
         ),
@@ -4377,17 +4375,17 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
           if (insideScannerCard)
             ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 330),
-              child: const LinearProgressIndicator(
+              child: LinearProgressIndicator(
                 minHeight: 4,
                 borderRadius: BorderRadius.all(Radius.circular(4)),
-                color: CmTheme.navy,
-                backgroundColor: CmTheme.lineBorder,
+                color: CmTheme.activeInk,
+                backgroundColor: CmTheme.activeLine,
               ),
             )
           else
-            const LinearProgressIndicator(
-              color: CmTheme.navy,
-              backgroundColor: CmTheme.lineBorder,
+            LinearProgressIndicator(
+              color: CmTheme.activeInk,
+              backgroundColor: CmTheme.activeLine,
             ),
           if (insideScannerCard && fileName != null && fileName.isNotEmpty) ...[
             const SizedBox(height: 4),
@@ -4396,7 +4394,7 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
               textAlign: TextAlign.center,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 11, color: CmTheme.slateText),
+              style: TextStyle(fontSize: 11, color: CmTheme.activeMuted),
             ),
           ],
         ],
@@ -4419,9 +4417,9 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
           width: double.infinity,
           padding: EdgeInsets.all(widget.isInline ? 16 : 32),
           decoration: BoxDecoration(
-            color: CmTheme.surfaceWhite,
+            color: CmTheme.activeSurface,
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: CmTheme.lineBorder),
+            border: Border.all(color: CmTheme.activeLine),
           ),
           child: content,
         ),
@@ -4473,9 +4471,9 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
     final chooseImage = OutlinedButton.icon(
       style: insideScannerCard
           ? OutlinedButton.styleFrom(
-              backgroundColor: CmTheme.surfaceWhite,
-              foregroundColor: CmTheme.navy,
-              side: const BorderSide(color: CmTheme.lineBorder),
+              backgroundColor: CmTheme.activeSurface,
+              foregroundColor: CmTheme.activeInk,
+              side: BorderSide(color: CmTheme.activeLine),
               minimumSize: const Size(0, 36),
               padding: buttonPadding,
               shape: buttonShape,
@@ -4555,9 +4553,9 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: CmTheme.surfaceWhite,
+        color: CmTheme.activeSurface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: CmTheme.lineBorder),
+        border: Border.all(color: CmTheme.activeLine),
       ),
       child: Row(
         children: [
@@ -4568,15 +4566,15 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
               color: CmTheme.emeraldSuccess.withValues(alpha: 0.14),
               borderRadius: BorderRadius.circular(10),
             ),
-            child: const Icon(Icons.check_circle_outline, color: CmTheme.navy),
+            child: Icon(Icons.check_circle_outline, color: CmTheme.activeInk),
           ),
           const SizedBox(width: 12),
           Expanded(
             child: Text(
               'OMR complete: ${result.answeredQuestions} of ${result.detectedQuestions} questions answered.',
-              style: const TextStyle(
+              style: TextStyle(
                 fontWeight: FontWeight.w600,
-                color: CmTheme.navy,
+                color: CmTheme.activeInk,
               ),
             ),
           ),
@@ -4590,26 +4588,26 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: CmTheme.surfaceWhite,
+        color: CmTheme.activeSurface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: CmTheme.lineBorder),
+        border: Border.all(color: CmTheme.activeLine),
       ),
       child: Row(
         children: [
           Container(
             width: 64,
             height: 64,
-            decoration: const BoxDecoration(
-              color: CmTheme.lineBorder,
+            decoration: BoxDecoration(
+              color: CmTheme.activeLine,
               shape: BoxShape.circle,
             ),
             alignment: Alignment.center,
             child: Text(
               '${result.percentage.round()}%',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w800,
-                color: CmTheme.navy,
+                color: CmTheme.activeInk,
               ),
             ),
           ),
@@ -4622,10 +4620,10 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
                   children: [
                     Text(
                       '${_formatNum(result.earnedPoints)} / ${_formatNum(result.totalPoints)} pts',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 22,
                         fontWeight: FontWeight.w800,
-                        color: CmTheme.navy,
+                        color: CmTheme.activeInk,
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -4647,10 +4645,10 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
                               : (_lastUpdatedExisting
                                     ? 'Updated in Scorebook'
                                     : 'Saved to Scorebook'),
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
-                            color: CmTheme.navy,
+                            color: CmTheme.activeInk,
                           ),
                         ),
                       ),
@@ -4659,19 +4657,16 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
                 const SizedBox(height: 4),
                 Text(
                   '${result.correctAnswers} correct • ${result.answeredQuestions} answered • ${result.totalQuestions} total',
-                  style: const TextStyle(
-                    fontSize: 13,
-                    color: CmTheme.slateText,
-                  ),
+                  style: TextStyle(fontSize: 13, color: CmTheme.activeMuted),
                 ),
                 if (rec != null) ...[
                   const SizedBox(height: 4),
                   Text(
                     'Student: ${rec['name']} (${rec['student_number']}) • Section: ${rec['section']}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w600,
-                      color: CmTheme.navy,
+                      color: CmTheme.activeInk,
                     ),
                   ),
                 ],
@@ -4702,16 +4697,16 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: CmTheme.surfaceWhite,
+        color: CmTheme.activeSurface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: CmTheme.lineBorder),
+        border: Border.all(color: CmTheme.activeLine),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             children: [
-              Icon(Icons.crop_free, size: 19, color: CmTheme.navy),
+              Icon(Icons.crop_free, size: 19, color: CmTheme.activeInk),
               SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -4719,7 +4714,7 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
                   style: TextStyle(
                     fontWeight: FontWeight.w700,
                     fontSize: 15,
-                    color: CmTheme.navy,
+                    color: CmTheme.activeInk,
                   ),
                 ),
               ),
@@ -4728,7 +4723,7 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
-                  color: CmTheme.slateText,
+                  color: CmTheme.activeMuted,
                 ),
               ),
             ],
@@ -4746,9 +4741,9 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
                     vertical: 10,
                   ),
                   decoration: BoxDecoration(
-                    color: CmTheme.background,
+                    color: CmTheme.activePage,
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: CmTheme.lineBorder),
+                    border: Border.all(color: CmTheme.activeLine),
                   ),
                   child: Row(
                     children: [
@@ -4767,17 +4762,17 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
                           children: [
                             Text(
                               _markerName(idx),
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 12.5,
                                 fontWeight: FontWeight.w700,
-                                color: CmTheme.navy,
+                                color: CmTheme.activeInk,
                               ),
                             ),
                             Text(
                               '(${markers[idx].x.toStringAsFixed(1)}, ${markers[idx].y.toStringAsFixed(1)}) • $estMarkerPx×${estMarkerPx}px',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 11.5,
-                                color: CmTheme.slateText,
+                                color: CmTheme.activeMuted,
                               ),
                             ),
                           ],
@@ -4820,9 +4815,9 @@ class _AnswerSheetUploadScreenState extends State<AnswerSheetUploadScreen> {
         OutlinedButton.icon(
           onPressed: _canStartAction ? _chooseAnother : null,
           style: OutlinedButton.styleFrom(
-            foregroundColor: CmTheme.navy,
-            side: const BorderSide(color: CmTheme.slateText),
-            backgroundColor: CmTheme.surfaceWhite,
+            foregroundColor: CmTheme.activeInk,
+            side: BorderSide(color: CmTheme.activeMuted),
+            backgroundColor: CmTheme.activeSurface,
             padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(14),
@@ -4911,6 +4906,7 @@ class _BubbleOptionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context); // Refresh context-free styles on theme changes.
     final surface = CmTheme.cardSurface(context);
     final neutralInk = CmTheme.primaryInk(context);
     final (fill, stroke, ink, weight, status) = switch ((

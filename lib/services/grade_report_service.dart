@@ -255,36 +255,6 @@ class GradeReportService {
           );
         }
       }
-      final unknown = _maps(book['assessments'])
-          .where((a) => a['grading_period'] == null)
-          .toList();
-      if (unknown.isNotEmpty) {
-        doc.addPage(
-          pw.MultiPage(
-            pageFormat: PdfPageFormat.a4.landscape,
-            build: (_) => [
-              heading('Historical Assessments — Needs Classification'),
-              pw.TableHelper.fromTextArray(
-                headers: [
-                  'Student No.',
-                  'Name',
-                  for (final a in unknown)
-                    '${a['title']} / ${a['total_points']}',
-                ],
-                data: [
-                  for (final s in students)
-                    [
-                      '${s['student_number']}',
-                      _name(s),
-                      for (final a in unknown) _scoreText(_cell(s, a['id'])),
-                    ],
-                ],
-                cellStyle: const pw.TextStyle(fontSize: 7),
-              ),
-            ],
-          ),
-        );
-      }
     }
     return doc.save();
   }
@@ -491,40 +461,6 @@ class GradeReportService {
       );
       row.add(_XCell(grading['interim_contribution'] ?? 'INC'));
       summary.rows.add(row);
-    }
-    // Keep unclassified historical scores in the exported workbook too.
-    final unknown = _maps(book['assessments'])
-        .where((a) => a['grading_period'] == null)
-        .toList();
-    if (unknown.isNotEmpty) {
-      final sh = _GradeSheet('Needs Classification');
-      sh.rows.add([
-        for (final h in [
-          'Student No.',
-          'Student Name',
-          'Assessment ID',
-          'Assessment',
-          'Score',
-          'Maximum',
-          'Status',
-        ])
-          _XCell(h, style: 1),
-      ]);
-      for (final s in people) {
-        for (final a in unknown) {
-          final c = _cell(s, a['id']);
-          sh.rows.add([
-            _XCell('${s['student_number']}'),
-            _XCell(_name(s)),
-            _XCell(a['id']),
-            _XCell(a['title']),
-            _XCell(c['score']),
-            _XCell(c['max_score']),
-            _XCell(c['status']),
-          ]);
-        }
-      }
-      sheets.add(sh);
     }
     return _workbook(sheets);
   }

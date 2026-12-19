@@ -116,15 +116,14 @@ class _Tk {
   factory _Tk.of(BuildContext context) =>
       _Tk._(Theme.of(context).brightness == Brightness.dark);
 
-  Color get bg => dark ? CmTheme.navy : CmTheme.background;
-  Color get surface => dark ? CmTheme.navy : CmTheme.surfaceWhite;
-  Color get border => CmTheme.lineBorder;
+  Color get bg => dark ? CmTheme.backgroundDark : CmTheme.background;
+  Color get surface => dark ? CmTheme.surfaceDark : CmTheme.surfaceWhite;
+  Color get border => dark ? CmTheme.hairlineDividerDark : CmTheme.lineBorder;
   Color get text => dark ? CmTheme.background : CmTheme.navy;
-  Color get muted => dark ? CmTheme.lineBorder : CmTheme.slateText;
+  Color get muted => dark ? CmTheme.textSecondaryDark : CmTheme.slateText;
 
   /// Deep navy for the sidebar / top bar.
   Color get navy => CmTheme.navy;
-
   Color get emerald => CmTheme.emeraldSuccess;
   Color get amber => CmTheme.amberWarning;
   Color get shadow => dark ? CmTheme.darkPanelShadow : CmTheme.panelShadow;
@@ -633,12 +632,7 @@ class _Sidebar extends StatelessWidget {
     final toggle = collapsible
         ? IconButton(
             tooltip: collapsed ? 'Expand sidebar' : 'Collapse sidebar',
-            icon: Icon(
-              collapsed
-                  ? Icons.keyboard_double_arrow_right
-                  : Icons.keyboard_double_arrow_left,
-              color: CmTheme.mutedOnNavy,
-            ),
+            icon: Icon(Icons.menu, color: CmTheme.mutedOnNavy),
             onPressed: onToggle,
           )
         : null;
@@ -940,10 +934,7 @@ class _DesktopTopBar extends StatelessWidget {
             builder: (context, collapsed, _) {
               return IconButton(
                 tooltip: collapsed ? 'Expand sidebar' : 'Collapse sidebar',
-                icon: Icon(
-                  collapsed ? Icons.chevron_right : Icons.chevron_left,
-                  color: tk.muted,
-                ),
+                icon: Icon(Icons.menu, color: tk.muted),
                 onPressed: () => _sidebarCollapsed.value = !collapsed,
               );
             },
@@ -1338,13 +1329,13 @@ class _ModuleCard extends StatelessWidget {
       label: 'Open ${page.label}',
       excludeSemantics: true,
       child: Material(
-        color: CmTheme.surfaceWhite,
+        color: CmTheme.cardSurface(context),
         surfaceTintColor: CmTheme.transparent,
         elevation: 2,
         shadowColor: CmTheme.moduleCardShadow,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(10),
-          side: const BorderSide(color: CmTheme.lineBorder),
+          side: BorderSide(color: CmTheme.hairline(context)),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -1359,10 +1350,14 @@ class _ModuleCard extends StatelessWidget {
                     width: 40,
                     height: 40,
                     decoration: BoxDecoration(
-                      color: CmTheme.background,
+                      color: CmTheme.pageBackground(context),
                       borderRadius: BorderRadius.circular(11),
                     ),
-                    child: Icon(page.icon, color: CmTheme.navy, size: 22),
+                    child: Icon(
+                      page.icon,
+                      color: CmTheme.primaryInk(context),
+                      size: 22,
+                    ),
                   ),
                   const SizedBox(width: 14),
                   Expanded(
@@ -1370,11 +1365,11 @@ class _ModuleCard extends StatelessWidget {
                       page.label,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 16,
                         height: 1.2,
                         fontWeight: FontWeight.w400,
-                        color: CmTheme.navy,
+                        color: CmTheme.primaryInk(context),
                       ),
                     ),
                   ),

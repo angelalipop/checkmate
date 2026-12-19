@@ -15,6 +15,7 @@ import 'login_screen.dart' show LoginScreen;
 import 'my_subjects_screen.dart';
 import 'students_screen.dart';
 import 'teacher_analytics_panel.dart';
+import 'teacher_profile_hub.dart';
 
 typedef JsonMap = Map<String, dynamic>;
 
@@ -318,6 +319,7 @@ class _ModuleShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context); // Refresh context-free styles on theme changes.
     final isExams = page == TeacherPage.exams;
     final title = page == TeacherPage.scans
         ? 'Answer Sheet Scanner'
@@ -386,6 +388,7 @@ class _TeacherShellState extends State<TeacherShell> {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context); // Refresh context-free styles on theme changes.
     return LayoutBuilder(
       builder: (context, constraints) {
         final w = constraints.maxWidth;
@@ -395,7 +398,7 @@ class _TeacherShellState extends State<TeacherShell> {
 
         if (w >= _kDesktop) {
           return Scaffold(
-            backgroundColor: CmTheme.background,
+            backgroundColor: CmTheme.activePage,
             body: Row(
               children: [
                 ValueListenableBuilder<bool>(
@@ -438,7 +441,7 @@ class _TeacherShellState extends State<TeacherShell> {
           children: [
             Positioned.fill(
               child: Scaffold(
-                backgroundColor: CmTheme.background,
+                backgroundColor: CmTheme.activePage,
                 body: Column(
                   children: [
                     _MobileTopBar(
@@ -450,7 +453,7 @@ class _TeacherShellState extends State<TeacherShell> {
                 ),
                 bottomNavigationBar: isMobile
                     ? NavigationBar(
-                        backgroundColor: CmTheme.surfaceWhite,
+                        backgroundColor: CmTheme.activeSurface,
                         indicatorColor: _Pal.sidebar.withValues(alpha: 0.10),
                         selectedIndex: bottomIndex == -1 ? 4 : bottomIndex,
                         onDestinationSelected: (i) {
@@ -463,16 +466,16 @@ class _TeacherShellState extends State<TeacherShell> {
                         destinations: [
                           for (final p in _bottomPages)
                             NavigationDestination(
-                              icon: Icon(p.icon, color: CmTheme.slateText),
+                              icon: Icon(p.icon, color: CmTheme.activeMuted),
                               selectedIcon: Icon(p.icon, color: _Pal.sidebar),
                               label: p == TeacherPage.dashboard
                                   ? 'Home'
                                   : p.label,
                             ),
-                          const NavigationDestination(
+                          NavigationDestination(
                             icon: Icon(
                               Icons.more_horiz,
-                              color: CmTheme.slateText,
+                              color: CmTheme.activeMuted,
                             ),
                             selectedIcon: Icon(
                               Icons.more_horiz,
@@ -566,6 +569,7 @@ class _MobileTopBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context); // Refresh context-free styles on theme changes.
     return Material(
       color: _Pal.sidebar,
       child: SafeArea(
@@ -636,6 +640,7 @@ class _Sidebar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context); // Refresh context-free styles on theme changes.
     return Container(
       color: _Pal.sidebar,
       child: LayoutBuilder(
@@ -664,15 +669,7 @@ class _Sidebar extends StatelessWidget {
                   ),
                 ),
                 Divider(color: _Pal.divider, height: 20),
-                _userCard(context, showLabels),
-                const SizedBox(height: 4),
-                _SidebarItem(
-                  icon: Icons.logout,
-                  label: 'Log out',
-                  active: false,
-                  showLabel: showLabels,
-                  onTap: onLogout,
-                ),
+                Builder(builder: (anchor) => _userCard(anchor, showLabels)),
               ],
             ),
           );
@@ -702,7 +699,26 @@ class _Sidebar extends StatelessWidget {
       hoverColor: _Pal.sidebarActive,
       highlightColor: _Pal.sidebarActive,
       splashColor: _Pal.sidebarActive,
-      onTap: () => _soon(context, 'Profile'),
+      onTap: () async {
+        final navigator = Navigator.of(context);
+        final origin = ModalRoute.of(context);
+        final choice = await showTeacherMenu(context, userName, email);
+        if (!context.mounted || choice == null) return;
+        if (choice == TeacherMenuAction.logout) {
+          onLogout();
+          return;
+        }
+        onClose?.call();
+        final home = await navigator.push<bool>(
+          MaterialPageRoute<bool>(
+            builder: (_) =>
+                TeacherProfileHub(name: userName, email: email, start: choice),
+          ),
+        );
+        if (home == true && navigator.mounted && origin?.isCurrent == true) {
+          onSelect(TeacherPage.dashboard);
+        }
+      },
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
         child: Row(
@@ -740,6 +756,7 @@ class _Sidebar extends StatelessWidget {
                   ],
                 ),
               ),
+              const Icon(Icons.unfold_more, size: 18, color: _Pal.sidebarFg),
             ],
           ],
         ),
@@ -758,12 +775,7 @@ class _Sidebar extends StatelessWidget {
     final toggle = collapsible
         ? IconButton(
             tooltip: collapsed ? 'Expand sidebar' : 'Collapse sidebar',
-            icon: Icon(
-              collapsed
-                  ? Icons.keyboard_double_arrow_right
-                  : Icons.keyboard_double_arrow_left,
-              color: _Pal.sidebarFg,
-            ),
+            icon: Icon(Icons.menu, color: _Pal.sidebarFg),
             onPressed: onToggle,
           )
         : null;
@@ -871,6 +883,7 @@ class _SidebarItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context); // Refresh context-free styles on theme changes.
     final item = Material(
       color: active ? _Pal.sidebarActive : CmTheme.transparent,
       borderRadius: BorderRadius.circular(10),
@@ -1203,6 +1216,13 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
         error: _error,
         onRetry: _loadData,
         exams: _exams,
+        examsToScan: _exams
+            .where((exam) {
+              return exam.status == 'Published' &&
+                  exam.requiresScan &&
+                  (_analyticsByExam[exam.id]?.pendingScanCount ?? 0) > 0;
+            })
+            .toList(growable: false),
         metrics: metrics,
         analytics: TeacherAnalyticsPanel(
           classes: _analyticsClasses,
@@ -1220,6 +1240,7 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context); // Refresh context-free styles on theme changes.
     return TeacherShell(
       current: _page,
       onSelect: _select,
@@ -1238,12 +1259,13 @@ class _DesktopTopBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context); // Refresh context-free styles on theme changes.
     return Container(
       height: 64,
       padding: const EdgeInsets.symmetric(horizontal: 16),
-      decoration: const BoxDecoration(
-        color: CmTheme.surfaceWhite,
-        border: Border(bottom: BorderSide(color: CmTheme.lineBorder)),
+      decoration: BoxDecoration(
+        color: CmTheme.cardSurface(context),
+        border: Border(bottom: BorderSide(color: CmTheme.hairline(context))),
       ),
       child: Row(
         children: [
@@ -1252,10 +1274,7 @@ class _DesktopTopBar extends StatelessWidget {
             builder: (context, collapsed, _) {
               return IconButton(
                 tooltip: collapsed ? 'Expand sidebar' : 'Collapse sidebar',
-                icon: Icon(
-                  collapsed ? Icons.chevron_right : Icons.chevron_left,
-                  color: CmTheme.slateText,
-                ),
+                icon: Icon(Icons.menu, color: CmTheme.activeMuted),
                 onPressed: () => _sidebarCollapsed.value = !collapsed,
               );
             },
@@ -1269,7 +1288,7 @@ class _DesktopTopBar extends StatelessWidget {
                   Theme.of(context).textTheme.titleLarge?.copyWith(
                     fontFamily: CmTheme.fontFamily,
                     fontWeight: FontWeight.w700,
-                    color: CmTheme.navy,
+                    color: CmTheme.primaryInk(context),
                   ),
             ),
           ),
@@ -1287,6 +1306,7 @@ class _NotificationBell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context); // Refresh context-free styles on theme changes.
     return IconButton(
       tooltip: 'Notifications',
       onPressed: () => _soon(context, 'Notifications'),
@@ -1295,7 +1315,7 @@ class _NotificationBell extends StatelessWidget {
         children: [
           Icon(
             Icons.notifications_none,
-            color: onDark ? _Pal.sidebarFg : CmTheme.navy,
+            color: onDark ? _Pal.sidebarFg : CmTheme.primaryInk(context),
           ),
           Positioned(
             right: -1,
@@ -1307,7 +1327,7 @@ class _NotificationBell extends StatelessWidget {
                 color: _Pal.notifDot,
                 shape: BoxShape.circle,
                 border: Border.all(
-                  color: onDark ? _Pal.sidebar : CmTheme.surfaceWhite,
+                  color: onDark ? _Pal.sidebar : CmTheme.cardSurface(context),
                   width: 1.5,
                 ),
               ),
@@ -1325,26 +1345,27 @@ class _PlaceholderPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context); // Refresh context-free styles on theme changes.
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(page.icon, size: 56, color: CmTheme.slateText),
+            Icon(page.icon, size: 56, color: CmTheme.mutedInk(context)),
             const SizedBox(height: 16),
             Text(
               page.label,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 22,
                 fontWeight: FontWeight.w700,
-                color: CmTheme.navy,
+                color: CmTheme.primaryInk(context),
               ),
             ),
             const SizedBox(height: 8),
-            const Text(
+            Text(
               'This section is not built yet.',
-              style: TextStyle(color: CmTheme.slateText),
+              style: TextStyle(color: CmTheme.mutedInk(context)),
             ),
           ],
         ),
@@ -1362,6 +1383,7 @@ class _DashboardContent extends StatelessWidget {
     required this.error,
     required this.onRetry,
     required this.exams,
+    required this.examsToScan,
     required this.metrics,
     required this.analytics,
   });
@@ -1373,6 +1395,7 @@ class _DashboardContent extends StatelessWidget {
   final String? error;
   final VoidCallback onRetry;
   final List<_ExamInfo> exams;
+  final List<_ExamInfo> examsToScan;
   final _DashboardMetrics metrics;
   final Widget analytics;
 
@@ -1407,6 +1430,7 @@ class _DashboardContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context); // Refresh context-free styles on theme changes.
     return LayoutBuilder(
       builder: (context, constraints) {
         final pad = constraints.maxWidth >= _kTablet ? 32.0 : 16.0;
@@ -1424,16 +1448,16 @@ class _DashboardContent extends StatelessWidget {
                     children: [
                       Text(
                         'Welcome Back, $teacherName',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 26,
                           fontWeight: FontWeight.w700,
-                          color: CmTheme.navy,
+                          color: CmTheme.activeInk,
                         ),
                       ),
                       const SizedBox(height: 4),
                       Text(
                         _today(),
-                        style: const TextStyle(color: CmTheme.slateText),
+                        style: TextStyle(color: CmTheme.activeMuted),
                       ),
                       const SizedBox(height: 24),
                       if (loading)
@@ -1449,17 +1473,20 @@ class _DashboardContent extends StatelessWidget {
                         _reviewAndAnalytics(context),
                         const SizedBox(height: 32),
                         _sectionHeader(
-                          'Recent Examinations',
+                          'Exams Awaiting Scanning',
                           'View all',
                           () => onNavigate(TeacherPage.exams),
                         ),
                         const SizedBox(height: 12),
-                        if (exams.isEmpty)
-                          const _EmptyPanel('No examinations yet.')
+                        if (examsToScan.isEmpty)
+                          const _EmptyPanel('No exams need scanning.')
                         else if (w >= 720)
-                          _ExamTable(exams: exams, onOpenExam: onOpenExam)
+                          _ExamTable(exams: examsToScan, onOpenExam: onOpenExam)
                         else
-                          _ExamCards(exams: exams, onOpenExam: onOpenExam),
+                          _ExamCards(
+                            exams: examsToScan,
+                            onOpenExam: onOpenExam,
+                          ),
                         const SizedBox(height: 16),
                       ],
                     ],
@@ -1493,7 +1520,7 @@ class _DashboardContent extends StatelessWidget {
             : 'Pending scan or verification',
         color: metrics.idReviewPapers > 0 || metrics.omrReviewPapers > 0
             ? CmTheme.amberWarning
-            : CmTheme.slateText,
+            : CmTheme.activeMuted,
       ),
       _StatCard(
         icon: Icons.check_circle_outline,
@@ -1543,10 +1570,10 @@ class _DashboardContent extends StatelessWidget {
         Expanded(
           child: Text(
             title,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 19,
               fontWeight: FontWeight.w700,
-              color: CmTheme.navy,
+              color: CmTheme.activeInk,
             ),
           ),
         ),
@@ -1555,8 +1582,8 @@ class _DashboardContent extends StatelessWidget {
             onPressed: onTap,
             child: Text(
               action,
-              style: const TextStyle(
-                color: CmTheme.navy,
+              style: TextStyle(
+                color: CmTheme.activeInk,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -1585,12 +1612,13 @@ class _Panel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context); // Refresh context-free styles on theme changes.
     return Container(
       padding: EdgeInsets.all(padding),
       decoration: BoxDecoration(
-        color: CmTheme.surfaceWhite,
+        color: CmTheme.cardSurface(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: borderColor ?? CmTheme.lineBorder),
+        border: Border.all(color: borderColor ?? CmTheme.hairline(context)),
       ),
       child: child,
     );
@@ -1603,15 +1631,16 @@ class _StatCard extends StatelessWidget {
     required this.value,
     required this.label,
     required this.note,
-    this.color = CmTheme.navy,
+    this.color,
   });
 
   final IconData icon;
   final String value, label, note;
-  final Color color;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
+    final color = this.color ?? CmTheme.primaryInk(context);
     return _Panel(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1622,27 +1651,27 @@ class _StatCard extends StatelessWidget {
               children: [
                 Text(
                   value,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 32,
                     fontWeight: FontWeight.w700,
-                    color: CmTheme.navy,
+                    color: CmTheme.primaryInk(context),
                     height: 1.1,
                   ),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   label,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontWeight: FontWeight.w600,
-                    color: CmTheme.navy,
+                    color: CmTheme.primaryInk(context),
                   ),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   note,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
-                    color: CmTheme.slateText,
+                    color: CmTheme.mutedInk(context),
                   ),
                 ),
               ],
@@ -1671,16 +1700,19 @@ class _ReviewQueueCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context); // Refresh context-free styles on theme changes.
     final total = metrics.totalForReview;
     final needsReview =
         metrics.idReviewPapers > 0 || metrics.omrReviewPapers > 0;
-    final reviewColor = needsReview ? CmTheme.amberWarning : CmTheme.slateText;
+    final reviewColor = needsReview
+        ? CmTheme.amberWarning
+        : CmTheme.mutedInk(context);
     final headline = total == 1
         ? '1 answer sheet needs verification or scanning'
         : '$total answer sheets need verification or scanning';
 
     return _Panel(
-      borderColor: needsReview ? reviewColor : CmTheme.lineBorder,
+      borderColor: needsReview ? reviewColor : CmTheme.hairline(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1688,28 +1720,28 @@ class _ReviewQueueCard extends StatelessWidget {
             children: [
               Icon(Icons.rate_review_outlined, color: reviewColor),
               const SizedBox(width: 8),
-              const Text(
+              Text(
                 'Review Queue',
                 style: TextStyle(
                   fontSize: 17,
                   fontWeight: FontWeight.w700,
-                  color: CmTheme.navy,
+                  color: CmTheme.primaryInk(context),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 4),
-          const Text(
+          Text(
             'Live verification & scanning queue across active exams',
-            style: TextStyle(fontSize: 12, color: CmTheme.slateText),
+            style: TextStyle(fontSize: 12, color: CmTheme.mutedInk(context)),
           ),
           const SizedBox(height: 12),
           Text(
             headline,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w600,
-              color: CmTheme.navy,
+              color: CmTheme.primaryInk(context),
             ),
           ),
           const SizedBox(height: 16),
@@ -1770,11 +1802,12 @@ class _ReviewRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context); // Refresh context-free styles on theme changes.
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Row(
         children: [
-          Icon(icon, size: 20, color: CmTheme.slateText),
+          Icon(icon, size: 20, color: CmTheme.mutedInk(context)),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -1782,16 +1815,16 @@ class _ReviewRow extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontWeight: FontWeight.w600,
-                    color: CmTheme.navy,
+                    color: CmTheme.primaryInk(context),
                   ),
                 ),
                 Text(
                   engine,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
-                    color: CmTheme.slateText,
+                    color: CmTheme.mutedInk(context),
                   ),
                 ),
               ],
@@ -1799,9 +1832,9 @@ class _ReviewRow extends StatelessWidget {
           ),
           Text(
             '$count ${count == 1 ? 'paper' : 'papers'}',
-            style: const TextStyle(
+            style: TextStyle(
               fontWeight: FontWeight.w700,
-              color: CmTheme.navy,
+              color: CmTheme.primaryInk(context),
             ),
           ),
         ],
@@ -1823,18 +1856,19 @@ class _StatusChip extends StatelessWidget {
       case 'Needs Review':
         return CmTheme.amberWarning;
       default:
-        return CmTheme.slateText;
+        return CmTheme.activeMuted;
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context); // Refresh context-free styles on theme changes.
     final c = _color;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: c == CmTheme.slateText
-            ? CmTheme.background
+        color: c == CmTheme.mutedInk(context)
+            ? CmTheme.pageBackground(context)
             : c.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(20),
       ),
@@ -1854,7 +1888,9 @@ class _StatusChip extends StatelessWidget {
               fontWeight: FontWeight.w700,
               color: status == 'Published'
                   ? CmTheme.emeraldSuccess
-                  : (c == CmTheme.slateText ? CmTheme.slateText : CmTheme.navy),
+                  : (c == CmTheme.mutedInk(context)
+                        ? CmTheme.mutedInk(context)
+                        : CmTheme.primaryInk(context)),
             ),
           ),
         ],
@@ -1868,19 +1904,20 @@ class _ExamTable extends StatelessWidget {
   final List<_ExamInfo> exams;
   final ValueChanged<int?> onOpenExam;
 
-  static const _head = TextStyle(
+  static TextStyle get _head => TextStyle(
     fontSize: 12,
     fontWeight: FontWeight.w700,
-    color: CmTheme.slateText,
+    color: CmTheme.activeMuted,
   );
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context); // Refresh context-free styles on theme changes.
     return _Panel(
       padding: 8,
       child: Column(
         children: [
-          const Padding(
+          Padding(
             padding: EdgeInsets.symmetric(horizontal: 12, vertical: 12),
             child: Row(
               children: [
@@ -1894,7 +1931,7 @@ class _ExamTable extends StatelessWidget {
             ),
           ),
           for (final e in exams) ...[
-            const Divider(height: 1, color: CmTheme.lineBorder),
+            Divider(height: 1, color: CmTheme.hairline(context)),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
               child: Row(
@@ -1903,9 +1940,9 @@ class _ExamTable extends StatelessWidget {
                     flex: 4,
                     child: Text(
                       e.title,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontWeight: FontWeight.w600,
-                        color: CmTheme.navy,
+                        color: CmTheme.primaryInk(context),
                       ),
                     ),
                   ),
@@ -1925,8 +1962,8 @@ class _ExamTable extends StatelessWidget {
                       onPressed: () => onOpenExam(e.id),
                       child: Text(
                         e.status == 'Needs Review' ? 'Review' : 'Open',
-                        style: const TextStyle(
-                          color: CmTheme.navy,
+                        style: TextStyle(
+                          color: CmTheme.primaryInk(context),
                           fontWeight: FontWeight.w700,
                         ),
                       ),
@@ -1949,6 +1986,7 @@ class _ExamCards extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context); // Refresh context-free styles on theme changes.
     return Column(
       children: [
         for (final e in exams)
@@ -1963,10 +2001,10 @@ class _ExamCards extends StatelessWidget {
                       Expanded(
                         child: Text(
                           e.title,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w700,
-                            color: CmTheme.navy,
+                            color: CmTheme.primaryInk(context),
                           ),
                         ),
                       ),
@@ -1976,9 +2014,9 @@ class _ExamCards extends StatelessWidget {
                   const SizedBox(height: 6),
                   Text(
                     '${e.code}  |  ${e.date}  |  ${e.students} students',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 13,
-                      color: CmTheme.slateText,
+                      color: CmTheme.mutedInk(context),
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -1988,8 +2026,8 @@ class _ExamCards extends StatelessWidget {
                     child: OutlinedButton(
                       onPressed: () => onOpenExam(e.id),
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: CmTheme.navy,
-                        side: const BorderSide(color: CmTheme.lineBorder),
+                        foregroundColor: CmTheme.primaryInk(context),
+                        side: BorderSide(color: CmTheme.hairline(context)),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
                         ),
@@ -2016,6 +2054,7 @@ class _ErrorPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context); // Refresh context-free styles on theme changes.
     return _Panel(
       child: Column(
         children: [
@@ -2024,7 +2063,7 @@ class _ErrorPanel extends StatelessWidget {
           Text(
             message,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: CmTheme.navy),
+            style: TextStyle(color: CmTheme.primaryInk(context)),
           ),
           const SizedBox(height: 12),
           FilledButton(
@@ -2044,16 +2083,16 @@ class _EmptyPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context); // Refresh context-free styles on theme changes.
     return _Panel(
       child: SizedBox(
         width: double.infinity,
         child: Text(
           message,
           textAlign: TextAlign.center,
-          style: const TextStyle(color: CmTheme.slateText),
+          style: TextStyle(color: CmTheme.mutedInk(context)),
         ),
       ),
     );
   }
 }
-// END OF FILE

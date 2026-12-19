@@ -1075,10 +1075,7 @@ class _ImportStudentsScreenState extends State<ImportStudentsScreen> {
               if (dupes.length > preview.length)
                 Text(
                   '…and ${dupes.length - preview.length} more',
-                  style: const TextStyle(
-                    fontSize: 13,
-                    color: CmTheme.slateText,
-                  ),
+                  style: TextStyle(fontSize: 13, color: CmTheme.activeMuted),
                 ),
             ],
           ),
@@ -1106,7 +1103,7 @@ class _ImportStudentsScreenState extends State<ImportStudentsScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         shape: _dialogShape,
-        backgroundColor: CmTheme.surfaceWhite,
+        backgroundColor: CmTheme.activeSurface,
         surfaceTintColor: CmTheme.transparent,
         title: const Text(
           'Confirm import',
@@ -1122,7 +1119,7 @@ class _ImportStudentsScreenState extends State<ImportStudentsScreen> {
                 Text(
                   'This will add ${plan.studentsToAdd} '
                   'student${plan.studentsToAdd == 1 ? '' : 's'}.',
-                  style: const TextStyle(color: CmTheme.slateText),
+                  style: TextStyle(color: CmTheme.activeMuted),
                 ),
                 const SizedBox(height: 12),
                 for (final s in plan.sections.where((s) => s.toAdd.isNotEmpty))
@@ -1130,17 +1127,17 @@ class _ImportStudentsScreenState extends State<ImportStudentsScreen> {
                     margin: const EdgeInsets.only(bottom: 8),
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: CmTheme.surfaceWhite,
+                      color: CmTheme.activeSurface,
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: CmTheme.lineBorder),
+                      border: Border.all(color: CmTheme.activeLine),
                     ),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.menu_book_outlined,
                           size: 18,
-                          color: CmTheme.slateText,
+                          color: CmTheme.activeMuted,
                         ),
                         const SizedBox(width: 10),
                         Expanded(
@@ -1149,18 +1146,18 @@ class _ImportStudentsScreenState extends State<ImportStudentsScreen> {
                             children: [
                               Text(
                                 '$subjectName — ${s.section}',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w600,
-                                  color: CmTheme.navy,
+                                  color: CmTheme.activeInk,
                                 ),
                               ),
                               Text(
                                 '${s.toAdd.length} student'
                                 '${s.toAdd.length == 1 ? '' : 's'}',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 13,
-                                  color: CmTheme.slateText,
+                                  color: CmTheme.activeMuted,
                                 ),
                               ),
                             ],
@@ -1172,10 +1169,7 @@ class _ImportStudentsScreenState extends State<ImportStudentsScreen> {
                 Center(
                   child: Text(
                     '$_semester • $_schoolYear',
-                    style: const TextStyle(
-                      fontSize: 13,
-                      color: CmTheme.slateText,
-                    ),
+                    style: TextStyle(fontSize: 13, color: CmTheme.activeMuted),
                   ),
                 ),
                 if (skippedRows > 0) ...[
@@ -1183,7 +1177,7 @@ class _ImportStudentsScreenState extends State<ImportStudentsScreen> {
                   Text(
                     '$skippedRows row${skippedRows == 1 ? '' : 's'} with '
                     'problems will be skipped.',
-                    style: const TextStyle(fontSize: 13, color: CmTheme.navy),
+                    style: TextStyle(fontSize: 13, color: CmTheme.activeInk),
                   ),
                 ],
               ],
@@ -1193,7 +1187,7 @@ class _ImportStudentsScreenState extends State<ImportStudentsScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            style: TextButton.styleFrom(foregroundColor: CmTheme.navy),
+            style: TextButton.styleFrom(foregroundColor: CmTheme.activeInk),
             child: const Text('Cancel'),
           ),
           FilledButton(
@@ -1246,10 +1240,11 @@ class _ImportStudentsScreenState extends State<ImportStudentsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context); // Refresh context-free styles on theme changes.
     return PopScope(
       canPop: _stage != _Stage.importing,
       child: Scaffold(
-        backgroundColor: CmTheme.background,
+        backgroundColor: CmTheme.pageBackground(context),
         appBar: AppBar(
           title: const Text('Import Students'),
           automaticallyImplyLeading: _stage != _Stage.importing,
@@ -1344,23 +1339,20 @@ class _ImportStudentsScreenState extends State<ImportStudentsScreen> {
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: CmTheme.surfaceWhite,
+              color: CmTheme.activeSurface,
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: CmTheme.lineBorder),
+              border: Border.all(color: CmTheme.activeLine),
             ),
             child: Row(
               children: [
-                const Icon(Icons.class_outlined, color: CmTheme.slateText),
+                Icon(Icons.class_outlined, color: CmTheme.activeMuted),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     'Adding students to ${widget.initialSection}. Each '
                     'student goes to the section in the file’s Section '
                     'column, which must be assigned to you.',
-                    style: const TextStyle(
-                      color: CmTheme.slateText,
-                      fontSize: 13,
-                    ),
+                    style: TextStyle(color: CmTheme.activeMuted, fontSize: 13),
                   ),
                 ),
               ],
@@ -1371,10 +1363,10 @@ class _ImportStudentsScreenState extends State<ImportStudentsScreen> {
         Card(
           elevation: 1,
           shadowColor: CmTheme.importCardShadow,
-          color: CmTheme.surfaceWhite,
+          color: CmTheme.activeSurface,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(20),
-            side: const BorderSide(color: CmTheme.lineBorder),
+            side: BorderSide(color: CmTheme.activeLine),
           ),
           child: Padding(
             padding: const EdgeInsets.all(20),
@@ -1386,13 +1378,13 @@ class _ImportStudentsScreenState extends State<ImportStudentsScreen> {
                     width: 58,
                     height: 58,
                     decoration: BoxDecoration(
-                      color: CmTheme.background,
+                      color: CmTheme.activePage,
                       borderRadius: BorderRadius.circular(16),
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.upload_file_outlined,
                       size: 28,
-                      color: CmTheme.navy,
+                      color: CmTheme.activeInk,
                     ),
                   ),
                 ),
@@ -1403,13 +1395,13 @@ class _ImportStudentsScreenState extends State<ImportStudentsScreen> {
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 6),
-                const Text(
+                Text(
                   'Use your current student list (containing student number, '
                   'full name with surname first, section, and subject) saved '
                   'as an .xlsx file named "Section and Full Subject Name"—or '
                   'simply use the provided Excel template.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: CmTheme.slateText),
+                  style: TextStyle(color: CmTheme.activeMuted),
                 ),
                 const SizedBox(height: 14),
                 _formatPreview(),
@@ -1437,8 +1429,8 @@ class _ImportStudentsScreenState extends State<ImportStudentsScreen> {
                   child: OutlinedButton.icon(
                     onPressed: _busy ? null : _downloadTemplate,
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: CmTheme.navy,
-                      side: const BorderSide(color: CmTheme.lineBorder),
+                      foregroundColor: CmTheme.activeInk,
+                      side: BorderSide(color: CmTheme.activeLine),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
@@ -1472,16 +1464,16 @@ class _ImportStudentsScreenState extends State<ImportStudentsScreen> {
           color: head
               ? CmTheme.navy
               : fill
-              ? CmTheme.lineBorder
-              : CmTheme.surfaceWhite,
-          border: Border.all(color: CmTheme.lineBorder),
+              ? CmTheme.activeLine
+              : CmTheme.activeSurface,
+          border: Border.all(color: CmTheme.activeLine),
         ),
         child: Text(
           t,
           style: TextStyle(
             fontSize: 12,
             fontWeight: head ? FontWeight.w700 : FontWeight.w400,
-            color: head ? CmTheme.surfaceWhite : CmTheme.navy,
+            color: head ? CmTheme.surfaceWhite : CmTheme.activeInk,
           ),
         ),
       ),
@@ -1520,7 +1512,7 @@ class _ImportStudentsScreenState extends State<ImportStudentsScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: CmTheme.surfaceWhite,
+        color: CmTheme.activeSurface,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: CmTheme.redDanger),
       ),
@@ -1581,10 +1573,10 @@ class _ImportStudentsScreenState extends State<ImportStudentsScreen> {
         Card(
           elevation: 1,
           shadowColor: CmTheme.importCardShadow,
-          color: CmTheme.surfaceWhite,
+          color: CmTheme.activeSurface,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(20),
-            side: const BorderSide(color: CmTheme.lineBorder),
+            side: BorderSide(color: CmTheme.activeLine),
           ),
           child: Padding(
             padding: const EdgeInsets.all(20),
@@ -1593,9 +1585,9 @@ class _ImportStudentsScreenState extends State<ImportStudentsScreen> {
               children: [
                 Row(
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.description_outlined,
-                      color: CmTheme.slateText,
+                      color: CmTheme.activeMuted,
                       size: 20,
                     ),
                     const SizedBox(width: 8),
@@ -1603,7 +1595,7 @@ class _ImportStudentsScreenState extends State<ImportStudentsScreen> {
                       child: Text(
                         _fileName ?? '',
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: CmTheme.slateText),
+                        style: TextStyle(color: CmTheme.activeMuted),
                       ),
                     ),
                     TextButton(
@@ -1616,21 +1608,21 @@ class _ImportStudentsScreenState extends State<ImportStudentsScreen> {
                 Text(
                   '${parsed.rows.length} student'
                   '${parsed.rows.length == 1 ? '' : 's'} found',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 22,
                     fontWeight: FontWeight.w700,
-                    color: CmTheme.navy,
+                    color: CmTheme.activeInk,
                   ),
                 ),
                 Text(
                   '${sections.length} section'
                   '${sections.length == 1 ? '' : 's'} detected',
-                  style: const TextStyle(color: CmTheme.slateText),
+                  style: TextStyle(color: CmTheme.activeMuted),
                 ),
                 const SizedBox(height: 10),
                 _fileSubjectRow(parsed.subject),
                 const SizedBox(height: 14),
-                const Divider(height: 1, color: CmTheme.lineBorder),
+                Divider(height: 1, color: CmTheme.activeLine),
                 const SizedBox(height: 10),
                 for (final e in sections.entries)
                   Padding(
@@ -1655,7 +1647,7 @@ class _ImportStudentsScreenState extends State<ImportStudentsScreen> {
                         Text(
                           '${e.value.length} student'
                           '${e.value.length == 1 ? '' : 's'}',
-                          style: const TextStyle(color: CmTheme.slateText),
+                          style: TextStyle(color: CmTheme.activeMuted),
                         ),
                       ],
                     ),
@@ -1685,11 +1677,11 @@ class _ImportStudentsScreenState extends State<ImportStudentsScreen> {
           ? 'No subject found in the file.'
           : 'Subject: ${_catalogLabel(current)}';
       icon = current == null ? Icons.info_outline : Icons.check_circle_outline;
-      color = current == null ? CmTheme.slateText : CmTheme.emeraldSuccess;
+      color = current == null ? CmTheme.activeMuted : CmTheme.emeraldSuccess;
     } else if (_matchingSubject) {
       text = 'Subject: $fileSubject (checking Academic Management…)';
       icon = Icons.hourglass_empty;
-      color = CmTheme.slateText;
+      color = CmTheme.activeMuted;
     } else if (_subjectNotFound != null) {
       text = 'Subject "$fileSubject" was not found in Academic Management.';
       icon = Icons.warning_amber_rounded;
@@ -1712,9 +1704,9 @@ class _ImportStudentsScreenState extends State<ImportStudentsScreen> {
             style: TextStyle(
               fontWeight: FontWeight.w600,
               fontSize: 14,
-              color: color == CmTheme.slateText
-                  ? CmTheme.slateText
-                  : CmTheme.navy,
+              color: color == CmTheme.activeMuted
+                  ? CmTheme.activeMuted
+                  : CmTheme.activeInk,
             ),
           ),
         ),
@@ -1727,7 +1719,7 @@ class _ImportStudentsScreenState extends State<ImportStudentsScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: CmTheme.background,
+        color: CmTheme.activePage,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: CmTheme.amberWarning),
       ),
@@ -1745,9 +1737,9 @@ class _ImportStudentsScreenState extends State<ImportStudentsScreen> {
                 child: Text(
                   '${issues.length} row${issues.length == 1 ? '' : 's'} '
                   'will be skipped',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontWeight: FontWeight.w700,
-                    color: CmTheme.navy,
+                    color: CmTheme.activeInk,
                   ),
                 ),
               ),
@@ -1759,19 +1751,19 @@ class _ImportStudentsScreenState extends State<ImportStudentsScreen> {
               padding: const EdgeInsets.only(bottom: 4),
               child: Text(
                 'Row ${i.rowNumber}: ${i.message}',
-                style: const TextStyle(fontSize: 13, color: CmTheme.navy),
+                style: TextStyle(fontSize: 13, color: CmTheme.activeInk),
               ),
             ),
           if (issues.length > shown.length)
             Text(
               '…and ${issues.length - shown.length} more',
-              style: const TextStyle(fontSize: 13, color: CmTheme.navy),
+              style: TextStyle(fontSize: 13, color: CmTheme.activeInk),
             ),
           const SizedBox(height: 6),
-          const Text(
+          Text(
             'Fix these rows in Excel and re-upload, or continue to import '
             'only the valid rows.',
-            style: TextStyle(fontSize: 12, color: CmTheme.navy),
+            style: TextStyle(fontSize: 12, color: CmTheme.activeInk),
           ),
         ],
       ),
@@ -1780,24 +1772,24 @@ class _ImportStudentsScreenState extends State<ImportStudentsScreen> {
 
   InputDecoration _dec(String label, IconData icon) => InputDecoration(
     labelText: label,
-    prefixIcon: Icon(icon, color: CmTheme.slateText),
+    prefixIcon: Icon(icon, color: CmTheme.activeMuted),
     filled: true,
-    fillColor: CmTheme.background,
+    fillColor: CmTheme.activePage,
     border: OutlineInputBorder(
       borderRadius: BorderRadius.circular(12),
-      borderSide: const BorderSide(color: CmTheme.lineBorder),
+      borderSide: BorderSide(color: CmTheme.activeLine),
     ),
     enabledBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(12),
-      borderSide: const BorderSide(color: CmTheme.lineBorder),
+      borderSide: BorderSide(color: CmTheme.activeLine),
     ),
     disabledBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(12),
-      borderSide: const BorderSide(color: CmTheme.lineBorder),
+      borderSide: BorderSide(color: CmTheme.activeLine),
     ),
     focusedBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(12),
-      borderSide: const BorderSide(color: CmTheme.navy, width: 1.5),
+      borderSide: BorderSide(color: CmTheme.activeInk, width: 1.5),
     ),
   );
 
@@ -1811,7 +1803,7 @@ class _ImportStudentsScreenState extends State<ImportStudentsScreen> {
       child: Text(
         value,
         overflow: TextOverflow.ellipsis,
-        style: const TextStyle(fontSize: 16, color: CmTheme.navy),
+        style: TextStyle(fontSize: 16, color: CmTheme.activeInk),
       ),
     );
   }
@@ -1822,10 +1814,10 @@ class _ImportStudentsScreenState extends State<ImportStudentsScreen> {
     return Card(
       elevation: 1,
       shadowColor: CmTheme.importCardShadow,
-      color: CmTheme.surfaceWhite,
+      color: CmTheme.activeSurface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
-        side: const BorderSide(color: CmTheme.lineBorder),
+        side: BorderSide(color: CmTheme.activeLine),
       ),
       child: Padding(
         padding: const EdgeInsets.all(20),
@@ -1837,9 +1829,9 @@ class _ImportStudentsScreenState extends State<ImportStudentsScreen> {
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 4),
-            const Text(
+            Text(
               'Review these details. They will apply to all imported students.',
-              style: TextStyle(color: CmTheme.slateText, fontSize: 13),
+              style: TextStyle(color: CmTheme.activeMuted, fontSize: 13),
             ),
             const SizedBox(height: 16),
             if (_lookupError != null) ...[
@@ -1850,7 +1842,7 @@ class _ImportStudentsScreenState extends State<ImportStudentsScreen> {
               const SizedBox(height: 12),
             ],
             if (_loadingSubjects) ...[
-              const LinearProgressIndicator(color: CmTheme.navy),
+              LinearProgressIndicator(color: CmTheme.activeInk),
               const SizedBox(height: 12),
             ],
             if (options.length <= 1 && _selectedSubject != null)
@@ -1925,9 +1917,9 @@ class _ImportStudentsScreenState extends State<ImportStudentsScreen> {
   Widget _buildReviewBar() {
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
-      decoration: const BoxDecoration(
-        color: CmTheme.surfaceWhite,
-        border: Border(top: BorderSide(color: CmTheme.lineBorder)),
+      decoration: BoxDecoration(
+        color: CmTheme.activeSurface,
+        border: Border(top: BorderSide(color: CmTheme.activeLine)),
       ),
       child: SafeArea(
         top: false,
@@ -1939,8 +1931,8 @@ class _ImportStudentsScreenState extends State<ImportStudentsScreen> {
                 child: OutlinedButton(
                   onPressed: _busy ? null : () => Navigator.pop(context),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: CmTheme.navy,
-                    side: const BorderSide(color: CmTheme.lineBorder),
+                    foregroundColor: CmTheme.activeInk,
+                    side: BorderSide(color: CmTheme.activeLine),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
@@ -1998,28 +1990,28 @@ class _ImportStudentsScreenState extends State<ImportStudentsScreen> {
         Card(
           elevation: 1,
           shadowColor: CmTheme.importCardShadow,
-          color: CmTheme.surfaceWhite,
+          color: CmTheme.activeSurface,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(20),
-            side: const BorderSide(color: CmTheme.lineBorder),
+            side: BorderSide(color: CmTheme.activeLine),
           ),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(32, 28, 32, 28),
             child: Column(
               children: [
-                const Text(
+                Text(
                   'Importing students…',
                   style: TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.w700,
-                    color: CmTheme.navy,
+                    color: CmTheme.activeInk,
                   ),
                 ),
                 const SizedBox(height: 6),
                 Text(
                   'Adding $_total student${_total == 1 ? '' : 's'} '
                   'to $_classCount class${_classCount == 1 ? '' : 'es'}.',
-                  style: const TextStyle(color: CmTheme.slateText),
+                  style: TextStyle(color: CmTheme.activeMuted),
                 ),
                 const SizedBox(height: 22),
                 ClipRRect(
@@ -2027,22 +2019,22 @@ class _ImportStudentsScreenState extends State<ImportStudentsScreen> {
                   child: LinearProgressIndicator(
                     value: value,
                     minHeight: 10,
-                    color: CmTheme.slateText,
-                    backgroundColor: CmTheme.lineBorder,
+                    color: CmTheme.activeMuted,
+                    backgroundColor: CmTheme.activeLine,
                   ),
                 ),
                 const SizedBox(height: 12),
                 Text(
                   '$percent%',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontWeight: FontWeight.w600,
-                    color: CmTheme.navy,
+                    color: CmTheme.activeInk,
                   ),
                 ),
                 const SizedBox(height: 8),
-                const Text(
+                Text(
                   'Please keep this screen open.',
-                  style: TextStyle(color: CmTheme.slateText, fontSize: 13),
+                  style: TextStyle(color: CmTheme.activeMuted, fontSize: 13),
                 ),
               ],
             ),
@@ -2070,10 +2062,10 @@ class _ImportStudentsScreenState extends State<ImportStudentsScreen> {
         Card(
           elevation: 1,
           shadowColor: CmTheme.importCardShadow,
-          color: CmTheme.surfaceWhite,
+          color: CmTheme.activeSurface,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(20),
-            side: const BorderSide(color: CmTheme.lineBorder),
+            side: BorderSide(color: CmTheme.activeLine),
           ),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(32, 32, 32, 32),
@@ -2085,7 +2077,7 @@ class _ImportStudentsScreenState extends State<ImportStudentsScreen> {
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: allFailed
-                        ? CmTheme.surfaceWhite
+                        ? CmTheme.activeSurface
                         : accent.withValues(alpha: 0.14),
                   ),
                   child: Icon(
@@ -2106,10 +2098,10 @@ class _ImportStudentsScreenState extends State<ImportStudentsScreen> {
                       ? 'Import complete'
                       : 'Import finished with some errors',
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 22,
                     fontWeight: FontWeight.w700,
-                    color: CmTheme.navy,
+                    color: CmTheme.activeInk,
                   ),
                 ),
                 const SizedBox(height: 6),
@@ -2117,7 +2109,7 @@ class _ImportStudentsScreenState extends State<ImportStudentsScreen> {
                   '${r.studentsAdded} student${r.studentsAdded == 1 ? '' : 's'} '
                   'added across $_classCount class${_classCount == 1 ? '' : 'es'}.',
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: CmTheme.slateText),
+                  style: TextStyle(color: CmTheme.activeMuted),
                 ),
                 if (failed.isNotEmpty) ...[
                   const SizedBox(height: 20),
@@ -2125,7 +2117,7 @@ class _ImportStudentsScreenState extends State<ImportStudentsScreen> {
                     width: double.infinity,
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: CmTheme.surfaceWhite,
+                      color: CmTheme.activeSurface,
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(color: CmTheme.redDanger),
                     ),
@@ -2202,9 +2194,10 @@ class _StepIndicator extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context); // Refresh context-free styles on theme changes.
     return Container(
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: CmTheme.lineBorder)),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: CmTheme.hairline(context))),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       child: Center(
@@ -2215,7 +2208,7 @@ class _StepIndicator extends StatelessWidget {
               IconButton(
                 tooltip: 'Back',
                 icon: const Icon(Icons.arrow_back, size: 20),
-                color: CmTheme.navy,
+                color: CmTheme.primaryInk(context),
                 onPressed: onBack,
               ),
               const SizedBox(width: 4),
@@ -2229,7 +2222,9 @@ class _StepIndicator extends StatelessWidget {
                     fontWeight: i == current
                         ? FontWeight.w700
                         : FontWeight.w500,
-                    color: i <= current ? CmTheme.navy : CmTheme.slateText,
+                    color: i <= current
+                        ? CmTheme.primaryInk(context)
+                        : CmTheme.mutedInk(context),
                   ),
                 ),
                 if (i < _labels.length - 1)
@@ -2237,7 +2232,9 @@ class _StepIndicator extends StatelessWidget {
                     child: Container(
                       height: 1.5,
                       margin: const EdgeInsets.symmetric(horizontal: 10),
-                      color: i < current ? CmTheme.navy : CmTheme.lineBorder,
+                      color: i < current
+                          ? CmTheme.navy
+                          : CmTheme.hairline(context),
                     ),
                   ),
               ],
@@ -2257,9 +2254,9 @@ class _StepIndicator extends StatelessWidget {
       alignment: Alignment.center,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: done || active ? CmTheme.navy : CmTheme.surfaceWhite,
+        color: done || active ? CmTheme.navy : CmTheme.activeSurface,
         border: Border.all(
-          color: done || active ? CmTheme.navy : CmTheme.lineBorder,
+          color: done || active ? CmTheme.activeInk : CmTheme.activeLine,
           width: 1.5,
         ),
       ),
@@ -2270,7 +2267,7 @@ class _StepIndicator extends StatelessWidget {
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
-                color: active ? CmTheme.surfaceWhite : CmTheme.slateText,
+                color: active ? CmTheme.surfaceWhite : CmTheme.activeMuted,
               ),
             ),
     );

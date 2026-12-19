@@ -64,13 +64,13 @@ InputDecoration _fieldDecoration({String? hint, String? errorText}) {
   return InputDecoration(
     isDense: true,
     filled: true,
-    fillColor: CmTheme.surfaceWhite,
+    fillColor: CmTheme.activeSurface,
     hintText: hint,
     errorText: errorText,
     contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-    border: border(CmTheme.lineBorder),
-    enabledBorder: border(CmTheme.lineBorder),
-    focusedBorder: border(CmTheme.navy, 1.5),
+    border: border(CmTheme.activeLine),
+    enabledBorder: border(CmTheme.activeLine),
+    focusedBorder: border(CmTheme.activeInk, 1.5),
     errorBorder: border(CmTheme.redDanger),
     focusedErrorBorder: border(CmTheme.redDanger, 1.5),
   );
@@ -84,9 +84,9 @@ Widget _labeled(String label, Widget field) {
         padding: const EdgeInsets.only(bottom: 6),
         child: Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 13,
-            color: CmTheme.slateText,
+            color: CmTheme.activeMuted,
             fontWeight: FontWeight.w500,
           ),
         ),
@@ -98,7 +98,7 @@ Widget _labeled(String label, Widget field) {
 
 ButtonStyle get _primaryButtonStyle => FilledButton.styleFrom(
   backgroundColor: CmTheme.navy,
-  disabledBackgroundColor: CmTheme.slateText,
+  disabledBackgroundColor: CmTheme.activeMuted,
   disabledForegroundColor: CmTheme.surfaceWhite,
   minimumSize: const Size(0, 44),
   padding: const EdgeInsets.symmetric(horizontal: 18),
@@ -106,9 +106,9 @@ ButtonStyle get _primaryButtonStyle => FilledButton.styleFrom(
 );
 
 ButtonStyle get _secondaryButtonStyle => OutlinedButton.styleFrom(
-  foregroundColor: CmTheme.navy,
-  backgroundColor: CmTheme.background,
-  side: const BorderSide(color: CmTheme.lineBorder),
+  foregroundColor: CmTheme.activeInk,
+  backgroundColor: CmTheme.activePage,
+  side: BorderSide(color: CmTheme.activeLine),
   minimumSize: const Size(0, 44),
   padding: const EdgeInsets.symmetric(horizontal: 18),
   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -124,7 +124,7 @@ ButtonStyle get _dangerOutlineStyle => OutlinedButton.styleFrom(
 
 Widget _dialogShell({required Widget child, double maxWidth = 520}) {
   return Dialog(
-    backgroundColor: CmTheme.surfaceWhite,
+    backgroundColor: CmTheme.activeSurface,
     surfaceTintColor: CmTheme.transparent,
     insetPadding: const EdgeInsets.all(24),
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
@@ -144,10 +144,10 @@ Widget _dialogHeader(String title, VoidCallback? onClose) {
       Expanded(
         child: Text(
           title,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 19,
             fontWeight: FontWeight.w700,
-            color: CmTheme.navy,
+            color: CmTheme.activeInk,
           ),
         ),
       ),
@@ -164,8 +164,8 @@ Widget _badge(String text, Color color) {
   return Container(
     padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
     decoration: BoxDecoration(
-      color: color == CmTheme.slateText
-          ? CmTheme.background
+      color: color == CmTheme.activeMuted
+          ? CmTheme.activePage
           : color.withValues(alpha: 0.12),
       borderRadius: BorderRadius.circular(8),
     ),
@@ -174,7 +174,9 @@ Widget _badge(String text, Color color) {
       style: TextStyle(
         fontSize: 12,
         fontWeight: FontWeight.w700,
-        color: color == CmTheme.slateText ? CmTheme.slateText : CmTheme.navy,
+        color: color == CmTheme.activeMuted
+            ? CmTheme.activeMuted
+            : CmTheme.activeInk,
       ),
     ),
   );
@@ -246,6 +248,7 @@ class _ProgramDialogState extends State<_ProgramDialog> {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context); // Refresh context-free styles on theme changes.
     final shs = _level == 'shs';
     return _dialogShell(
       child: Column(
@@ -281,11 +284,14 @@ class _ProgramDialogState extends State<_ProgramDialog> {
             ),
           ),
           if (_levelLocked)
-            const Padding(
+            Padding(
               padding: EdgeInsets.only(top: 6),
               child: Text(
                 'The level cannot change after curricula exist.',
-                style: TextStyle(fontSize: 12, color: CmTheme.slateText),
+                style: TextStyle(
+                  fontSize: 12,
+                  color: CmTheme.mutedInk(context),
+                ),
               ),
             ),
           const SizedBox(height: 14),
@@ -575,7 +581,7 @@ class _CurriculumDialogState extends State<_CurriculumDialog> {
       showCheckmark: false,
       selectedColor: CmTheme.navy,
       labelStyle: TextStyle(
-        color: selected ? CmTheme.surfaceWhite : CmTheme.navy,
+        color: selected ? CmTheme.surfaceWhite : CmTheme.activeInk,
         fontWeight: FontWeight.w600,
       ),
       onSelected: enabled
@@ -594,6 +600,7 @@ class _CurriculumDialogState extends State<_CurriculumDialog> {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context); // Refresh context-free styles on theme changes.
     final parsed = _parsed;
     final hasOlder = widget.curricula.isNotEmpty;
 
@@ -605,7 +612,7 @@ class _CurriculumDialogState extends State<_CurriculumDialog> {
           _dialogHeader('New Curriculum', () => Navigator.pop(context)),
           Text(
             '$_programCode · the new version starts as a draft you can edit.',
-            style: const TextStyle(color: CmTheme.slateText, fontSize: 13),
+            style: TextStyle(color: CmTheme.mutedInk(context), fontSize: 13),
           ),
           const SizedBox(height: 14),
           if (!_shs) ...[
@@ -640,11 +647,14 @@ class _CurriculumDialogState extends State<_CurriculumDialog> {
             ),
           ),
           if (!hasOlder)
-            const Padding(
+            Padding(
               padding: EdgeInsets.only(top: 6),
               child: Text(
                 'There is no curriculum to copy yet. Upload a file instead.',
-                style: TextStyle(fontSize: 12, color: CmTheme.slateText),
+                style: TextStyle(
+                  fontSize: 12,
+                  color: CmTheme.mutedInk(context),
+                ),
               ),
             ),
           if (_source == _Source.copy && hasOlder) ...[
@@ -668,9 +678,9 @@ class _CurriculumDialogState extends State<_CurriculumDialog> {
               onChanged: (v) => setState(() => _copyId = v),
             ),
             const SizedBox(height: 6),
-            const Text(
+            Text(
               'Every subject and elective is copied. Change only what is new in the draft.',
-              style: TextStyle(fontSize: 12, color: CmTheme.slateText),
+              style: TextStyle(fontSize: 12, color: CmTheme.mutedInk(context)),
             ),
           ],
           if (_source == _Source.upload) ...[
@@ -693,9 +703,9 @@ class _CurriculumDialogState extends State<_CurriculumDialog> {
                         '·  The STI Program Guide PDF from the STI website '
                         '(for example STI_College_BSAIS_Program.pdf). The program and '
                         'curriculum (BSAIS-24-01 = 2401) are read from the file.',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
-                color: CmTheme.slateText,
+                color: CmTheme.mutedInk(context),
                 height: 1.4,
               ),
             ),
@@ -704,7 +714,7 @@ class _CurriculumDialogState extends State<_CurriculumDialog> {
               _shs
                   ? 'A file that is exactly the same as an existing curriculum is not accepted.'
                   : 'OJT and practicum subjects are skipped. A file that is exactly the same as an existing curriculum is not accepted.',
-              style: const TextStyle(fontSize: 12, color: CmTheme.slateText),
+              style: TextStyle(fontSize: 12, color: CmTheme.mutedInk(context)),
             ),
             const SizedBox(height: 12),
             Center(
@@ -724,9 +734,9 @@ class _CurriculumDialogState extends State<_CurriculumDialog> {
               Center(
                 child: Text(
                   _reading ? 'Reading file...' : 'Selected file: $_fileName',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
-                    color: CmTheme.slateText,
+                    color: CmTheme.mutedInk(context),
                   ),
                   textAlign: TextAlign.center,
                 ),
@@ -737,18 +747,18 @@ class _CurriculumDialogState extends State<_CurriculumDialog> {
               Text(
                 '${parsed.rows.length} subjects · ${parsed.electives.length} electives'
                 '${parsed.skippedOjt > 0 ? ' · ${parsed.skippedOjt} OJT/practicum rows skipped' : ''}',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
-                  color: CmTheme.navy,
+                  color: CmTheme.primaryInk(context),
                 ),
               ),
               if (parsed.programCode != null || parsed.curriculumCode != null)
                 Text(
                   'Found in file: ${parsed.programCode ?? '?'} · ${parsed.curriculumCode ?? '?'}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
-                    color: CmTheme.slateText,
+                    color: CmTheme.mutedInk(context),
                   ),
                 ),
               for (final p in parsed.problems.take(6))
@@ -849,6 +859,7 @@ class _CodeDialogState extends State<_CodeDialog> {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context); // Refresh context-free styles on theme changes.
     return _dialogShell(
       maxWidth: 420,
       child: Column(
@@ -1091,6 +1102,7 @@ class _SubjectDialogState extends State<_SubjectDialog> {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context); // Refresh context-free styles on theme changes.
     final yearCount = widget.shs ? 2 : 4;
 
     return _dialogShell(
@@ -1129,7 +1141,7 @@ class _SubjectDialogState extends State<_SubjectDialog> {
                 margin: const EdgeInsets.only(top: 6),
                 constraints: const BoxConstraints(maxHeight: 180),
                 decoration: BoxDecoration(
-                  border: Border.all(color: CmTheme.lineBorder),
+                  border: Border.all(color: CmTheme.hairline(context)),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: ListView(
@@ -1151,9 +1163,9 @@ class _SubjectDialogState extends State<_SubjectDialog> {
                 ),
               ),
             const SizedBox(height: 6),
-            const Text(
+            Text(
               'Or enter a new subject below.',
-              style: TextStyle(fontSize: 12, color: CmTheme.slateText),
+              style: TextStyle(fontSize: 12, color: CmTheme.mutedInk(context)),
             ),
             const SizedBox(height: 12),
           ],
@@ -1322,7 +1334,7 @@ class _SubjectDialogState extends State<_SubjectDialog> {
               const SizedBox(height: 6),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                activeThumbColor: CmTheme.navy,
+                activeThumbColor: CmTheme.primaryInk(context),
                 title: const Text('This is an elective slot'),
                 subtitle: const Text(
                   'An elective from the list can be finalized for it each school year.',
@@ -1382,6 +1394,7 @@ class _ElectiveChoiceDialogState extends State<_ElectiveChoiceDialog> {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context); // Refresh context-free styles on theme changes.
     final hasChoice = widget.slot['selection'] is Map;
     final slotName = _s(widget.slot['name']);
 
@@ -1394,7 +1407,7 @@ class _ElectiveChoiceDialogState extends State<_ElectiveChoiceDialog> {
           _dialogHeader('Choose Elective', () => Navigator.pop(context)),
           Text(
             '$slotName · School year ${widget.schoolYear}',
-            style: const TextStyle(color: CmTheme.slateText, fontSize: 13),
+            style: TextStyle(color: CmTheme.mutedInk(context), fontSize: 13),
           ),
           const SizedBox(height: 14),
           _labeled(
@@ -1418,9 +1431,9 @@ class _ElectiveChoiceDialogState extends State<_ElectiveChoiceDialog> {
             ),
           ),
           const SizedBox(height: 8),
-          const Text(
+          Text(
             'Until an elective is finalized, the subject stays as listed.',
-            style: TextStyle(fontSize: 12, color: CmTheme.slateText),
+            style: TextStyle(fontSize: 12, color: CmTheme.mutedInk(context)),
           ),
           const SizedBox(height: 20),
           Row(
@@ -1583,7 +1596,7 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
     return showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: CmTheme.surfaceWhite,
+        backgroundColor: CmTheme.activeSurface,
         surfaceTintColor: CmTheme.transparent,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         title: Text(
@@ -1592,15 +1605,12 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
         ),
         content: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 420),
-          child: Text(
-            message,
-            style: const TextStyle(color: CmTheme.slateText),
-          ),
+          child: Text(message, style: TextStyle(color: CmTheme.activeMuted)),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            style: TextButton.styleFrom(foregroundColor: CmTheme.navy),
+            style: TextButton.styleFrom(foregroundColor: CmTheme.activeInk),
             child: const Text('Cancel'),
           ),
           FilledButton(
@@ -1622,7 +1632,7 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
     return showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: CmTheme.surfaceWhite,
+        backgroundColor: CmTheme.activeSurface,
         surfaceTintColor: CmTheme.transparent,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         title: Text(
@@ -1636,9 +1646,9 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text(
+                Text(
                   'Fix these first:',
-                  style: TextStyle(color: CmTheme.slateText),
+                  style: TextStyle(color: CmTheme.activeMuted),
                 ),
                 const SizedBox(height: 8),
                 for (final i in issues)
@@ -2307,6 +2317,7 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context); // Refresh context-free styles on theme changes.
     return Scaffold(
       appBar: AppBar(title: const Text('Academic Management')),
       body: LayoutBuilder(
@@ -2325,9 +2336,9 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
                   width: 300,
                   margin: const EdgeInsets.fromLTRB(16, 16, 8, 16),
                   decoration: BoxDecoration(
-                    color: CmTheme.surfaceWhite,
+                    color: CmTheme.activeSurface,
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: CmTheme.lineBorder),
+                    border: Border.all(color: CmTheme.activeLine),
                     boxShadow: [
                       BoxShadow(
                         color: CmTheme.panelShadow,
@@ -2423,7 +2434,7 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
       });
 
     return Container(
-      color: CmTheme.surfaceWhite,
+      color: CmTheme.activeSurface,
       child: Column(
         children: [
           Padding(
@@ -2467,7 +2478,7 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
                       _programs.isEmpty
                           ? 'No programs yet.'
                           : 'No programs match your search.',
-                      style: const TextStyle(color: CmTheme.slateText),
+                      style: TextStyle(color: CmTheme.activeMuted),
                     ),
                   )
                 : ListView(
@@ -2529,19 +2540,19 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
         controlAffinity: ListTileControlAffinity.leading,
         tilePadding: EdgeInsets.only(left: indent + 8, right: 12),
         childrenPadding: EdgeInsets.zero,
-        iconColor: CmTheme.navy,
-        collapsedIconColor: CmTheme.slateText,
+        iconColor: CmTheme.activeInk,
+        collapsedIconColor: CmTheme.activeMuted,
         title: Row(
           children: [
-            Icon(icon, size: 18, color: CmTheme.navy),
+            Icon(icon, size: 18, color: CmTheme.activeInk),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
                 label,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
-                  color: CmTheme.navy,
+                  color: CmTheme.activeInk,
                 ),
               ),
             ),
@@ -2559,7 +2570,7 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
       padding: EdgeInsets.fromLTRB(indent - 8, 1, 10, 1),
       child: Material(
         color: selected
-            ? CmTheme.navy.withValues(alpha: 0.08)
+            ? CmTheme.activeInk.withValues(alpha: 0.08)
             : CmTheme.transparent,
         borderRadius: BorderRadius.circular(10),
         child: InkWell(
@@ -2575,7 +2586,7 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
                   child: Icon(
                     _programIcon,
                     size: 18,
-                    color: selected ? CmTheme.navy : CmTheme.slateText,
+                    color: selected ? CmTheme.activeInk : CmTheme.activeMuted,
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -2591,7 +2602,7 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
                           fontWeight: selected
                               ? FontWeight.w700
                               : FontWeight.w500,
-                          color: CmTheme.navy,
+                          color: CmTheme.activeInk,
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -2599,9 +2610,9 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
                         published.isEmpty
                             ? 'No published curriculum'
                             : 'Curriculum $published',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 11,
-                          color: CmTheme.slateText,
+                          color: CmTheme.activeMuted,
                         ),
                       ),
                     ],
@@ -2624,32 +2635,32 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
     final collegePrograms = _programs.where((p) => !_isShs(p)).toList()
       ..sort((a, b) => _s(a['code']).compareTo(_s(b['code'])));
 
-    const hoverColor = CmTheme.background;
-    const selectedColor = CmTheme.lineBorder;
-    const borderColor = CmTheme.lineBorder;
+    final hoverColor = CmTheme.activePage;
+    final selectedColor = CmTheme.activeLine;
+    final borderColor = CmTheme.activeLine;
 
     Widget groupHeading(String title, String subtitle, IconData icon) {
       return Padding(
         padding: const EdgeInsets.fromLTRB(14, 16, 14, 10),
         child: Row(
           children: [
-            Icon(icon, size: 19, color: CmTheme.slateText),
+            Icon(icon, size: 19, color: CmTheme.activeMuted),
             const SizedBox(width: 10),
             Text(
               title,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w700,
-                color: CmTheme.navy,
+                color: CmTheme.activeInk,
               ),
             ),
             const SizedBox(width: 8),
-            const Text('·', style: TextStyle(color: CmTheme.slateText)),
+            Text('·', style: TextStyle(color: CmTheme.activeMuted)),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
                 subtitle,
-                style: const TextStyle(fontSize: 12, color: CmTheme.slateText),
+                style: TextStyle(fontSize: 12, color: CmTheme.activeMuted),
               ),
             ),
           ],
@@ -2674,8 +2685,8 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
             shape: WidgetStatePropertyAll(
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
             ),
-            foregroundColor: const WidgetStatePropertyAll(CmTheme.navy),
-            iconColor: const WidgetStatePropertyAll(CmTheme.navy),
+            foregroundColor: WidgetStatePropertyAll(CmTheme.activeInk),
+            iconColor: WidgetStatePropertyAll(CmTheme.activeInk),
             overlayColor: const WidgetStatePropertyAll(CmTheme.transparent),
             backgroundColor: WidgetStateProperty.resolveWith<Color>((states) {
               if (selected) return selectedColor;
@@ -2701,17 +2712,17 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
     }
 
     return Container(
-      color: CmTheme.surfaceWhite,
+      color: CmTheme.activeSurface,
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Strand or degree program',
             style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w500,
-              color: CmTheme.navy,
+              color: CmTheme.activeInk,
             ),
           ),
           const SizedBox(height: 10),
@@ -2719,9 +2730,9 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
             children: [
               Expanded(
                 child: _programs.isEmpty
-                    ? const Text(
+                    ? Text(
                         'No programs yet.',
-                        style: TextStyle(color: CmTheme.slateText),
+                        style: TextStyle(color: CmTheme.activeMuted),
                       )
                     : LayoutBuilder(
                         builder: (context, constraints) {
@@ -2729,8 +2740,8 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
 
                           return MenuAnchor(
                             style: MenuStyle(
-                              backgroundColor: const WidgetStatePropertyAll(
-                                CmTheme.surfaceWhite,
+                              backgroundColor: WidgetStatePropertyAll(
+                                CmTheme.activeSurface,
                               ),
                               surfaceTintColor: const WidgetStatePropertyAll(
                                 CmTheme.transparent,
@@ -2748,7 +2759,7 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
                                   MediaQuery.sizeOf(context).height * 0.55,
                                 ),
                               ),
-                              side: const WidgetStatePropertyAll(
+                              side: WidgetStatePropertyAll(
                                 BorderSide(color: borderColor),
                               ),
                               shape: WidgetStatePropertyAll(
@@ -2768,7 +2779,7 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
                               ],
                               if (shsPrograms.isNotEmpty &&
                                   collegePrograms.isNotEmpty)
-                                const Padding(
+                                Padding(
                                   padding: EdgeInsets.symmetric(
                                     horizontal: 14,
                                     vertical: 10,
@@ -2805,11 +2816,11 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
                                     ),
                                   ),
                                   alignment: Alignment.centerLeft,
-                                  backgroundColor: const WidgetStatePropertyAll(
-                                    CmTheme.surfaceWhite,
+                                  backgroundColor: WidgetStatePropertyAll(
+                                    CmTheme.activeSurface,
                                   ),
-                                  foregroundColor: const WidgetStatePropertyAll(
-                                    CmTheme.navy,
+                                  foregroundColor: WidgetStatePropertyAll(
+                                    CmTheme.activeInk,
                                   ),
                                   overlayColor:
                                       WidgetStateProperty.resolveWith<Color>((
@@ -2825,7 +2836,7 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
                                         }
                                         return CmTheme.transparent;
                                       }),
-                                  side: const WidgetStatePropertyAll(
+                                  side: WidgetStatePropertyAll(
                                     BorderSide(color: borderColor),
                                   ),
                                   shape: WidgetStatePropertyAll(
@@ -2836,10 +2847,10 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
                                 ),
                                 child: Row(
                                   children: [
-                                    const Icon(
+                                    Icon(
                                       _programIcon,
                                       size: 21,
-                                      color: CmTheme.navy,
+                                      color: CmTheme.activeInk,
                                     ),
                                     const SizedBox(width: 12),
                                     Expanded(
@@ -2859,7 +2870,7 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
                                           ? Icons.keyboard_arrow_up
                                           : Icons.keyboard_arrow_down,
                                       size: 21,
-                                      color: CmTheme.slateText,
+                                      color: CmTheme.activeMuted,
                                     ),
                                   ],
                                 ),
@@ -2921,18 +2932,18 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
                   children: [
                     Text(
                       crumb,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12.5,
-                        color: CmTheme.slateText,
+                        color: CmTheme.activeMuted,
                       ),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       '${program['name']} (${program['code']})',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 21,
                         fontWeight: FontWeight.w700,
-                        color: CmTheme.navy,
+                        color: CmTheme.activeInk,
                       ),
                     ),
                     const SizedBox(height: 4),
@@ -2940,9 +2951,9 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
                       _shs
                           ? 'Senior High School strand · Grade 11 and Grade 12'
                           : 'Curriculum versions are managed separately for each program.',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
-                        color: CmTheme.slateText,
+                        color: CmTheme.activeMuted,
                       ),
                     ),
                   ],
@@ -2984,8 +2995,8 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
           ),
           const SizedBox(height: 16),
           Container(
-            decoration: const BoxDecoration(
-              border: Border(bottom: BorderSide(color: CmTheme.lineBorder)),
+            decoration: BoxDecoration(
+              border: Border(bottom: BorderSide(color: CmTheme.activeLine)),
             ),
             child: Row(
               children: [_tabButton('Curricula', 0), _tabButton('Subjects', 1)],
@@ -3018,7 +3029,7 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
         decoration: BoxDecoration(
           border: Border(
             bottom: BorderSide(
-              color: active ? CmTheme.navy : CmTheme.transparent,
+              color: active ? CmTheme.activeInk : CmTheme.transparent,
               width: 2,
             ),
           ),
@@ -3028,7 +3039,7 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
           style: TextStyle(
             fontSize: 16,
             fontWeight: active ? FontWeight.w600 : FontWeight.w400,
-            color: active ? CmTheme.navy : CmTheme.slateText,
+            color: active ? CmTheme.activeInk : CmTheme.activeMuted,
           ),
         ),
       ),
@@ -3055,12 +3066,12 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
           runSpacing: 10,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            const Text(
+            Text(
               'Curriculum Versions',
               style: TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.w700,
-                color: CmTheme.navy,
+                color: CmTheme.activeInk,
               ),
             ),
             DropdownButton<String>(
@@ -3086,7 +3097,7 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
           'Published curricula are read-only: view them in the Subjects tab. '
           'For a new curriculum, copy one to a draft and edit it, or upload a file. '
           'It must differ from the existing ones by at least one subject, group, or required hours.',
-          style: const TextStyle(fontSize: 12.5, color: CmTheme.slateText),
+          style: TextStyle(fontSize: 12.5, color: CmTheme.activeMuted),
         ),
         const SizedBox(height: 12),
         if (_curricula.isEmpty)
@@ -3125,7 +3136,7 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
                     DataCell(
                       c['status'] == 'published'
                           ? _badge('Published', CmTheme.emeraldSuccess)
-                          : _badge('Draft', CmTheme.slateText),
+                          : _badge('Draft', CmTheme.activeMuted),
                     ),
                     DataCell(Text('${c['subject_count']}')),
                     DataCell(Text('${c['elective_count']}')),
@@ -3186,7 +3197,7 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
   List<Widget> _draftEditor(_M selected) {
     return [
       const SizedBox(height: 26),
-      const Divider(height: 1, color: CmTheme.lineBorder),
+      Divider(height: 1, color: CmTheme.activeLine),
       const SizedBox(height: 18),
       Wrap(
         spacing: 10,
@@ -3195,21 +3206,25 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
         children: [
           Text(
             '${_label(selected)} Draft',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 17,
               fontWeight: FontWeight.w700,
-              color: CmTheme.navy,
+              color: CmTheme.activeInk,
             ),
           ),
-          _badge('Draft', CmTheme.slateText),
+          _badge('Draft', CmTheme.activeMuted),
         ],
       ),
       const SizedBox(height: 4),
-      const Text(
+      Text(
         'Pick a year level and semester, then add, edit or delete subjects one by one. '
         'Subjects kept from the old curriculum stay as they are. Replace only the '
         'ones that changed, such as a core subject with a new course code and name.',
-        style: TextStyle(fontSize: 12.5, color: CmTheme.slateText, height: 1.4),
+        style: TextStyle(
+          fontSize: 12.5,
+          color: CmTheme.activeMuted,
+          height: 1.4,
+        ),
       ),
       const SizedBox(height: 14),
       _contextBar(schoolYear: false, draftsOnly: true),
@@ -3305,8 +3320,8 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
               selected: current == value,
               showCheckmark: false,
               selectedColor: CmTheme.navy,
-              backgroundColor: CmTheme.background,
-              side: const BorderSide(color: CmTheme.lineBorder),
+              backgroundColor: CmTheme.activePage,
+              side: BorderSide(color: CmTheme.activeLine),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(6.9),
               ),
@@ -3318,7 +3333,9 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
               labelStyle: TextStyle(
                 fontSize: 12.65,
                 fontWeight: FontWeight.w600,
-                color: current == value ? CmTheme.surfaceWhite : CmTheme.navy,
+                color: current == value
+                    ? CmTheme.surfaceWhite
+                    : CmTheme.activeInk,
               ),
               onSelected: (_) => onPick(value),
             ),
@@ -3333,7 +3350,7 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
         children: [
           Text(
             label,
-            style: const TextStyle(fontSize: 12.65, color: CmTheme.slateText),
+            style: TextStyle(fontSize: 12.65, color: CmTheme.activeMuted),
           ),
           const SizedBox(height: 6.9),
           child,
@@ -3356,7 +3373,7 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
             vertical: 16.1,
           ),
         ),
-        style: const TextStyle(fontSize: 13.8, color: CmTheme.navy),
+        style: TextStyle(fontSize: 13.8, color: CmTheme.activeInk),
         items: [
           for (final c in _curricula)
             DropdownMenuItem(
@@ -3388,7 +3405,7 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
             vertical: 16.1,
           ),
         ),
-        style: const TextStyle(fontSize: 13.8, color: CmTheme.navy),
+        style: TextStyle(fontSize: 13.8, color: CmTheme.activeInk),
         items: [
           for (final year in _schoolYearOptions())
             DropdownMenuItem(value: year, child: Text(year)),
@@ -3404,9 +3421,9 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
     return Container(
       padding: const EdgeInsets.all(13.8),
       decoration: BoxDecoration(
-        color: CmTheme.surfaceWhite,
+        color: CmTheme.activeSurface,
         borderRadius: BorderRadius.circular(13.8),
-        border: Border.all(color: CmTheme.lineBorder),
+        border: Border.all(color: CmTheme.activeLine),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -3480,20 +3497,17 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
               children: [
                 Text(
                   '${_yearLabel(true, _year)} Subjects · ${_termLabel(true, _term)}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
-                    color: CmTheme.navy,
+                    color: CmTheme.activeInk,
                   ),
                 ),
                 const SizedBox(height: 6),
                 Text(
                   '${_program?['code']} · Curriculum ${_curriculum!['code']} · '
                   '${_yearLabel(true, _year)} · ${_termLabel(true, _term)}',
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: CmTheme.slateText,
-                  ),
+                  style: TextStyle(fontSize: 12, color: CmTheme.activeMuted),
                 ),
                 const SizedBox(height: 12),
                 TextField(
@@ -3573,9 +3587,9 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
             padding: const EdgeInsets.only(bottom: 6.9),
             child: Text(
               label,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14.95,
-                color: CmTheme.slateText,
+                color: CmTheme.activeMuted,
                 fontWeight: FontWeight.w500,
               ),
             ),
@@ -3599,8 +3613,8 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
           selected: current == value,
           showCheckmark: false,
           selectedColor: CmTheme.navy,
-          backgroundColor: CmTheme.background,
-          side: const BorderSide(color: CmTheme.lineBorder),
+          backgroundColor: CmTheme.activePage,
+          side: BorderSide(color: CmTheme.activeLine),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(6.9),
           ),
@@ -3612,7 +3626,7 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
           labelStyle: TextStyle(
             fontSize: fillWidth ? 14.5 : 12.65,
             fontWeight: FontWeight.w600,
-            color: current == value ? CmTheme.surfaceWhite : CmTheme.navy,
+            color: current == value ? CmTheme.surfaceWhite : CmTheme.activeInk,
           ),
           onSelected: (_) {
             if (current == value) return;
@@ -3636,7 +3650,7 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
             label,
             style: TextStyle(
               fontSize: fillWidth ? 14.5 : 12.65,
-              color: CmTheme.slateText,
+              color: CmTheme.activeMuted,
             ),
           ),
           const SizedBox(height: 6.9),
@@ -3677,7 +3691,7 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
     return Container(
       padding: const EdgeInsets.all(18.4),
       decoration: BoxDecoration(
-        color: CmTheme.surfaceWhite,
+        color: CmTheme.activeSurface,
         borderRadius: BorderRadius.circular(16.1),
       ),
       child: Column(
@@ -3701,7 +3715,7 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
               ),
               style: TextStyle(
                 fontSize: fillWidth ? 15.5 : 13.8,
-                color: CmTheme.navy,
+                color: CmTheme.activeInk,
               ),
               items: [
                 for (final curriculum in _curricula)
@@ -3738,12 +3752,12 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Expanded(child: chipGroup('Grade', true)),
-                      const VerticalDivider(
+                      VerticalDivider(
                         width: 13.8,
                         thickness: 1,
                         indent: 6.9,
                         endIndent: 6.9,
-                        color: CmTheme.lineBorder,
+                        color: CmTheme.activeLine,
                       ),
                       Expanded(child: chipGroup('Term', false)),
                     ],
@@ -3770,16 +3784,16 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
-        color: CmTheme.surfaceWhite,
+        color: CmTheme.activeSurface,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: CmTheme.lineBorder),
+        border: Border.all(color: CmTheme.activeLine),
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const ColoredBox(
-            color: CmTheme.background,
+          ColoredBox(
+            color: CmTheme.activePage,
             child: Padding(
               padding: EdgeInsets.symmetric(horizontal: 16, vertical: 14),
               child: Text(
@@ -3787,7 +3801,7 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
-                  color: CmTheme.slateText,
+                  color: CmTheme.activeMuted,
                 ),
               ),
             ),
@@ -3796,8 +3810,8 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
             Container(
               constraints: const BoxConstraints(minHeight: 64),
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-              decoration: const BoxDecoration(
-                border: Border(top: BorderSide(color: CmTheme.lineBorder)),
+              decoration: BoxDecoration(
+                border: Border(top: BorderSide(color: CmTheme.activeLine)),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -3805,7 +3819,7 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
                 children: [
                   Text(
                     _s(subject['name']),
-                    style: const TextStyle(fontSize: 13, color: CmTheme.navy),
+                    style: TextStyle(fontSize: 13, color: CmTheme.activeInk),
                   ),
                   if (_s(subject['category']).isNotEmpty ||
                       subject['hours'] != null) ...[
@@ -3817,9 +3831,9 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
                               '${_s(subject['category']).substring(1)}',
                         if (subject['hours'] != null) '${subject['hours']} hrs',
                       ].join(' · '),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11,
-                        color: CmTheme.slateText,
+                        color: CmTheme.activeMuted,
                       ),
                     ),
                   ],
@@ -3855,10 +3869,10 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
               selected: current == i,
               showCheckmark: false,
               selectedColor: CmTheme.navy,
-              backgroundColor: CmTheme.background,
-              side: const BorderSide(color: CmTheme.lineBorder),
+              backgroundColor: CmTheme.activePage,
+              side: BorderSide(color: CmTheme.activeLine),
               labelStyle: TextStyle(
-                color: current == i ? CmTheme.surfaceWhite : CmTheme.navy,
+                color: current == i ? CmTheme.surfaceWhite : CmTheme.activeInk,
                 fontWeight: FontWeight.w600,
               ),
               onSelected: (_) => onPick(i),
@@ -3870,9 +3884,9 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: CmTheme.surfaceWhite,
+        color: CmTheme.activeSurface,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: CmTheme.lineBorder),
+        border: Border.all(color: CmTheme.activeLine),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -3989,10 +4003,10 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
             children: [
               Text(
                 '${_yearLabel(_shs, _year)} Subjects  ·  ${_termLabel(_shs, _term)}',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w700,
-                  color: CmTheme.navy,
+                  color: CmTheme.activeInk,
                 ),
               ),
               if (editable) ...[
@@ -4016,17 +4030,14 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
             '${_program?['code']} · '
             '${_curriculum == null ? '' : 'Curriculum ${_curriculum!['code']} · '}'
             '${_yearLabel(_shs, _year)} · ${_termLabel(_shs, _term)}',
-            style: const TextStyle(fontSize: 12.5, color: CmTheme.slateText),
+            style: TextStyle(fontSize: 12.5, color: CmTheme.activeMuted),
           ),
           if (!editor && _electives.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: Text(
                 'Tap an elective subject to finalize which elective is taken for $_schoolYear.',
-                style: const TextStyle(
-                  fontSize: 12.5,
-                  color: CmTheme.slateText,
-                ),
+                style: TextStyle(fontSize: 12.5, color: CmTheme.activeMuted),
               ),
             ),
           const SizedBox(height: 12),
@@ -4154,14 +4165,14 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
                     ),
                     if (slot && !finalized) ...[
                       const SizedBox(width: 8),
-                      _badge('Elective', CmTheme.navy),
+                      _badge('Elective', CmTheme.activeInk),
                     ],
                     if (canChoose && !finalized) ...[
                       const SizedBox(width: 4),
-                      const Icon(
+                      Icon(
                         Icons.arrow_drop_down,
                         size: 20,
-                        color: CmTheme.slateText,
+                        color: CmTheme.activeMuted,
                       ),
                     ],
                   ],
@@ -4171,9 +4182,9 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
                     padding: const EdgeInsets.only(top: 2),
                     child: Text(
                       subtext,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
-                        color: CmTheme.slateText,
+                        color: CmTheme.activeMuted,
                       ),
                     ),
                   ),
@@ -4215,9 +4226,9 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: CmTheme.surfaceWhite,
+        color: CmTheme.activeSurface,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: CmTheme.lineBorder),
+        border: Border.all(color: CmTheme.activeLine),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -4227,13 +4238,13 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
             runSpacing: 10,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              const Text(
+              Text(
                 'LIST OF ELECTIVES',
                 style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w800,
                   letterSpacing: 0.6,
-                  color: CmTheme.navy,
+                  color: CmTheme.activeInk,
                 ),
               ),
               FilledButton.icon(
@@ -4245,17 +4256,17 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
             ],
           ),
           const SizedBox(height: 6),
-          const Text(
+          Text(
             'These are the electives that can replace an elective subject in a term. '
             'An elective subject with no choice finalized stays as listed.',
-            style: TextStyle(fontSize: 12.5, color: CmTheme.slateText),
+            style: TextStyle(fontSize: 12.5, color: CmTheme.activeMuted),
           ),
           if (_electives.isEmpty)
-            const Padding(
+            Padding(
               padding: EdgeInsets.only(top: 12),
               child: Text(
                 'No electives yet. Use Add Elective.',
-                style: TextStyle(color: CmTheme.slateText),
+                style: TextStyle(color: CmTheme.activeMuted),
               ),
             )
           else ...[
@@ -4265,9 +4276,9 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
                 padding: const EdgeInsets.only(bottom: 6, top: 4),
                 child: Text(
                   g.key,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontWeight: FontWeight.w700,
-                    color: CmTheme.slateText,
+                    color: CmTheme.activeMuted,
                   ),
                 ),
               ),
@@ -4329,7 +4340,7 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
       icon: Icon(icon, size: 16),
       label: Text(label),
       style: TextButton.styleFrom(
-        foregroundColor: danger ? CmTheme.redDanger : CmTheme.navy,
+        foregroundColor: danger ? CmTheme.redDanger : CmTheme.activeInk,
         padding: const EdgeInsets.symmetric(horizontal: 8),
         minimumSize: const Size(0, 36),
         visualDensity: VisualDensity.compact,
@@ -4342,8 +4353,8 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
       builder: (context, constraints) {
         return Container(
           decoration: BoxDecoration(
-            color: CmTheme.surfaceWhite,
-            border: Border.all(color: CmTheme.lineBorder),
+            color: CmTheme.activeSurface,
+            border: Border.all(color: CmTheme.activeLine),
             borderRadius: BorderRadius.circular(12),
           ),
           clipBehavior: Clip.antiAlias,
@@ -4352,9 +4363,7 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
             child: ConstrainedBox(
               constraints: BoxConstraints(minWidth: constraints.maxWidth),
               child: DataTable(
-                headingRowColor: const WidgetStatePropertyAll(
-                  CmTheme.background,
-                ),
+                headingRowColor: WidgetStatePropertyAll(CmTheme.activePage),
                 headingRowHeight: 44,
                 dataRowMinHeight: 48,
                 dataRowMaxHeight: 76,
@@ -4365,10 +4374,10 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
                     DataColumn(
                       label: Text(
                         h,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w700,
-                          color: CmTheme.slateText,
+                          color: CmTheme.activeMuted,
                         ),
                       ),
                     ),
@@ -4392,13 +4401,13 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 36),
       decoration: BoxDecoration(
-        color: CmTheme.surfaceWhite,
+        color: CmTheme.activeSurface,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: CmTheme.lineBorder),
+        border: Border.all(color: CmTheme.activeLine),
       ),
       child: Column(
         children: [
-          Icon(icon, size: 48, color: CmTheme.slateText),
+          Icon(icon, size: 48, color: CmTheme.activeMuted),
           const SizedBox(height: 12),
           Text(
             title,
@@ -4410,7 +4419,7 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
             Text(
               message,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: CmTheme.slateText),
+              style: TextStyle(color: CmTheme.activeMuted),
             ),
           ],
           if (action != null) ...[const SizedBox(height: 16), action],

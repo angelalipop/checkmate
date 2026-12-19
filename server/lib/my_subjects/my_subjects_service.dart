@@ -1,8 +1,7 @@
 import 'package:postgres/postgres.dart';
-
 import 'package:server/database.dart';
-import 'package:server/my_subjects/grading_calculator.dart';
 import 'package:server/exams/exam_validator.dart';
+import 'package:server/my_subjects/grading_calculator.dart';
 
 /// An error whose [message] is safe to show to the teacher.
 class MySubjectsException implements Exception {

@@ -123,21 +123,21 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
   }) {
     return InputDecoration(
       labelText: label,
-      prefixIcon: Icon(icon, color: CmTheme.slateText),
+      prefixIcon: Icon(icon, color: CmTheme.activeMuted),
       suffixIcon: suffixIcon,
       filled: true,
-      fillColor: CmTheme.background,
+      fillColor: CmTheme.activePage,
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: CmTheme.lineBorder),
+        borderSide: BorderSide(color: CmTheme.activeLine),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: CmTheme.lineBorder),
+        borderSide: BorderSide(color: CmTheme.activeLine),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: CmTheme.navy, width: 1.5),
+        borderSide: BorderSide(color: CmTheme.activeInk, width: 1.5),
       ),
     );
   }
@@ -147,10 +147,10 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
       constraints: const BoxConstraints(maxWidth: 420),
       child: Card(
         elevation: 0,
-        color: CmTheme.surfaceWhite,
+        color: CmTheme.cardSurface(context),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(24),
-          side: BorderSide(color: CmTheme.lineBorder),
+          side: BorderSide(color: CmTheme.hairline(context)),
         ),
         child: Padding(
           padding: const EdgeInsets.all(32),
@@ -161,23 +161,23 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                 child: Image.asset(
                   'assets/logo.png',
                   height: 150,
-                  errorBuilder: (context, error, stackTrace) => const Icon(
+                  errorBuilder: (context, error, stackTrace) => Icon(
                     Icons.admin_panel_settings_outlined,
                     size: 72,
-                    color: CmTheme.navy,
+                    color: CmTheme.activeInk,
                   ),
                 ),
               ),
 
               const SizedBox(height: 20),
 
-              const Text(
+              Text(
                 'Admin',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 24,
                   fontWeight: FontWeight.w700,
-                  color: CmTheme.navy,
+                  color: CmTheme.primaryInk(context),
                 ),
               ),
 
@@ -214,7 +214,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                       _obscure
                           ? Icons.visibility_outlined
                           : Icons.visibility_off_outlined,
-                      color: CmTheme.slateText,
+                      color: CmTheme.mutedInk(context),
                     ),
                     onPressed: () => setState(() => _obscure = !_obscure),
                   ),
@@ -226,7 +226,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: CmTheme.surfaceWhite,
+                    color: CmTheme.cardSurface(context),
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(color: CmTheme.redDanger),
                   ),
@@ -275,10 +275,10 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                 height: 52,
                 child: TextButton(
                   onPressed: _loading ? null : _goBackToTeacherLogin,
-                  child: const Text(
+                  child: Text(
                     'Back to teacher sign in',
                     style: TextStyle(
-                      color: CmTheme.slateText,
+                      color: CmTheme.mutedInk(context),
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -293,13 +293,14 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context); // Refresh context-free styles on theme changes.
     final scrollableForm = SingleChildScrollView(
       padding: const EdgeInsets.all(24),
       child: Center(child: _buildFormCard(context)),
     );
 
     return Scaffold(
-      backgroundColor: CmTheme.background,
+      backgroundColor: CmTheme.pageBackground(context),
       body: LayoutBuilder(
         builder: (context, constraints) {
           final isDesktop = constraints.maxWidth >= kDesktopBreakpoint;

@@ -505,13 +505,13 @@ class _ExamBuilderScreenState extends State<ExamBuilderScreen> {
                       : (isValid ? CmTheme.amberWarning : CmTheme.redDanger),
                 ),
                 const SizedBox(width: 8),
-                const Expanded(
+                Expanded(
                   child: Text(
                     'Publishing',
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 15,
-                      color: CmTheme.navy,
+                      color: CmTheme.activeInk,
                     ),
                   ),
                 ),
@@ -535,9 +535,9 @@ class _ExamBuilderScreenState extends State<ExamBuilderScreen> {
                   padding: const EdgeInsets.only(bottom: 4),
                   child: Text(
                     warning,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12.5,
-                      color: CmTheme.slateText,
+                      color: CmTheme.activeMuted,
                     ),
                   ),
                 ),
@@ -579,6 +579,7 @@ class _ExamBuilderScreenState extends State<ExamBuilderScreen> {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context); // Refresh context-free styles on theme changes.
     if (!_isLoading &&
         _errorMessage == null &&
         _exam?['creation_mode'] == 'answer_key') {

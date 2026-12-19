@@ -217,16 +217,16 @@ OutlineInputBorder _ob(Color c, [double w = 1]) => OutlineInputBorder(
 
 InputDecoration _deco(String hint, {Widget? prefix}) => InputDecoration(
   hintText: hint,
-  hintStyle: const TextStyle(color: CmTheme.slateText, fontSize: 13),
+  hintStyle: TextStyle(color: CmTheme.activeMuted, fontSize: 13),
   prefixIcon: prefix,
   isDense: true,
   filled: true,
-  fillColor: CmTheme.surfaceWhite,
+  fillColor: CmTheme.activeSurface,
   contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-  border: _ob(CmTheme.lineBorder),
-  enabledBorder: _ob(CmTheme.lineBorder),
-  disabledBorder: _ob(CmTheme.lineBorder),
-  focusedBorder: _ob(CmTheme.navy, 1.5),
+  border: _ob(CmTheme.activeLine),
+  enabledBorder: _ob(CmTheme.activeLine),
+  disabledBorder: _ob(CmTheme.activeLine),
+  focusedBorder: _ob(CmTheme.activeInk, 1.5),
   errorBorder: _ob(CmTheme.redDanger),
   focusedErrorBorder: _ob(CmTheme.redDanger, 1.5),
 );
@@ -252,16 +252,16 @@ InputDecoration _floatingDeco(
 }) => _deco(hint ?? '').copyWith(
   labelText: label,
   floatingLabelBehavior: FloatingLabelBehavior.always,
-  labelStyle: const TextStyle(color: CmTheme.slateText, fontSize: 13),
-  floatingLabelStyle: const TextStyle(color: CmTheme.slateText, fontSize: 13),
-  fillColor: locked ? CmTheme.background : CmTheme.surfaceWhite,
+  labelStyle: TextStyle(color: CmTheme.activeMuted, fontSize: 13),
+  floatingLabelStyle: TextStyle(color: CmTheme.activeMuted, fontSize: 13),
+  fillColor: locked ? CmTheme.activePage : CmTheme.activeSurface,
   suffixIcon: suffixIcon,
 );
 
-const TextStyle _inputText = TextStyle(
+TextStyle get _inputText => TextStyle(
   fontFamily: CmTheme.fontFamily,
   fontSize: 13.5,
-  color: CmTheme.navy,
+  color: CmTheme.activeInk,
 );
 
 final ButtonStyle _primaryStyle = FilledButton.styleFrom(
@@ -312,9 +312,9 @@ final ButtonStyle _saveStyle = FilledButton.styleFrom(
   ),
 );
 
-final ButtonStyle _outlineStyle = OutlinedButton.styleFrom(
-  foregroundColor: CmTheme.navy,
-  side: const BorderSide(color: CmTheme.lineBorder),
+ButtonStyle get _outlineStyle => OutlinedButton.styleFrom(
+  foregroundColor: CmTheme.activeInk,
+  side: BorderSide(color: CmTheme.activeLine),
   minimumSize: const Size(0, 40),
   padding: const EdgeInsets.symmetric(horizontal: 14),
   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -332,13 +332,14 @@ class _Card extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context); // Refresh context-free styles on theme changes.
     return Container(
       width: double.infinity,
       padding: EdgeInsets.all(padding),
       decoration: BoxDecoration(
-        color: CmTheme.surfaceWhite,
+        color: CmTheme.cardSurface(context),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: CmTheme.lineBorder),
+        border: Border.all(color: CmTheme.hairline(context)),
       ),
       child: child,
     );
@@ -352,6 +353,7 @@ class _Field extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context); // Refresh context-free styles on theme changes.
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
       child: Column(
@@ -359,10 +361,10 @@ class _Field extends StatelessWidget {
         children: [
           Text(
             label,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12.5,
               fontWeight: FontWeight.w700,
-              color: CmTheme.navy,
+              color: CmTheme.primaryInk(context),
             ),
           ),
           const SizedBox(height: 6),
@@ -413,15 +415,15 @@ class _Badge extends StatelessWidget {
     height: size,
     alignment: Alignment.center,
     decoration: BoxDecoration(
-      color: CmTheme.background,
+      color: CmTheme.pageBackground(context),
       borderRadius: BorderRadius.circular(7),
     ),
     child: Text(
       text,
-      style: const TextStyle(
+      style: TextStyle(
         fontSize: 11.5,
         fontWeight: FontWeight.w800,
-        color: CmTheme.navy,
+        color: CmTheme.primaryInk(context),
       ),
     ),
   );
@@ -433,14 +435,23 @@ class _StatusPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context); // Refresh context-free styles on theme changes.
     final (background, foreground, dot) = switch (status.toLowerCase()) {
-      'manual' => (CmTheme.navyTint, CmTheme.navy, CmTheme.navy),
+      'manual' => (
+        CmTheme.brandSoftFill(context),
+        CmTheme.primaryInk(context),
+        CmTheme.primaryInk(context),
+      ),
       'published' => (
         CmTheme.emeraldSuccess.withValues(alpha: 0.14),
-        CmTheme.navy,
+        CmTheme.primaryInk(context),
         CmTheme.emeraldSuccess,
       ),
-      _ => (CmTheme.background, CmTheme.slateText, CmTheme.slateText),
+      _ => (
+        CmTheme.pageBackground(context),
+        CmTheme.mutedInk(context),
+        CmTheme.mutedInk(context),
+      ),
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -489,8 +500,9 @@ class _CmDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context); // Refresh context-free styles on theme changes.
     return Dialog(
-      backgroundColor: CmTheme.surfaceWhite,
+      backgroundColor: CmTheme.cardSurface(context),
       surfaceTintColor: CmTheme.transparent,
       insetPadding: const EdgeInsets.all(16),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -511,10 +523,10 @@ class _CmDialog extends StatelessWidget {
                       children: [
                         Text(
                           title,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w800,
-                            color: CmTheme.navy,
+                            color: CmTheme.primaryInk(context),
                           ),
                         ),
                         if (subtitle != null)
@@ -522,9 +534,9 @@ class _CmDialog extends StatelessWidget {
                             padding: const EdgeInsets.only(top: 2),
                             child: Text(
                               subtitle!,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 12,
-                                color: CmTheme.slateText,
+                                color: CmTheme.mutedInk(context),
                               ),
                             ),
                           ),
@@ -533,12 +545,12 @@ class _CmDialog extends StatelessWidget {
                   ),
                   InkWell(
                     onTap: () => Navigator.maybePop(context),
-                    child: const Padding(
+                    child: Padding(
                       padding: EdgeInsets.all(2),
                       child: Icon(
                         Icons.close,
                         size: 18,
-                        color: CmTheme.slateText,
+                        color: CmTheme.mutedInk(context),
                       ),
                     ),
                   ),
@@ -591,7 +603,7 @@ Future<bool> _confirm(
         padding: const EdgeInsets.only(bottom: 12),
         child: Text(
           message,
-          style: const TextStyle(fontSize: 13.5, color: CmTheme.navy),
+          style: TextStyle(fontSize: 13.5, color: CmTheme.activeInk),
         ),
       ),
     ),
@@ -843,7 +855,7 @@ Future<ImportedQuestionPaper?> _pickAndParseFileFromDisk(
               child: Text(
                 'Could not find numbered questions (e.g. "1. ...") or tabular question rows in "${file.name}".$unreadableNote '
                 'Please make sure the uploaded file is a text-based PDF or supported document with numbered items.',
-                style: const TextStyle(fontSize: 13.5, color: CmTheme.navy),
+                style: TextStyle(fontSize: 13.5, color: CmTheme.activeInk),
               ),
             ),
           ),
@@ -1402,6 +1414,7 @@ class _UploadQuestionnaireDialogState
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context); // Refresh context-free styles on theme changes.
     final resolvedTemplate = _allRowsValid
         ? QuestionPaperImportService.resolveTemplateSections(_currentConfigs)
         : const <ResolvedTemplateSection>[];
@@ -1504,12 +1517,12 @@ class _UploadQuestionnaireDialogState
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Text(
+                  Text(
                     '1. Set up the Word template',
                     style: TextStyle(
                       fontSize: 14.5,
                       fontWeight: FontWeight.w800,
-                      color: CmTheme.navy,
+                      color: CmTheme.primaryInk(context),
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -1563,10 +1576,10 @@ class _UploadQuestionnaireDialogState
                             ),
                             child: Text(
                               '${QuestionPaperImportService.subpartLetterFromIndex(idx)}.',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontWeight: FontWeight.w800,
                                 fontSize: 13.5,
-                                color: CmTheme.navy,
+                                color: CmTheme.primaryInk(context),
                               ),
                             ),
                           ),
@@ -1631,10 +1644,10 @@ class _UploadQuestionnaireDialogState
                                     removed.dispose();
                                     _onSectionRowEdited();
                                   },
-                            icon: const Icon(
+                            icon: Icon(
                               Icons.close,
                               size: 18,
-                              color: CmTheme.slateText,
+                              color: CmTheme.mutedInk(context),
                             ),
                           ),
                         ],
@@ -1665,9 +1678,9 @@ class _UploadQuestionnaireDialogState
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: CmTheme.background,
+                      color: CmTheme.pageBackground(context),
                       borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: CmTheme.lineBorder),
+                      border: Border.all(color: CmTheme.hairline(context)),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1680,7 +1693,7 @@ class _UploadQuestionnaireDialogState
                             fontSize: 12.5,
                             fontWeight: FontWeight.w800,
                             color: _allRowsValid
-                                ? CmTheme.navy
+                                ? CmTheme.primaryInk(context)
                                 : Theme.of(context).colorScheme.error,
                           ),
                         ),
@@ -1694,18 +1707,18 @@ class _UploadQuestionnaireDialogState
                                   Expanded(
                                     child: Text(
                                       r.heading,
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: 12.5,
                                         fontWeight: FontWeight.w700,
-                                        color: CmTheme.navy,
+                                        color: CmTheme.primaryInk(context),
                                       ),
                                     ),
                                   ),
                                   Text(
                                     'Items ${r.itemRangeLabel} (${r.itemCount}) \u00B7 ${_trim(r.totalPoints)} pts',
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 12,
-                                      color: CmTheme.slateText,
+                                      color: CmTheme.mutedInk(context),
                                     ),
                                   ),
                                 ],
@@ -1717,10 +1730,10 @@ class _UploadQuestionnaireDialogState
                                 padding: const EdgeInsets.only(top: 4),
                                 child: Text(
                                   '${_typeLabel(entry.key)} subtotal: ${_trim(templateTypePoints[entry.key] ?? 0)} points',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w700,
-                                    color: CmTheme.slateText,
+                                    color: CmTheme.mutedInk(context),
                                   ),
                                 ),
                               ),
@@ -1746,12 +1759,15 @@ class _UploadQuestionnaireDialogState
                     ),
                   ),
                   const SizedBox(height: 8),
-                  const Text(
+                  Text(
                     'Open the downloaded Word template (.docx) in Microsoft Word. '
                     'Fill in the question prompts and A\u2013D choices, keep the Part headings, '
                     'point instructions, and numbering, then export as a text-based PDF and upload it below. '
                     'Enter the answer keys in CheckMate after import.',
-                    style: TextStyle(fontSize: 12, color: CmTheme.slateText),
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: CmTheme.mutedInk(context),
+                    ),
                   ),
                   if (_statusMessage != null) ...[
                     const SizedBox(height: 8),
@@ -1780,10 +1796,10 @@ class _UploadQuestionnaireDialogState
                   _templateMode
                       ? '2. Upload and review'
                       : '1. Upload and review',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14.5,
                     fontWeight: FontWeight.w800,
-                    color: CmTheme.navy,
+                    color: CmTheme.primaryInk(context),
                   ),
                 ),
                 const SizedBox(height: 6),
@@ -1791,9 +1807,9 @@ class _UploadQuestionnaireDialogState
                   _templateMode
                       ? 'Select the completed questionnaire PDF (or Word file) to classify and review before importing.'
                       : 'Select an existing questionnaire (PDF, Word, Excel, CSV, TXT, RTF, ODT, or HTML) to classify and review.',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12.5,
-                    color: CmTheme.slateText,
+                    color: CmTheme.mutedInk(context),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -1848,19 +1864,19 @@ class _UploadQuestionnaireDialogState
         Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: CmTheme.background,
+            color: CmTheme.activePage,
             borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: CmTheme.lineBorder),
+            border: Border.all(color: CmTheme.activeLine),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.fact_check_outlined,
                     size: 18,
-                    color: CmTheme.navy,
+                    color: CmTheme.activeInk,
                   ),
                   const SizedBox(width: 8),
                   Expanded(
@@ -1868,10 +1884,10 @@ class _UploadQuestionnaireDialogState
                       '${paper.fileName} \u00B7 ${paper.sections.length} ${paper.sections.length == 1 ? "section" : "sections"} '
                       '\u00B7 ${paper.totalQuestions} ${paper.totalQuestions == 1 ? "item" : "items"} '
                       '\u00B7 ${_trim(paper.totalPoints)} total points',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w800,
-                        color: CmTheme.navy,
+                        color: CmTheme.activeInk,
                       ),
                     ),
                   ),
@@ -1885,10 +1901,10 @@ class _UploadQuestionnaireDialogState
                       '${_typeLabel(entry.key)} subtotal across ${entry.value} sections: '
                       '${itemSubtotals[entry.key] ?? 0} items \u00B7 '
                       '${_trim(typeSubtotals[entry.key] ?? 0)} points',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
-                        color: CmTheme.slateText,
+                        color: CmTheme.activeMuted,
                       ),
                     ),
                   ),
@@ -1900,7 +1916,7 @@ class _UploadQuestionnaireDialogState
                           '(you will confirm or change this in Exam Details).'
                     : 'No explicit assessment-type heading detected in file \u2014 '
                           'you will choose whether this is a Quiz or Major Exam in Exam Details.',
-                style: const TextStyle(fontSize: 12, color: CmTheme.slateText),
+                style: TextStyle(fontSize: 12, color: CmTheme.activeMuted),
               ),
             ],
           ),
@@ -1923,10 +1939,10 @@ class _UploadQuestionnaireDialogState
               children: [
                 Row(
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.warning_amber_rounded,
                       size: 18,
-                      color: CmTheme.navy,
+                      color: CmTheme.activeInk,
                     ),
                     const SizedBox(width: 8),
                     Expanded(
@@ -1934,10 +1950,10 @@ class _UploadQuestionnaireDialogState
                         paper.hasBlockingIssues
                             ? 'Review required (${paper.issues.length} ${paper.issues.length == 1 ? "issue" : "issues"} flagged)'
                             : 'Template comparison notes (${paper.issues.length})',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w800,
-                          color: CmTheme.navy,
+                          color: CmTheme.activeInk,
                         ),
                       ),
                     ),
@@ -1956,7 +1972,7 @@ class _UploadQuestionnaireDialogState
                             : FontWeight.w500,
                         color: issue.isBlocking
                             ? Theme.of(context).colorScheme.error
-                            : CmTheme.navy,
+                            : CmTheme.activeInk,
                       ),
                     ),
                   ),
@@ -1966,12 +1982,12 @@ class _UploadQuestionnaireDialogState
         ],
 
         const SizedBox(height: 12),
-        const Text(
+        Text(
           'Detected Sections & Questions (click a section to review or edit items)',
           style: TextStyle(
             fontSize: 12.5,
             fontWeight: FontWeight.w800,
-            color: CmTheme.navy,
+            color: CmTheme.activeInk,
           ),
         ),
         const SizedBox(height: 8),
@@ -1991,10 +2007,10 @@ class _UploadQuestionnaireDialogState
       padding: const EdgeInsets.only(bottom: 10),
       child: Container(
         decoration: BoxDecoration(
-          color: CmTheme.surfaceWhite,
+          color: CmTheme.activeSurface,
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
-            color: hasSecIssues ? CmTheme.amberWarning : CmTheme.lineBorder,
+            color: hasSecIssues ? CmTheme.amberWarning : CmTheme.activeLine,
             width: hasSecIssues ? 1.4 : 1.0,
           ),
         ),
@@ -2018,10 +2034,10 @@ class _UploadQuestionnaireDialogState
                         children: [
                           Text(
                             sec.name,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 13.5,
                               fontWeight: FontWeight.w800,
-                              color: CmTheme.navy,
+                              color: CmTheme.activeInk,
                             ),
                           ),
                           const SizedBox(height: 2),
@@ -2030,9 +2046,9 @@ class _UploadQuestionnaireDialogState
                             'Items ${sec.itemRangeLabel} (${sec.questions.length} ${sec.questions.length == 1 ? "item" : "items"}) \u00B7 '
                             '${_trim(sec.defaultPoints)} ${sec.defaultPoints == 1 ? "pt" : "pts"}/item \u00B7 '
                             '${_trim(sec.totalPoints)} pts total',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 11.5,
-                              color: CmTheme.slateText,
+                              color: CmTheme.activeMuted,
                             ),
                           ),
                         ],
@@ -2051,14 +2067,14 @@ class _UploadQuestionnaireDialogState
                           ? Icons.keyboard_arrow_down
                           : Icons.chevron_right,
                       size: 18,
-                      color: CmTheme.slateText,
+                      color: CmTheme.activeMuted,
                     ),
                   ],
                 ),
               ),
             ),
             if (expanded) ...[
-              const Divider(height: 1, color: CmTheme.lineBorder),
+              Divider(height: 1, color: CmTheme.activeLine),
               ConstrainedBox(
                 constraints: const BoxConstraints(maxHeight: 280),
                 child: ListView.separated(
@@ -2066,7 +2082,7 @@ class _UploadQuestionnaireDialogState
                   padding: const EdgeInsets.all(12),
                   itemCount: sec.questions.length,
                   separatorBuilder: (_, _) =>
-                      const Divider(height: 14, color: CmTheme.lineBorder),
+                      Divider(height: 14, color: CmTheme.activeLine),
                   itemBuilder: (context, qIdx) {
                     final q = sec.questions[qIdx];
                     return Column(
@@ -2083,17 +2099,17 @@ class _UploadQuestionnaireDialogState
                                   fontWeight: FontWeight.w600,
                                   color: q.hasIssues
                                       ? Theme.of(context).colorScheme.error
-                                      : CmTheme.navy,
+                                      : CmTheme.activeInk,
                                 ),
                               ),
                             ),
                             const SizedBox(width: 8),
                             Text(
                               '${_trim(q.points)} ${q.points == 1 ? "pt" : "pts"}',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 11.5,
                                 fontWeight: FontWeight.w700,
-                                color: CmTheme.slateText,
+                                color: CmTheme.activeMuted,
                               ),
                             ),
                             IconButton(
@@ -2102,9 +2118,9 @@ class _UploadQuestionnaireDialogState
                               iconSize: 16,
                               onPressed: () =>
                                   _editReviewedQuestion(sIdx, qIdx),
-                              icon: const Icon(
+                              icon: Icon(
                                 Icons.edit_outlined,
-                                color: CmTheme.slateText,
+                                color: CmTheme.activeMuted,
                               ),
                             ),
                             IconButton(
@@ -2113,9 +2129,9 @@ class _UploadQuestionnaireDialogState
                               iconSize: 16,
                               onPressed: () =>
                                   _deleteReviewedQuestion(sIdx, qIdx),
-                              icon: const Icon(
+                              icon: Icon(
                                 Icons.delete_outline,
-                                color: CmTheme.slateText,
+                                color: CmTheme.activeMuted,
                               ),
                             ),
                           ],
@@ -2148,7 +2164,7 @@ class _UploadQuestionnaireDialogState
                                             ? Theme.of(context)
                                                   .colorScheme
                                                   .error
-                                            : CmTheme.slateText,
+                                            : CmTheme.activeMuted,
                                       ),
                                     );
                                   },
@@ -2185,10 +2201,8 @@ class _UploadQuestionnaireDialogState
 
 const int _kMinBatchItems = 1;
 const int _kMaxBatchItems = 100;
-const Icon _kDropdownChevron = Icon(
-  Icons.expand_more,
-  color: CmTheme.slateText,
-);
+Icon get _kDropdownChevron =>
+    Icon(Icons.expand_more, color: CmTheme.activeMuted);
 
 String? _validateBatchItemCount(
   String? input, {
@@ -2225,6 +2239,7 @@ class _BatchItemCountField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context); // Refresh context-free styles on theme changes.
     return _Field(
       label,
       TextFormField(
@@ -2243,7 +2258,7 @@ class _BatchItemCountField extends StatelessWidget {
             enabled: enabled,
             tooltip: 'Choose ${label.toLowerCase()}',
             icon: _kDropdownChevron,
-            color: CmTheme.surfaceWhite,
+            color: CmTheme.cardSurface(context),
             surfaceTintColor: CmTheme.transparent,
             position: PopupMenuPosition.under,
             constraints: const BoxConstraints(minWidth: 96, maxHeight: 288),
@@ -2314,6 +2329,7 @@ class _AddItemsDialogState extends State<_AddItemsDialog> {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context); // Refresh context-free styles on theme changes.
     final noun = widget.answerKeyOnly ? 'items' : 'questions';
     final label = widget.answerKeyOnly ? 'Items' : 'Questions';
     final actionLabel = widget.answerKeyOnly ? 'Add item' : 'Add question';
@@ -2516,6 +2532,7 @@ class _ExamSectionDialogState extends State<_ExamSectionDialog> {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context); // Refresh context-free styles on theme changes.
     return PopScope(
       canPop: !_saving,
       child: _CmDialog(
@@ -2852,7 +2869,7 @@ Future<AssessmentCreationResult?> showAssessmentCreation(
         actions: [
           TextButton(
             style: TextButton.styleFrom(
-              foregroundColor: CmTheme.slateText,
+              foregroundColor: CmTheme.activeMuted,
               minimumSize: const Size(0, 40),
               padding: const EdgeInsets.symmetric(horizontal: 14),
               textStyle: const TextStyle(
@@ -2915,7 +2932,7 @@ Future<AssessmentCreationResult?> showAssessmentCreation(
                   : ['performance_task', 'laboratory'].contains(type)
                   ? 'Counts under Performance Tasks / Laboratory.'
                   : 'Counts under Major Examination.',
-              style: const TextStyle(color: CmTheme.slateText, fontSize: 13),
+              style: TextStyle(color: CmTheme.activeMuted, fontSize: 13),
             ),
             const SizedBox(height: 14),
             OutlinedButton.icon(
@@ -3019,8 +3036,7 @@ Future<AssessmentCreationResult?> _showManualColumnForm(
               maxScore > 9999999999.99 ||
               (maxScore * 100 - (maxScore * 100).round()).abs() > 0.000001) {
             setS(
-              () => error =
-                  'Enter a positive maximum score with at most two decimal places.',
+              () => error = 'Enter a positive maximum score with at most two decimal places.',
             );
             return;
           }
@@ -3074,7 +3090,7 @@ Future<AssessmentCreationResult?> _showManualColumnForm(
           actions: [
             TextButton(
               style: TextButton.styleFrom(
-                foregroundColor: CmTheme.slateText,
+                foregroundColor: CmTheme.activeMuted,
                 minimumSize: const Size(0, 40),
                 padding: const EdgeInsets.symmetric(horizontal: 14),
                 textStyle: const TextStyle(
@@ -3099,7 +3115,7 @@ Future<AssessmentCreationResult?> _showManualColumnForm(
                 decoration: _floatingDeco('Assessment Type', locked: true),
                 child: Text(
                   _kAssessmentTypes[type] ?? type,
-                  style: _inputText.copyWith(color: CmTheme.slateText),
+                  style: _inputText.copyWith(color: CmTheme.activeMuted),
                 ),
               ),
               const SizedBox(height: 14),
@@ -3183,12 +3199,12 @@ Future<AssessmentCreationResult?> _showManualColumnForm(
               ),
               if (siblings.isNotEmpty) ...[
                 const SizedBox(height: 16),
-                const Text(
+                Text(
                   'Sections',
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
-                    color: CmTheme.navy,
+                    color: CmTheme.activeInk,
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -3615,9 +3631,9 @@ Future<int?> showExamDetailsModal(
                   ),
                   Text(
                     '$count ${count == 1 ? 'student' : 'students'}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12.5,
-                      color: CmTheme.slateText,
+                      color: CmTheme.activeMuted,
                     ),
                   ),
                 ],
@@ -3647,18 +3663,18 @@ Future<int?> showExamDetailsModal(
                     if (value.isNotEmpty && onClear != null)
                       InkWell(
                         onTap: saving ? null : onClear,
-                        child: const Padding(
+                        child: Padding(
                           padding: EdgeInsets.all(4),
                           child: Icon(
                             Icons.clear,
                             size: 15,
-                            color: CmTheme.slateText,
+                            color: CmTheme.activeMuted,
                           ),
                         ),
                       ),
                     Padding(
                       padding: const EdgeInsets.only(right: 10),
-                      child: Icon(icon, size: 17, color: CmTheme.slateText),
+                      child: Icon(icon, size: 17, color: CmTheme.activeMuted),
                     ),
                   ],
                 ),
@@ -3667,7 +3683,7 @@ Future<int?> showExamDetailsModal(
                 value.isEmpty ? placeholder : value,
                 overflow: TextOverflow.ellipsis,
                 style: value.isEmpty
-                    ? const TextStyle(color: CmTheme.slateText, fontSize: 13)
+                    ? TextStyle(color: CmTheme.activeMuted, fontSize: 13)
                     : _inputText,
               ),
             ),
@@ -3680,7 +3696,7 @@ Future<int?> showExamDetailsModal(
             child: Text(
               value,
               overflow: TextOverflow.ellipsis,
-              style: _inputText.copyWith(color: CmTheme.slateText),
+              style: _inputText.copyWith(color: CmTheme.activeMuted),
             ),
           );
         }
@@ -3696,42 +3712,42 @@ Future<int?> showExamDetailsModal(
             width: double.infinity,
             padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
             decoration: BoxDecoration(
-              color: CmTheme.background,
+              color: CmTheme.activePage,
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: CmTheme.lineBorder),
+              border: Border.all(color: CmTheme.activeLine),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Row(
                   children: [
-                    const Expanded(
+                    Expanded(
                       child: Text(
                         'PAPER HEADER PREVIEW',
                         style: TextStyle(
                           fontSize: 10.5,
                           letterSpacing: 0.7,
                           fontWeight: FontWeight.w800,
-                          color: CmTheme.slateText,
+                          color: CmTheme.activeMuted,
                         ),
                       ),
                     ),
                     if (isMajor && refLine.isNotEmpty)
                       Text(
                         '$refLine · Page 1',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
-                          color: CmTheme.navy,
+                          color: CmTheme.activeInk,
                         ),
                       )
                     else
-                      const Text(
+                      Text(
                         'Page 1',
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
-                          color: CmTheme.navy,
+                          color: CmTheme.activeInk,
                         ),
                       ),
                   ],
@@ -3740,10 +3756,10 @@ Future<int?> showExamDetailsModal(
                 Text(
                   subjName,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w800,
-                    color: CmTheme.navy,
+                    color: CmTheme.activeInk,
                   ),
                 ),
                 if (isMajor) ...[
@@ -3753,9 +3769,9 @@ Future<int?> showExamDetailsModal(
                       child: Text(
                         dateLine,
                         textAlign: TextAlign.center,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 11.5,
-                          color: CmTheme.slateText,
+                          color: CmTheme.activeMuted,
                         ),
                       ),
                     ),
@@ -3765,9 +3781,9 @@ Future<int?> showExamDetailsModal(
                       child: Text(
                         timeLine,
                         textAlign: TextAlign.center,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 11.5,
-                          color: CmTheme.slateText,
+                          color: CmTheme.activeMuted,
                         ),
                       ),
                     ),
@@ -3775,19 +3791,19 @@ Future<int?> showExamDetailsModal(
                   Text(
                     termAndSy,
                     textAlign: TextAlign.center,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w800,
-                      color: CmTheme.navy,
+                      color: CmTheme.activeInk,
                     ),
                   ),
                   Text(
                     effectiveTitle,
                     textAlign: TextAlign.center,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w800,
-                      color: CmTheme.navy,
+                      color: CmTheme.activeInk,
                     ),
                   ),
                 ] else ...[
@@ -3795,10 +3811,10 @@ Future<int?> showExamDetailsModal(
                   Text(
                     effectiveTitle,
                     textAlign: TextAlign.center,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w800,
-                      color: CmTheme.navy,
+                      color: CmTheme.activeInk,
                     ),
                   ),
                 ],
@@ -3818,7 +3834,7 @@ Future<int?> showExamDetailsModal(
           actions: [
             TextButton(
               style: TextButton.styleFrom(
-                foregroundColor: CmTheme.slateText,
+                foregroundColor: CmTheme.activeMuted,
                 minimumSize: const Size(0, 40),
                 padding: const EdgeInsets.symmetric(horizontal: 14),
                 textStyle: const TextStyle(
@@ -3834,12 +3850,12 @@ Future<int?> showExamDetailsModal(
               style: _compactPrimaryStyle,
               onPressed: saving ? null : save,
               child: saving
-                  ? const SizedBox(
+                  ? SizedBox(
                       width: 18,
                       height: 18,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        color: CmTheme.navy,
+                        color: CmTheme.activeInk,
                       ),
                     )
                   : Text(
@@ -3869,10 +3885,10 @@ Future<int?> showExamDetailsModal(
                     children: [
                       Row(
                         children: [
-                          const Icon(
+                          Icon(
                             Icons.upload_file_outlined,
                             size: 20,
-                            color: CmTheme.navy,
+                            color: CmTheme.activeInk,
                           ),
                           const SizedBox(width: 10),
                           Expanded(
@@ -3883,10 +3899,10 @@ Future<int?> showExamDetailsModal(
                                   importedPaper!.fileName,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 13,
                                     fontWeight: FontWeight.w700,
-                                    color: CmTheme.navy,
+                                    color: CmTheme.activeInk,
                                   ),
                                 ),
                                 const SizedBox(height: 2),
@@ -3895,9 +3911,9 @@ Future<int?> showExamDetailsModal(
                                   '${importedPaper!.sections.length} '
                                   '${importedPaper!.sections.length == 1 ? "section" : "sections"} '
                                   '· ${_trim(importedPaper!.totalPoints)} total points.',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 11.5,
-                                    color: CmTheme.slateText,
+                                    color: CmTheme.activeMuted,
                                   ),
                                 ),
                               ],
@@ -3974,9 +3990,9 @@ Future<int?> showExamDetailsModal(
                           padding: const EdgeInsets.only(top: 2),
                           child: Text(
                             '• ${sec.name} (Items ${sec.itemRangeLabel} · ${_trim(sec.totalPoints)} pts)',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 11.5,
-                              color: CmTheme.slateText,
+                              color: CmTheme.activeMuted,
                             ),
                           ),
                         ),
@@ -4006,7 +4022,7 @@ Future<int?> showExamDetailsModal(
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
-                        color: CmTheme.slateText,
+                        color: CmTheme.activeMuted,
                       ),
                     ),
                   ),
@@ -4235,22 +4251,22 @@ Future<int?> showExamDetailsModal(
               // 4. Sections checkbox list
               if (siblings.isNotEmpty) ...[
                 const SizedBox(height: 18),
-                const Text(
+                Text(
                   'Sections',
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
-                    color: CmTheme.navy,
+                    color: CmTheme.activeInk,
                   ),
                 ),
                 const SizedBox(height: 4),
                 for (final sec in siblings)
                   if (_id(sec['id']) != null) sectionRow(sec),
-                const Padding(
+                Padding(
                   padding: EdgeInsets.only(top: 4),
                   child: Text(
                     'Checked sections are pre-selected when you assign & publish.',
-                    style: TextStyle(fontSize: 12, color: CmTheme.slateText),
+                    style: TextStyle(fontSize: 12, color: CmTheme.activeMuted),
                   ),
                 ),
               ],
@@ -4502,7 +4518,7 @@ class _ExamsTabState extends State<ExamsTab> {
     final choice = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
-      backgroundColor: CmTheme.surfaceWhite,
+      backgroundColor: CmTheme.activeSurface,
       constraints: const BoxConstraints(maxWidth: 560),
       builder: (sheetContext) => SafeArea(
         child: Padding(
@@ -4511,17 +4527,17 @@ class _ExamsTabState extends State<ExamsTab> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
+              Text(
                 'Create Exam',
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w800,
-                  color: CmTheme.navy,
+                  color: CmTheme.activeInk,
                 ),
               ),
               const SizedBox(height: 8),
               ListTile(
-                leading: const Icon(Icons.edit_document, color: CmTheme.navy),
+                leading: Icon(Icons.edit_document, color: CmTheme.activeInk),
                 title: const Text('Build Exam'),
                 subtitle: const Text(
                   'Create an exam using CheckMate questions and answer keys.',
@@ -4529,7 +4545,7 @@ class _ExamsTabState extends State<ExamsTab> {
                 onTap: () => Navigator.pop(sheetContext, 'builder'),
               ),
               ListTile(
-                leading: const Icon(Icons.key_outlined, color: CmTheme.navy),
+                leading: Icon(Icons.key_outlined, color: CmTheme.activeInk),
                 title: const Text('Add Answer Key and Create Answer Sheets'),
                 subtitle: const Text(
                   'Set up answer keys and printable answer sheets without a questionnaire.',
@@ -4537,9 +4553,9 @@ class _ExamsTabState extends State<ExamsTab> {
                 onTap: () => Navigator.pop(sheetContext, 'answer_key'),
               ),
               ListTile(
-                leading: const Icon(
+                leading: Icon(
                   Icons.picture_as_pdf_outlined,
-                  color: CmTheme.navy,
+                  color: CmTheme.activeInk,
                 ),
                 title: const Text('Upload Questionnaire'),
                 subtitle: const Text(
@@ -4700,6 +4716,7 @@ class _ExamsTabState extends State<ExamsTab> {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context); // Refresh context-free styles on theme changes.
     final openId = _openExamId;
     return PopScope(
       canPop: openId == null,
@@ -4733,10 +4750,10 @@ class _ExamsTabState extends State<ExamsTab> {
                   style: _inputText,
                   decoration: _deco(
                     'All sections',
-                    prefix: const Icon(
+                    prefix: Icon(
                       Icons.filter_list,
                       size: 18,
-                      color: CmTheme.slateText,
+                      color: CmTheme.activeMuted,
                     ),
                   ),
                   items: [
@@ -4765,13 +4782,13 @@ class _ExamsTabState extends State<ExamsTab> {
             children: [
               Row(
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       'Exams',
                       style: TextStyle(
                         fontSize: 26,
                         fontWeight: FontWeight.w800,
-                        color: CmTheme.navy,
+                        color: CmTheme.activeInk,
                       ),
                     ),
                   ),
@@ -4813,7 +4830,7 @@ class _ExamsTabState extends State<ExamsTab> {
             Text(
               _error!,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: CmTheme.navy),
+              style: TextStyle(color: CmTheme.activeInk),
             ),
             const SizedBox(height: 12),
             FilledButton(
@@ -4833,10 +4850,10 @@ class _ExamsTabState extends State<ExamsTab> {
         padding: 36,
         child: Column(
           children: [
-            const Icon(
+            Icon(
               Icons.assignment_outlined,
               size: 44,
-              color: CmTheme.slateText,
+              color: CmTheme.activeMuted,
             ),
             const SizedBox(height: 12),
             Text(
@@ -4846,10 +4863,10 @@ class _ExamsTabState extends State<ExamsTab> {
                         ? 'No exams yet.'
                         : 'No exams in this section.'),
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w700,
-                color: CmTheme.navy,
+                color: CmTheme.activeInk,
               ),
             ),
             const SizedBox(height: 6),
@@ -4860,7 +4877,7 @@ class _ExamsTabState extends State<ExamsTab> {
                         ? 'Tap Add exam to create one.'
                         : 'Choose another section or tap Add exam.'),
               textAlign: TextAlign.center,
-              style: const TextStyle(color: CmTheme.slateText),
+              style: TextStyle(color: CmTheme.activeMuted),
             ),
           ],
         ),
@@ -4904,13 +4921,13 @@ class _ExamsTabState extends State<ExamsTab> {
           width: 42,
           height: 42,
           decoration: BoxDecoration(
-            color: CmTheme.background,
+            color: CmTheme.activePage,
             borderRadius: BorderRadius.circular(10),
           ),
-          child: const Icon(
+          child: Icon(
             Icons.assignment_outlined,
             size: 20,
-            color: CmTheme.navy,
+            color: CmTheme.activeInk,
           ),
         ),
         const SizedBox(width: 14),
@@ -4920,39 +4937,33 @@ class _ExamsTabState extends State<ExamsTab> {
             children: [
               Text(
                 typeLabel,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 11,
                   letterSpacing: 0.8,
                   fontWeight: FontWeight.w700,
-                  color: CmTheme.slateText,
+                  color: CmTheme.activeMuted,
                 ),
               ),
               const SizedBox(height: 4),
               Text(
                 title,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 15.5,
                   fontWeight: FontWeight.w700,
-                  color: CmTheme.navy,
+                  color: CmTheme.activeInk,
                 ),
               ),
               const SizedBox(height: 3),
               Text(
                 '${_examSubjectAndSectionsLabel(exam)} · ${gradingPeriodLabels[exam['grading_period']] ?? 'Period unassigned'}',
-                style: const TextStyle(
-                  fontSize: 12.5,
-                  color: CmTheme.slateText,
-                ),
+                style: TextStyle(fontSize: 12.5, color: CmTheme.activeMuted),
               ),
               if (counts != null) ...[
                 const SizedBox(height: 3),
                 Text(
                   '${counts.sections} ${counts.sections == 1 ? 'section' : 'sections'}'
                   ' · ${counts.questions} ${counts.questions == 1 ? 'question' : 'questions'}',
-                  style: const TextStyle(
-                    fontSize: 11.5,
-                    color: CmTheme.slateText,
-                  ),
+                  style: TextStyle(fontSize: 11.5, color: CmTheme.activeMuted),
                 ),
               ],
             ],
@@ -6329,11 +6340,11 @@ class _ExamBuilderPaneState extends State<_ExamBuilderPane> {
                 children: [
                   Text(
                     badgeCategory,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11,
                       letterSpacing: 0.8,
                       fontWeight: FontWeight.w700,
-                      color: CmTheme.slateText,
+                      color: CmTheme.activeMuted,
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -6343,28 +6354,28 @@ class _ExamBuilderPaneState extends State<_ExamBuilderPane> {
               const SizedBox(height: 8),
               Text(
                 displayTitle,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 21,
                   fontWeight: FontWeight.w800,
-                  color: CmTheme.navy,
+                  color: CmTheme.activeInk,
                 ),
               ),
               const SizedBox(height: 6),
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.class_outlined,
                     size: 14,
-                    color: CmTheme.slateText,
+                    color: CmTheme.activeMuted,
                   ),
                   const SizedBox(width: 6),
                   Flexible(
                     child: Text(
                       subjectAndSections,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12.5,
-                        color: CmTheme.slateText,
+                        color: CmTheme.activeMuted,
                       ),
                     ),
                   ),
@@ -6374,16 +6385,14 @@ class _ExamBuilderPaneState extends State<_ExamBuilderPane> {
                 const SizedBox(height: 4),
                 Text(
                   metaParts.join(' · '),
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    color: CmTheme.slateText,
-                  ),
+                  style: TextStyle(fontSize: 12.5, color: CmTheme.activeMuted),
                 ),
               ],
             ],
           ),
         ),
-        if (status.trim().toLowerCase() != 'published' || !hasGradingDetails) ...[
+        if (status.trim().toLowerCase() != 'published' ||
+            !hasGradingDetails) ...[
           const SizedBox(width: 12),
           OutlinedButton.icon(
             style: _outlineStyle,
@@ -6398,6 +6407,7 @@ class _ExamBuilderPaneState extends State<_ExamBuilderPane> {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context); // Refresh context-free styles on theme changes.
     if (_loading) return const Center(child: CircularProgressIndicator());
 
     if (_error != null) {
@@ -6416,7 +6426,7 @@ class _ExamBuilderPaneState extends State<_ExamBuilderPane> {
               Text(
                 _error!,
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: CmTheme.navy),
+                style: TextStyle(color: CmTheme.primaryInk(context)),
               ),
               const SizedBox(height: 14),
               Wrap(
@@ -6457,13 +6467,13 @@ class _ExamBuilderPaneState extends State<_ExamBuilderPane> {
               // Title row
               Row(
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       'Exam Builder',
                       style: TextStyle(
                         fontSize: 26,
                         fontWeight: FontWeight.w800,
-                        color: CmTheme.navy,
+                        color: CmTheme.activeInk,
                       ),
                     ),
                   ),
@@ -6516,9 +6526,9 @@ class _ExamBuilderPaneState extends State<_ExamBuilderPane> {
               ),
               const SizedBox(height: 16),
               _validationBanner(),
-              const Padding(
+              Padding(
                 padding: EdgeInsets.symmetric(vertical: 18),
-                child: Divider(height: 1, color: CmTheme.lineBorder),
+                child: Divider(height: 1, color: CmTheme.activeLine),
               ),
 
               if (wide)
@@ -6566,13 +6576,13 @@ class _ExamBuilderPaneState extends State<_ExamBuilderPane> {
                 color: accent,
               ),
               const SizedBox(width: 10),
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Publishing',
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w800,
-                    color: CmTheme.navy,
+                    color: CmTheme.activeInk,
                   ),
                 ),
               ),
@@ -6634,10 +6644,7 @@ class _ExamBuilderPaneState extends State<_ExamBuilderPane> {
                 padding: const EdgeInsets.only(top: 2),
                 child: Text(
                   warning,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: CmTheme.slateText,
-                  ),
+                  style: TextStyle(fontSize: 12, color: CmTheme.activeMuted),
                 ),
               ),
           ],
@@ -6659,11 +6666,11 @@ class _ExamBuilderPaneState extends State<_ExamBuilderPane> {
           width: tile,
           height: tile,
           decoration: BoxDecoration(
-            color: CmTheme.background,
+            color: CmTheme.activePage,
             borderRadius: BorderRadius.circular(9),
-            border: Border.all(color: CmTheme.lineBorder),
+            border: Border.all(color: CmTheme.activeLine),
           ),
-          child: Icon(icon, size: compact ? 16 : 18, color: CmTheme.navy),
+          child: Icon(icon, size: compact ? 16 : 18, color: CmTheme.activeInk),
         ),
         SizedBox(width: compact ? 8 : 10),
         Flexible(
@@ -6675,7 +6682,7 @@ class _ExamBuilderPaneState extends State<_ExamBuilderPane> {
                 style: TextStyle(
                   fontSize: compact ? 16 : 18,
                   fontWeight: FontWeight.w800,
-                  color: CmTheme.navy,
+                  color: CmTheme.activeInk,
                 ),
               ),
               FittedBox(
@@ -6683,10 +6690,7 @@ class _ExamBuilderPaneState extends State<_ExamBuilderPane> {
                 alignment: Alignment.centerLeft,
                 child: Text(
                   label,
-                  style: const TextStyle(
-                    fontSize: 11.5,
-                    color: CmTheme.slateText,
-                  ),
+                  style: TextStyle(fontSize: 11.5, color: CmTheme.activeMuted),
                 ),
               ),
             ],
@@ -6713,20 +6717,20 @@ class _ExamBuilderPaneState extends State<_ExamBuilderPane> {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Text(
+                  Text(
                     'Exam Sections',
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w800,
-                      color: CmTheme.navy,
+                      color: CmTheme.activeInk,
                     ),
                   ),
                   const SizedBox(width: 6),
                   Text(
                     '(${_sections.length})',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12.5,
-                      color: CmTheme.slateText,
+                      color: CmTheme.activeMuted,
                     ),
                   ),
                 ],
@@ -6765,12 +6769,12 @@ class _ExamBuilderPaneState extends State<_ExamBuilderPane> {
         ),
         const SizedBox(height: 12),
         if (_sections.isEmpty)
-          const _Card(
+          _Card(
             padding: 36,
             child: Center(
               child: Text(
                 'No sections yet',
-                style: TextStyle(fontSize: 13, color: CmTheme.slateText),
+                style: TextStyle(fontSize: 13, color: CmTheme.activeMuted),
               ),
             ),
           )
@@ -6778,9 +6782,9 @@ class _ExamBuilderPaneState extends State<_ExamBuilderPane> {
           for (var i = 0; i < _sections.length; i++)
             _sectionCard(_sections[i], i),
         const SizedBox(height: 4),
-        const Text(
+        Text(
           'Changes updated for this session',
-          style: TextStyle(fontSize: 11.5, color: CmTheme.slateText),
+          style: TextStyle(fontSize: 11.5, color: CmTheme.activeMuted),
         ),
       ],
     );
@@ -6849,10 +6853,10 @@ class _ExamBuilderPaneState extends State<_ExamBuilderPane> {
                         children: [
                           Text(
                             name,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 14.5,
                               fontWeight: FontWeight.w700,
-                              color: CmTheme.navy,
+                              color: CmTheme.activeInk,
                             ),
                           ),
                           const SizedBox(height: 2),
@@ -6861,9 +6865,9 @@ class _ExamBuilderPaneState extends State<_ExamBuilderPane> {
                             '${_trim(_num(section['default_points']))} ${_num(section['default_points']) == 1 ? 'pt' : 'pts'}/item · '
                             '$savedItemsLabel'
                             '${drafts.isNotEmpty ? ' (+${drafts.length} unsaved)' : ''}',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 11.5,
-                              color: CmTheme.slateText,
+                              color: CmTheme.activeMuted,
                             ),
                           ),
                         ],
@@ -6878,7 +6882,7 @@ class _ExamBuilderPaneState extends State<_ExamBuilderPane> {
                         tooltip: 'Shuffle questions',
                         visualDensity: VisualDensity.compact,
                         iconSize: 18,
-                        color: CmTheme.slateText,
+                        color: CmTheme.activeMuted,
                         icon: const Icon(Icons.shuffle),
                         onPressed: _savingBulk
                             ? null
@@ -6889,7 +6893,7 @@ class _ExamBuilderPaneState extends State<_ExamBuilderPane> {
                         tooltip: 'Edit section',
                         visualDensity: VisualDensity.compact,
                         iconSize: 18,
-                        color: CmTheme.slateText,
+                        color: CmTheme.activeMuted,
                         icon: const Icon(Icons.edit_outlined),
                         onPressed: _savingBulk
                             ? null
@@ -6902,7 +6906,7 @@ class _ExamBuilderPaneState extends State<_ExamBuilderPane> {
                         tooltip: 'Delete section',
                         visualDensity: VisualDensity.compact,
                         iconSize: 18,
-                        color: CmTheme.slateText,
+                        color: CmTheme.activeMuted,
                         icon: const Icon(Icons.delete_outline),
                         onPressed: _savingBulk || sid == null
                             ? null
@@ -6914,7 +6918,7 @@ class _ExamBuilderPaneState extends State<_ExamBuilderPane> {
                           ? Icons.keyboard_arrow_down
                           : Icons.chevron_right,
                       size: 20,
-                      color: CmTheme.slateText,
+                      color: CmTheme.activeMuted,
                     ),
                     const SizedBox(width: 4),
                   ],
@@ -6922,7 +6926,7 @@ class _ExamBuilderPaneState extends State<_ExamBuilderPane> {
               ),
             ),
             if (expanded) ...[
-              const Divider(height: 1, color: CmTheme.lineBorder),
+              Divider(height: 1, color: CmTheme.activeLine),
               Padding(
                 padding: const EdgeInsets.all(16),
                 child: Column(
@@ -6934,19 +6938,19 @@ class _ExamBuilderPaneState extends State<_ExamBuilderPane> {
                         child: Center(
                           child: Column(
                             children: [
-                              const Icon(
+                              Icon(
                                 Icons.description_outlined,
                                 size: 22,
-                                color: CmTheme.slateText,
+                                color: CmTheme.activeMuted,
                               ),
                               const SizedBox(height: 6),
                               Text(
                                 _answerKeyOnly
                                     ? 'No items yet'
                                     : 'No questions yet',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 12.5,
-                                  color: CmTheme.slateText,
+                                  color: CmTheme.activeMuted,
                                 ),
                               ),
                             ],
@@ -6975,7 +6979,7 @@ class _ExamBuilderPaneState extends State<_ExamBuilderPane> {
                           OutlinedButton.icon(
                             style: _outlineStyle.copyWith(
                               backgroundColor: WidgetStatePropertyAll(
-                                CmTheme.background,
+                                CmTheme.activePage,
                               ),
                             ),
                             onPressed: _savingBulk
@@ -7050,15 +7054,15 @@ class _ExamBuilderPaneState extends State<_ExamBuilderPane> {
               height: 26,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: isSelected ? CmTheme.emeraldSuccess : CmTheme.background,
+                color: isSelected ? CmTheme.emeraldSuccess : CmTheme.activePage,
                 borderRadius: BorderRadius.circular(7),
               ),
               child: Text(
                 letter,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 11.5,
                   fontWeight: FontWeight.w800,
-                  color: CmTheme.navy,
+                  color: CmTheme.activeInk,
                 ),
               ),
             ),
@@ -7116,8 +7120,10 @@ class _ExamBuilderPaneState extends State<_ExamBuilderPane> {
           decoration: _deco('ENTER ANSWER IN CAPS').copyWith(
             fillColor: !missingKey
                 ? CmTheme.navy.withValues(alpha: 0.08)
-                : CmTheme.surfaceWhite,
-            enabledBorder: _ob(!missingKey ? CmTheme.navy : CmTheme.lineBorder),
+                : CmTheme.activeSurface,
+            enabledBorder: _ob(
+              !missingKey ? CmTheme.activeInk : CmTheme.activeLine,
+            ),
           ),
         ),
       );
@@ -7139,17 +7145,17 @@ class _ExamBuilderPaneState extends State<_ExamBuilderPane> {
                   children: [
                     Text(
                       '${_answerKeyOnly ? 'Item' : 'Question'} $number',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w800,
-                        color: CmTheme.navy,
+                        color: CmTheme.activeInk,
                       ),
                     ),
                     Text(
                       '$pointsLabel ${pointsLabel == '1' ? 'pt' : 'pts'}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11.5,
-                        color: CmTheme.slateText,
+                        color: CmTheme.activeMuted,
                       ),
                     ),
                     if (missingKey)
@@ -7162,12 +7168,12 @@ class _ExamBuilderPaneState extends State<_ExamBuilderPane> {
                           color: CmTheme.amberWarning.withValues(alpha: 0.18),
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        child: const Text(
+                        child: Text(
                           'Answer key needed',
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
-                            color: CmTheme.navy,
+                            color: CmTheme.activeInk,
                           ),
                         ),
                       ),
@@ -7178,7 +7184,7 @@ class _ExamBuilderPaneState extends State<_ExamBuilderPane> {
                 tooltip: 'Discard question',
                 visualDensity: VisualDensity.compact,
                 iconSize: 17,
-                color: CmTheme.slateText,
+                color: CmTheme.activeMuted,
                 icon: const Icon(Icons.delete_outline),
                 onPressed: _savingBulk
                     ? null
@@ -7260,7 +7266,7 @@ class _ExamBuilderPaneState extends State<_ExamBuilderPane> {
                     style: TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w700,
-                      color: CmTheme.navy,
+                      color: CmTheme.activeInk,
                     ),
                   ),
                 ],
@@ -7273,7 +7279,7 @@ class _ExamBuilderPaneState extends State<_ExamBuilderPane> {
             _ErrorText(entry.errorMessage!),
           ],
           const SizedBox(height: 8),
-          const Divider(height: 1, color: CmTheme.lineBorder),
+          Divider(height: 1, color: CmTheme.activeLine),
         ],
       ),
     );
@@ -7342,15 +7348,15 @@ class _ExamBuilderPaneState extends State<_ExamBuilderPane> {
               height: 26,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: isCorrect ? CmTheme.emeraldSuccess : CmTheme.background,
+                color: isCorrect ? CmTheme.emeraldSuccess : CmTheme.activePage,
                 borderRadius: BorderRadius.circular(7),
               ),
               child: Text(
                 letter,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 11.5,
                   fontWeight: FontWeight.w800,
-                  color: CmTheme.navy,
+                  color: CmTheme.activeInk,
                 ),
               ),
             ),
@@ -7400,9 +7406,9 @@ class _ExamBuilderPaneState extends State<_ExamBuilderPane> {
             decoration: _deco('ENTER ANSWER IN CAPS').copyWith(
               fillColor: !missingKey
                   ? CmTheme.navy.withValues(alpha: 0.08)
-                  : CmTheme.surfaceWhite,
+                  : CmTheme.activeSurface,
               enabledBorder: _ob(
-                !missingKey ? CmTheme.navy : CmTheme.lineBorder,
+                !missingKey ? CmTheme.activeInk : CmTheme.activeLine,
               ),
             ),
           ),
@@ -7428,19 +7434,16 @@ class _ExamBuilderPaneState extends State<_ExamBuilderPane> {
             children: [
               Text(
                 '${_answerKeyOnly ? 'Item' : 'Question'} $number',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w800,
-                  color: CmTheme.navy,
+                  color: CmTheme.activeInk,
                 ),
               ),
               const SizedBox(width: 8),
               Text(
                 '$points ${points == '1' ? 'pt' : 'pts'}',
-                style: const TextStyle(
-                  fontSize: 11.5,
-                  color: CmTheme.slateText,
-                ),
+                style: TextStyle(fontSize: 11.5, color: CmTheme.activeMuted),
               ),
               if (missingKey) ...[
                 const SizedBox(width: 8),
@@ -7453,12 +7456,12 @@ class _ExamBuilderPaneState extends State<_ExamBuilderPane> {
                     color: CmTheme.amberWarning.withValues(alpha: 0.18),
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: const Text(
+                  child: Text(
                     'Answer key needed',
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
-                      color: CmTheme.navy,
+                      color: CmTheme.activeInk,
                     ),
                   ),
                 ),
@@ -7469,7 +7472,7 @@ class _ExamBuilderPaneState extends State<_ExamBuilderPane> {
                   tooltip: 'Edit question',
                   visualDensity: VisualDensity.compact,
                   iconSize: 17,
-                  color: CmTheme.slateText,
+                  color: CmTheme.activeMuted,
                   icon: const Icon(Icons.edit_outlined),
                   onPressed: qid == null
                       ? null
@@ -7479,7 +7482,7 @@ class _ExamBuilderPaneState extends State<_ExamBuilderPane> {
                   tooltip: 'Delete question',
                   visualDensity: VisualDensity.compact,
                   iconSize: 17,
-                  color: CmTheme.slateText,
+                  color: CmTheme.activeMuted,
                   icon: const Icon(Icons.delete_outline),
                   onPressed: qid == null
                       ? null
@@ -7551,7 +7554,7 @@ class _ExamBuilderPaneState extends State<_ExamBuilderPane> {
                     style: TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w700,
-                      color: CmTheme.navy,
+                      color: CmTheme.activeInk,
                     ),
                   ),
                 ],
@@ -7567,18 +7570,18 @@ class _ExamBuilderPaneState extends State<_ExamBuilderPane> {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 if (answers.isNotEmpty)
-                  const Text(
+                  Text(
                     'Also accepted:',
-                    style: TextStyle(fontSize: 12, color: CmTheme.slateText),
+                    style: TextStyle(fontSize: 12, color: CmTheme.activeMuted),
                   ),
                 for (final a in answers)
                   Chip(
                     visualDensity: VisualDensity.compact,
-                    backgroundColor: CmTheme.background,
-                    side: const BorderSide(color: CmTheme.lineBorder),
+                    backgroundColor: CmTheme.activePage,
+                    side: BorderSide(color: CmTheme.activeLine),
                     label: Text(
                       (a['answer']?.toString() ?? '').toUpperCase(),
-                      style: const TextStyle(fontSize: 12, color: CmTheme.navy),
+                      style: TextStyle(fontSize: 12, color: CmTheme.activeInk),
                     ),
                   ),
                 if (!_isPublished)
@@ -7587,7 +7590,7 @@ class _ExamBuilderPaneState extends State<_ExamBuilderPane> {
                     icon: const Icon(Icons.add, size: 15),
                     label: const Text('Add acceptable answer'),
                     style: TextButton.styleFrom(
-                      foregroundColor: CmTheme.navy,
+                      foregroundColor: CmTheme.activeInk,
                       textStyle: const TextStyle(
                         fontFamily: CmTheme.fontFamily,
                         fontSize: 12.5,
@@ -7599,7 +7602,7 @@ class _ExamBuilderPaneState extends State<_ExamBuilderPane> {
             ),
           ],
           const SizedBox(height: 4),
-          const Divider(height: 1, color: CmTheme.lineBorder),
+          Divider(height: 1, color: CmTheme.activeLine),
         ],
       ),
     );
@@ -7615,12 +7618,12 @@ class _ExamBuilderPaneState extends State<_ExamBuilderPane> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
+        Text(
           'Exam Papers',
           style: TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w800,
-            color: CmTheme.navy,
+            color: CmTheme.activeInk,
           ),
         ),
         const SizedBox(height: 12),
@@ -7638,25 +7641,25 @@ class _ExamBuilderPaneState extends State<_ExamBuilderPane> {
           answerSheet: true,
         ),
         if (!_answerKeyOnly && instructions.isNotEmpty) ...[
-          const Padding(
+          Padding(
             padding: EdgeInsets.symmetric(vertical: 16),
-            child: Divider(height: 1, color: CmTheme.lineBorder),
+            child: Divider(height: 1, color: CmTheme.activeLine),
           ),
-          const Text(
+          Text(
             'Instructions',
             style: TextStyle(
               fontSize: 12.5,
               fontWeight: FontWeight.w800,
-              color: CmTheme.navy,
+              color: CmTheme.activeInk,
             ),
           ),
           const SizedBox(height: 6),
           Text(
             instructions,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12.5,
               height: 1.4,
-              color: CmTheme.slateText,
+              color: CmTheme.activeMuted,
             ),
           ),
         ],
@@ -7680,10 +7683,10 @@ class _ExamBuilderPaneState extends State<_ExamBuilderPane> {
                 width: 36,
                 height: 36,
                 decoration: BoxDecoration(
-                  color: CmTheme.background,
+                  color: CmTheme.activePage,
                   borderRadius: BorderRadius.circular(9),
                 ),
-                child: Icon(icon, size: 18, color: CmTheme.navy),
+                child: Icon(icon, size: 18, color: CmTheme.activeInk),
               ),
               const SizedBox(width: 10),
               Column(
@@ -7691,15 +7694,18 @@ class _ExamBuilderPaneState extends State<_ExamBuilderPane> {
                 children: [
                   Text(
                     title,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 13.5,
                       fontWeight: FontWeight.w700,
-                      color: CmTheme.navy,
+                      color: CmTheme.activeInk,
                     ),
                   ),
-                  const Text(
+                  Text(
                     'A4 · PDF document',
-                    style: TextStyle(fontSize: 11.5, color: CmTheme.slateText),
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: CmTheme.activeMuted,
+                    ),
                   ),
                 ],
               ),
@@ -7736,7 +7742,7 @@ class _ExamBuilderPaneState extends State<_ExamBuilderPane> {
                 child: Text(
                   _answerSheetClasses.first['section']?.toString() ?? 'Section',
                   overflow: TextOverflow.ellipsis,
-                  style: _inputText.copyWith(color: CmTheme.slateText),
+                  style: _inputText.copyWith(color: CmTheme.activeMuted),
                 ),
               ),
           ],
@@ -7745,10 +7751,10 @@ class _ExamBuilderPaneState extends State<_ExamBuilderPane> {
             width: double.infinity,
             child: FilledButton.icon(
               style: FilledButton.styleFrom(
-                backgroundColor: CmTheme.background,
-                foregroundColor: CmTheme.navy,
+                backgroundColor: CmTheme.activePage,
+                foregroundColor: CmTheme.activeInk,
                 minimumSize: const Size(0, 38),
-                side: const BorderSide(color: CmTheme.lineBorder),
+                side: BorderSide(color: CmTheme.activeLine),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(8),
                 ),
@@ -7768,7 +7774,9 @@ class _ExamBuilderPaneState extends State<_ExamBuilderPane> {
             children: [
               Expanded(
                 child: TextButton.icon(
-                  style: TextButton.styleFrom(foregroundColor: CmTheme.navy),
+                  style: TextButton.styleFrom(
+                    foregroundColor: CmTheme.activeInk,
+                  ),
                   onPressed: () => _printPaper(answerSheet),
                   icon: const Icon(Icons.print_outlined, size: 16),
                   label: const Text('Print', style: linkStyle),
@@ -7776,7 +7784,9 @@ class _ExamBuilderPaneState extends State<_ExamBuilderPane> {
               ),
               Expanded(
                 child: TextButton.icon(
-                  style: TextButton.styleFrom(foregroundColor: CmTheme.navy),
+                  style: TextButton.styleFrom(
+                    foregroundColor: CmTheme.activeInk,
+                  ),
                   onPressed: () => _downloadPaper(answerSheet),
                   icon: const Icon(Icons.file_download_outlined, size: 16),
                   label: const Text('Download', style: linkStyle),
@@ -7820,20 +7830,20 @@ Widget _buildMultipleChoiceKeyTiles({
                 decoration: BoxDecoration(
                   color: isSelected
                       ? CmTheme.emeraldSuccess
-                      : CmTheme.background,
+                      : CmTheme.activePage,
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(
                     color: isSelected
                         ? CmTheme.emeraldSuccess
-                        : CmTheme.lineBorder,
+                        : CmTheme.activeLine,
                   ),
                 ),
                 child: Text(
                   letter,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w800,
-                    color: CmTheme.navy,
+                    color: CmTheme.activeInk,
                   ),
                 ),
               ),
@@ -7868,10 +7878,10 @@ Widget _buildTrueFalseKeyButtons({
                   vertical: 7,
                 ),
                 decoration: BoxDecoration(
-                  color: isSelected ? CmTheme.navy : CmTheme.background,
+                  color: isSelected ? CmTheme.navy : CmTheme.activePage,
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(
-                    color: isSelected ? CmTheme.navy : CmTheme.lineBorder,
+                    color: isSelected ? CmTheme.activeInk : CmTheme.activeLine,
                   ),
                 ),
                 child: Row(
@@ -7890,7 +7900,9 @@ Widget _buildTrueFalseKeyButtons({
                       style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w800,
-                        color: isSelected ? CmTheme.surfaceWhite : CmTheme.navy,
+                        color: isSelected
+                            ? CmTheme.surfaceWhite
+                            : CmTheme.activeInk,
                       ),
                     ),
                   ],
@@ -7911,6 +7923,7 @@ class _ReadBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context); // Refresh context-free styles on theme changes.
     return Container(
       width: double.infinity,
       constraints: const BoxConstraints(minHeight: 40),
@@ -7919,15 +7932,15 @@ class _ReadBox extends StatelessWidget {
       decoration: BoxDecoration(
         color: highlight
             ? CmTheme.emeraldSuccess.withValues(alpha: 0.08)
-            : CmTheme.background,
+            : CmTheme.pageBackground(context),
         borderRadius: BorderRadius.circular(8),
         border: Border.all(
-          color: highlight ? CmTheme.emeraldSuccess : CmTheme.lineBorder,
+          color: highlight ? CmTheme.emeraldSuccess : CmTheme.hairline(context),
         ),
       ),
       child: Text(
         text.isEmpty ? '—' : text,
-        style: const TextStyle(fontSize: 13.5, color: CmTheme.navy),
+        style: TextStyle(fontSize: 13.5, color: CmTheme.primaryInk(context)),
       ),
     );
   }
@@ -8067,15 +8080,15 @@ class _DraftQuestionState extends State<_DraftQuestion> {
             height: 26,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: isSelected ? CmTheme.emeraldSuccess : CmTheme.background,
+              color: isSelected ? CmTheme.emeraldSuccess : CmTheme.activePage,
               borderRadius: BorderRadius.circular(7),
             ),
             child: Text(
               letter,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w800,
-                color: CmTheme.navy,
+                color: CmTheme.activeInk,
               ),
             ),
           ),
@@ -8127,6 +8140,7 @@ class _DraftQuestionState extends State<_DraftQuestion> {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context); // Refresh context-free styles on theme changes.
     final hasKey = widget.type == 'identification'
         ? _answer.text.trim().isNotEmpty
         : (_picked != null && _picked!.isNotEmpty);
@@ -8140,10 +8154,10 @@ class _DraftQuestionState extends State<_DraftQuestion> {
             children: [
               Text(
                 '${widget.answerKeyOnly ? 'Item' : 'Question'} ${widget.number}',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w800,
-                  color: CmTheme.navy,
+                  color: CmTheme.primaryInk(context),
                 ),
               ),
               const Spacer(),
@@ -8153,7 +8167,7 @@ class _DraftQuestionState extends State<_DraftQuestion> {
                     : 'Cancel editing',
                 visualDensity: VisualDensity.compact,
                 iconSize: 17,
-                color: CmTheme.slateText,
+                color: CmTheme.mutedInk(context),
                 icon: Icon(
                   widget.initial == null ? Icons.delete_outline : Icons.close,
                 ),
@@ -8230,7 +8244,7 @@ class _DraftQuestionState extends State<_DraftQuestion> {
                     style: TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w700,
-                      color: CmTheme.navy,
+                      color: CmTheme.primaryInk(context),
                     ),
                   ),
                 ],
@@ -8309,10 +8323,10 @@ class _PaperPreviewDialogState extends State<_PaperPreviewDialog> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
-          color: selected ? CmTheme.surfaceWhite : CmTheme.transparent,
+          color: selected ? CmTheme.activeSurface : CmTheme.transparent,
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
-            color: selected ? CmTheme.lineBorder : CmTheme.transparent,
+            color: selected ? CmTheme.activeLine : CmTheme.transparent,
           ),
         ),
         child: Row(
@@ -8321,7 +8335,7 @@ class _PaperPreviewDialogState extends State<_PaperPreviewDialog> {
             Icon(
               icon,
               size: 15,
-              color: selected ? CmTheme.navy : CmTheme.slateText,
+              color: selected ? CmTheme.activeInk : CmTheme.activeMuted,
             ),
             const SizedBox(width: 6),
             Text(
@@ -8329,7 +8343,7 @@ class _PaperPreviewDialogState extends State<_PaperPreviewDialog> {
               style: TextStyle(
                 fontSize: 12.5,
                 fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                color: selected ? CmTheme.navy : CmTheme.slateText,
+                color: selected ? CmTheme.activeInk : CmTheme.activeMuted,
               ),
             ),
           ],
@@ -8340,6 +8354,7 @@ class _PaperPreviewDialogState extends State<_PaperPreviewDialog> {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context); // Refresh context-free styles on theme changes.
     final size = MediaQuery.of(context).size;
     final q = widget.questionCount;
     final itemLabel = widget.answerKeyOnly
@@ -8347,7 +8362,7 @@ class _PaperPreviewDialogState extends State<_PaperPreviewDialog> {
         : (q == 1 ? 'question' : 'questions');
 
     return Dialog(
-      backgroundColor: CmTheme.surfaceWhite,
+      backgroundColor: CmTheme.cardSurface(context),
       surfaceTintColor: CmTheme.transparent,
       insetPadding: const EdgeInsets.all(16),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -8370,10 +8385,10 @@ class _PaperPreviewDialogState extends State<_PaperPreviewDialog> {
                           widget.answerKeyOnly
                               ? 'Answer sheet preview'
                               : 'Paper preview',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w800,
-                            color: CmTheme.navy,
+                            color: CmTheme.primaryInk(context),
                           ),
                         ),
                         const SizedBox(height: 2),
@@ -8381,9 +8396,9 @@ class _PaperPreviewDialogState extends State<_PaperPreviewDialog> {
                           '$q $itemLabel · '
                           '${_trim(widget.totalPoints)} '
                           '${widget.totalPoints == 1 ? 'point' : 'points'}',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
-                            color: CmTheme.slateText,
+                            color: CmTheme.mutedInk(context),
                           ),
                         ),
                       ],
@@ -8391,12 +8406,12 @@ class _PaperPreviewDialogState extends State<_PaperPreviewDialog> {
                   ),
                   InkWell(
                     onTap: () => Navigator.maybePop(context),
-                    child: const Padding(
+                    child: Padding(
                       padding: EdgeInsets.all(2),
                       child: Icon(
                         Icons.close,
                         size: 18,
-                        color: CmTheme.slateText,
+                        color: CmTheme.mutedInk(context),
                       ),
                     ),
                   ),
@@ -8411,7 +8426,7 @@ class _PaperPreviewDialogState extends State<_PaperPreviewDialog> {
                   Container(
                     padding: const EdgeInsets.all(3),
                     decoration: BoxDecoration(
-                      color: CmTheme.background,
+                      color: CmTheme.pageBackground(context),
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Row(
@@ -8439,23 +8454,23 @@ class _PaperPreviewDialogState extends State<_PaperPreviewDialog> {
                       IconButton(
                         tooltip: 'Print',
                         style: IconButton.styleFrom(
-                          side: const BorderSide(color: CmTheme.lineBorder),
+                          side: BorderSide(color: CmTheme.hairline(context)),
                         ),
                         icon: const Icon(Icons.print_outlined, size: 18),
-                        color: CmTheme.navy,
+                        color: CmTheme.primaryInk(context),
                         onPressed: () => widget.onPrint(_answerSheet),
                       ),
                       const SizedBox(width: 6),
                       IconButton(
                         tooltip: 'Download',
                         style: IconButton.styleFrom(
-                          side: const BorderSide(color: CmTheme.lineBorder),
+                          side: BorderSide(color: CmTheme.hairline(context)),
                         ),
                         icon: const Icon(
                           Icons.file_download_outlined,
                           size: 18,
                         ),
-                        color: CmTheme.navy,
+                        color: CmTheme.primaryInk(context),
                         onPressed: () => widget.onDownload(_answerSheet),
                       ),
                     ],
@@ -8468,8 +8483,8 @@ class _PaperPreviewDialogState extends State<_PaperPreviewDialog> {
                   borderRadius: BorderRadius.circular(10),
                   child: Container(
                     decoration: BoxDecoration(
-                      color: CmTheme.background,
-                      border: Border.all(color: CmTheme.lineBorder),
+                      color: CmTheme.pageBackground(context),
+                      border: Border.all(color: CmTheme.hairline(context)),
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: PdfPreview(
@@ -8486,7 +8501,7 @@ class _PaperPreviewDialogState extends State<_PaperPreviewDialog> {
                           child: Text(
                             _err(error),
                             textAlign: TextAlign.center,
-                            style: const TextStyle(color: CmTheme.navy),
+                            style: TextStyle(color: CmTheme.activeInk),
                           ),
                         ),
                       ),

@@ -81,7 +81,8 @@ class GradingCalculator {
     final unclassified = assessments.any(
       (a) =>
           a['grade_eligible'] == true &&
-          (a['grading_period'] == null || category(a['assessment_type']) == null),
+          (a['grading_period'] == null ||
+              category(a['assessment_type']) == null),
     );
     double applicable = 0;
     double applicableWeight = 0;

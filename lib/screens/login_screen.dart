@@ -27,6 +27,7 @@ class CmBrandPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context); // Refresh context-free styles on theme changes.
     return Container(
       color: backgroundColor,
       padding: const EdgeInsets.fromLTRB(48, 48, 48, 56),
@@ -225,21 +226,21 @@ class _LoginScreenState extends State<LoginScreen> {
   }) {
     return InputDecoration(
       labelText: label,
-      prefixIcon: Icon(icon, color: CmTheme.slateText),
+      prefixIcon: Icon(icon, color: CmTheme.activeMuted),
       suffixIcon: suffixIcon,
       filled: true,
-      fillColor: CmTheme.background,
+      fillColor: CmTheme.activePage,
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: CmTheme.lineBorder),
+        borderSide: BorderSide(color: CmTheme.activeLine),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: CmTheme.lineBorder),
+        borderSide: BorderSide(color: CmTheme.activeLine),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: CmTheme.navy, width: 1.5),
+        borderSide: BorderSide(color: CmTheme.activeInk, width: 1.5),
       ),
     );
   }
@@ -249,10 +250,10 @@ class _LoginScreenState extends State<LoginScreen> {
       constraints: const BoxConstraints(maxWidth: 420),
       child: Card(
         elevation: 0,
-        color: CmTheme.surfaceWhite,
+        color: CmTheme.cardSurface(context),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(24),
-          side: BorderSide(color: CmTheme.lineBorder),
+          side: BorderSide(color: CmTheme.hairline(context)),
         ),
         child: Padding(
           padding: const EdgeInsets.all(32),
@@ -265,23 +266,23 @@ class _LoginScreenState extends State<LoginScreen> {
                 child: Image.asset(
                   'assets/logo.png',
                   height: 150,
-                  errorBuilder: (context, error, stackTrace) => const Icon(
+                  errorBuilder: (context, error, stackTrace) => Icon(
                     Icons.fact_check_rounded,
                     size: 72,
-                    color: CmTheme.navy,
+                    color: CmTheme.activeInk,
                   ),
                 ),
               ),
 
               const SizedBox(height: 20),
 
-              const Text(
+              Text(
                 'Welcome to CheckMate',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 24,
                   fontWeight: FontWeight.w700,
-                  color: CmTheme.navy,
+                  color: CmTheme.primaryInk(context),
                 ),
               ),
 
@@ -290,7 +291,10 @@ class _LoginScreenState extends State<LoginScreen> {
               Text(
                 'Sign in to continue.',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 14, color: CmTheme.slateText),
+                style: TextStyle(
+                  fontSize: 14,
+                  color: CmTheme.mutedInk(context),
+                ),
               ),
 
               const SizedBox(height: 28),
@@ -324,7 +328,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       _obscure
                           ? Icons.visibility_outlined
                           : Icons.visibility_off_outlined,
-                      color: CmTheme.slateText,
+                      color: CmTheme.mutedInk(context),
                     ),
                     onPressed: () => setState(() => _obscure = !_obscure),
                   ),
@@ -336,7 +340,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: CmTheme.surfaceWhite,
+                    color: CmTheme.cardSurface(context),
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(color: CmTheme.redDanger),
                   ),
@@ -387,8 +391,8 @@ class _LoginScreenState extends State<LoginScreen> {
                 child: OutlinedButton(
                   onPressed: _loading ? null : _goToAdminLogin,
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: CmTheme.navy,
-                    side: const BorderSide(color: CmTheme.lineBorder),
+                    foregroundColor: CmTheme.primaryInk(context),
+                    side: BorderSide(color: CmTheme.hairline(context)),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
@@ -408,13 +412,14 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context); // Refresh context-free styles on theme changes.
     final scrollableForm = SingleChildScrollView(
       padding: const EdgeInsets.all(24),
       child: Center(child: _buildFormCard(context)),
     );
 
     return Scaffold(
-      backgroundColor: CmTheme.background,
+      backgroundColor: CmTheme.pageBackground(context),
       body: LayoutBuilder(
         builder: (context, constraints) {
           final isDesktop = constraints.maxWidth >= kDesktopBreakpoint;

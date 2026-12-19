@@ -160,13 +160,13 @@ class _StudentsScreenState extends State<StudentsScreen> {
     return InputDecoration(
       isDense: true,
       filled: true,
-      fillColor: fillColor ?? CmTheme.surfaceWhite,
+      fillColor: fillColor ?? CmTheme.activeSurface,
       errorText: errorText,
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-      border: border(CmTheme.lineBorder),
-      enabledBorder: border(CmTheme.lineBorder),
-      disabledBorder: border(CmTheme.lineBorder),
-      focusedBorder: border(CmTheme.navy, 1.5),
+      border: border(CmTheme.activeLine),
+      enabledBorder: border(CmTheme.activeLine),
+      disabledBorder: border(CmTheme.activeLine),
+      focusedBorder: border(CmTheme.activeInk, 1.5),
       errorBorder: border(CmTheme.redDanger),
       focusedErrorBorder: border(CmTheme.redDanger, 1.5),
     );
@@ -180,9 +180,9 @@ class _StudentsScreenState extends State<StudentsScreen> {
           padding: const EdgeInsets.only(bottom: 6),
           child: Text(
             label,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13,
-              color: CmTheme.slateText,
+              color: CmTheme.activeMuted,
               fontWeight: FontWeight.w500,
             ),
           ),
@@ -193,17 +193,18 @@ class _StudentsScreenState extends State<StudentsScreen> {
   }
 
   ButtonStyle get _primaryButtonStyle => FilledButton.styleFrom(
-    backgroundColor: CmTheme.navy,
-    disabledBackgroundColor: CmTheme.slateText,
+    backgroundColor: CmTheme.primaryActionFill(context),
+    foregroundColor: CmTheme.surfaceWhite,
+    disabledBackgroundColor: CmTheme.activeMuted,
     disabledForegroundColor: CmTheme.surfaceWhite,
     minimumSize: const Size.fromHeight(50),
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
   );
 
   ButtonStyle get _secondaryButtonStyle => OutlinedButton.styleFrom(
-    foregroundColor: CmTheme.navy,
-    backgroundColor: CmTheme.background,
-    side: const BorderSide(color: CmTheme.lineBorder),
+    foregroundColor: CmTheme.activeInk,
+    backgroundColor: CmTheme.activePage,
+    side: BorderSide(color: CmTheme.activeLine),
     minimumSize: const Size.fromHeight(50),
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
   );
@@ -216,7 +217,7 @@ class _StudentsScreenState extends State<StudentsScreen> {
   // ADD STUDENT MANUALLY
   // =========================
 
-  static const _studentDialogPanel = CmTheme.surfaceWhite;
+  static Color get _studentDialogPanel => CmTheme.activeSurface;
 
   Future<void> _showAddStudentDialog({
     required _AssignedSection section,
@@ -432,7 +433,7 @@ class _StudentsScreenState extends State<StudentsScreen> {
                       return PopScope(
                         canPop: !confirming,
                         child: Dialog(
-                          backgroundColor: CmTheme.surfaceWhite,
+                          backgroundColor: CmTheme.activeSurface,
                           surfaceTintColor: CmTheme.transparent,
                           insetPadding: const EdgeInsets.all(24),
                           shape: RoundedRectangleBorder(
@@ -451,21 +452,21 @@ class _StudentsScreenState extends State<StudentsScreen> {
                                 mainAxisSize: MainAxisSize.min,
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
-                                  const Text(
+                                  Text(
                                     'Confirm Add Student',
                                     style: TextStyle(
                                       fontSize: 19,
                                       fontWeight: FontWeight.w700,
-                                      color: CmTheme.navy,
+                                      color: CmTheme.activeInk,
                                     ),
                                   ),
                                   const SizedBox(height: 14),
                                   Text.rich(
                                     TextSpan(
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: 14,
                                         height: 1.5,
-                                        color: CmTheme.navy,
+                                        color: CmTheme.activeInk,
                                       ),
                                       children: [
                                         const TextSpan(text: 'You will add '),
@@ -576,13 +577,13 @@ class _StudentsScreenState extends State<StudentsScreen> {
                       children: [
                         Row(
                           children: [
-                            const Expanded(
+                            Expanded(
                               child: Text(
                                 'Add Student Manually',
                                 style: TextStyle(
                                   fontSize: 19,
                                   fontWeight: FontWeight.w700,
-                                  color: CmTheme.navy,
+                                  color: CmTheme.activeInk,
                                 ),
                               ),
                             ),
@@ -657,15 +658,15 @@ class _StudentsScreenState extends State<StudentsScreen> {
                           'Section',
                           InputDecorator(
                             decoration: _fieldDecoration(
-                              fillColor: CmTheme.background,
+                              fillColor: CmTheme.activePage,
                             ),
                             child: Text(
                               section.name,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w600,
-                                color: CmTheme.navy,
+                                color: CmTheme.activeInk,
                               ),
                             ),
                           ),
@@ -881,31 +882,31 @@ class _StudentsScreenState extends State<StudentsScreen> {
                 context: context,
                 barrierDismissible: false,
                 builder: (confirmContext) => AlertDialog(
-                  backgroundColor: CmTheme.surfaceWhite,
+                  backgroundColor: CmTheme.activeSurface,
                   surfaceTintColor: CmTheme.transparent,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(24),
                   ),
-                  title: const Text(
+                  title: Text(
                     'Save changes?',
                     style: TextStyle(
                       fontSize: 19,
                       fontWeight: FontWeight.w700,
-                      color: CmTheme.navy,
+                      color: CmTheme.activeInk,
                     ),
                   ),
-                  content: const Text(
+                  content: Text(
                     'A student’s details can be edited only once. After '
                     'saving, they can no longer be changed. Do you want to '
                     'proceed?',
-                    style: TextStyle(height: 1.5, color: CmTheme.navy),
+                    style: TextStyle(height: 1.5, color: CmTheme.activeInk),
                   ),
                   actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
                   actions: [
                     OutlinedButton(
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: CmTheme.navy,
-                        side: const BorderSide(color: CmTheme.lineBorder),
+                        foregroundColor: CmTheme.activeInk,
+                        side: BorderSide(color: CmTheme.activeLine),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
                         ),
@@ -915,7 +916,8 @@ class _StudentsScreenState extends State<StudentsScreen> {
                     ),
                     FilledButton(
                       style: FilledButton.styleFrom(
-                        backgroundColor: CmTheme.navy,
+                        backgroundColor: CmTheme.primaryActionFill(context),
+                        foregroundColor: CmTheme.surfaceWhite,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
                         ),
@@ -972,7 +974,7 @@ class _StudentsScreenState extends State<StudentsScreen> {
             return PopScope(
               canPop: !saving,
               child: Dialog(
-                backgroundColor: CmTheme.surfaceWhite,
+                backgroundColor: CmTheme.activeSurface,
                 surfaceTintColor: CmTheme.transparent,
                 insetPadding: const EdgeInsets.all(24),
                 shape: RoundedRectangleBorder(
@@ -988,13 +990,13 @@ class _StudentsScreenState extends State<StudentsScreen> {
                       children: [
                         Row(
                           children: [
-                            const Expanded(
+                            Expanded(
                               child: Text(
                                 'Edit Student Details',
                                 style: TextStyle(
                                   fontSize: 19,
                                   fontWeight: FontWeight.w700,
-                                  color: CmTheme.navy,
+                                  color: CmTheme.activeInk,
                                 ),
                               ),
                             ),
@@ -1015,10 +1017,10 @@ class _StudentsScreenState extends State<StudentsScreen> {
                                     'Changes apply to this student in every '
                                     'subject of ${section.name} that you '
                                     'teach.',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12.5,
                             height: 1.4,
-                            color: CmTheme.slateText,
+                            color: CmTheme.activeMuted,
                           ),
                         ),
                         const SizedBox(height: 16),
@@ -1150,18 +1152,18 @@ class _StudentsScreenState extends State<StudentsScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
+              Text(
                 'Add Students',
                 style: TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.w700,
-                  color: CmTheme.navy,
+                  color: CmTheme.activeInk,
                 ),
               ),
               const SizedBox(height: 4),
               Text(
                 'Section ${section.name}',
-                style: const TextStyle(color: CmTheme.slateText),
+                style: TextStyle(color: CmTheme.activeMuted),
               ),
               const SizedBox(height: 14),
               if (canImportExcel) ...[
@@ -1246,10 +1248,10 @@ class _StudentsScreenState extends State<StudentsScreen> {
     required VoidCallback onTap,
   }) {
     return Material(
-      color: CmTheme.surfaceWhite,
+      color: CmTheme.activeSurface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: CmTheme.lineBorder),
+        side: BorderSide(color: CmTheme.activeLine),
       ),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
@@ -1262,10 +1264,10 @@ class _StudentsScreenState extends State<StudentsScreen> {
                 width: 48,
                 height: 48,
                 decoration: BoxDecoration(
-                  color: CmTheme.background,
+                  color: CmTheme.activePage,
                   borderRadius: BorderRadius.circular(14),
                 ),
-                child: Icon(icon, color: CmTheme.navy),
+                child: Icon(icon, color: CmTheme.activeInk),
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -1282,8 +1284,8 @@ class _StudentsScreenState extends State<StudentsScreen> {
                     const SizedBox(height: 2),
                     Text(
                       subtitle,
-                      style: const TextStyle(
-                        color: CmTheme.slateText,
+                      style: TextStyle(
+                        color: CmTheme.activeMuted,
                         fontSize: 13,
                       ),
                     ),
@@ -1812,7 +1814,7 @@ class _StudentsScreenState extends State<StudentsScreen> {
                 return OutlinedButton(
                   onPressed: onPressed,
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: CmTheme.navy,
+                    foregroundColor: CmTheme.activeInk,
                     backgroundColor: cardColor,
                     padding: const EdgeInsets.all(10),
                     side: BorderSide(color: borderColor),
@@ -1825,11 +1827,11 @@ class _StudentsScreenState extends State<StudentsScreen> {
                       Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: CmTheme.background,
+                          color: CmTheme.activePage,
                           borderRadius: BorderRadius.circular(9),
-                          border: Border.all(color: CmTheme.lineBorder),
+                          border: Border.all(color: CmTheme.activeLine),
                         ),
-                        child: Icon(icon, size: 18, color: CmTheme.navy),
+                        child: Icon(icon, size: 18, color: CmTheme.activeInk),
                       ),
                       const SizedBox(width: 9),
                       Expanded(
@@ -1875,8 +1877,8 @@ class _StudentsScreenState extends State<StudentsScreen> {
                     Expanded(
                       child: Text(
                         'Student emails · ${section.name}',
-                        style: const TextStyle(
-                          color: CmTheme.navy,
+                        style: TextStyle(
+                          color: CmTheme.activeInk,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
@@ -1904,8 +1906,8 @@ class _StudentsScreenState extends State<StudentsScreen> {
                       Text(
                         '${entries.length} student${entries.length == 1 ? '' : 's'} · '
                         '$filledCount of ${entries.length} emails filled',
-                        style: const TextStyle(
-                          color: CmTheme.slateText,
+                        style: TextStyle(
+                          color: CmTheme.activeMuted,
                           fontSize: 13,
                         ),
                       ),
@@ -2272,6 +2274,16 @@ class _StudentsScreenState extends State<StudentsScreen> {
                         child: SwitchListTile(
                           dense: true,
                           value: replaceExistingEmails,
+
+                          inactiveThumbColor: CmTheme.surfaceWhite,
+                          inactiveTrackColor: CmTheme.slateText,
+
+                          activeThumbColor: CmTheme.navy,
+                          activeTrackColor: CmTheme.emeraldSuccess,
+
+                          trackOutlineColor: WidgetStatePropertyAll(
+                            CmTheme.mutedInk(context),
+                          ),
                           onChanged: saving
                               ? null
                               : (value) {
@@ -2294,8 +2306,8 @@ class _StudentsScreenState extends State<StudentsScreen> {
                       if (importMessage != null) ...[
                         Text(
                           importMessage!,
-                          style: const TextStyle(
-                            color: CmTheme.slateText,
+                          style: TextStyle(
+                            color: CmTheme.activeMuted,
                             fontSize: 12,
                           ),
                         ),
@@ -2346,16 +2358,16 @@ class _StudentsScreenState extends State<StudentsScreen> {
                                         children: [
                                           Text(
                                             entry['name'] as String,
-                                            style: const TextStyle(
-                                              color: CmTheme.navy,
+                                            style: TextStyle(
+                                              color: CmTheme.activeInk,
                                               fontWeight: FontWeight.w700,
                                             ),
                                           ),
                                           const SizedBox(height: 2),
                                           Text(
                                             entry['student_number'] as String,
-                                            style: const TextStyle(
-                                              color: CmTheme.slateText,
+                                            style: TextStyle(
+                                              color: CmTheme.activeMuted,
                                               fontSize: 12,
                                             ),
                                           ),
@@ -2376,7 +2388,7 @@ class _StudentsScreenState extends State<StudentsScreen> {
                                             ],
                                             decoration:
                                                 _fieldDecoration(
-                                                  fillColor: CmTheme.background,
+                                                  fillColor: CmTheme.activePage,
                                                 ).copyWith(
                                                   isDense: true,
                                                   enabledBorder:
@@ -2428,8 +2440,8 @@ class _StudentsScreenState extends State<StudentsScreen> {
                           changedCount == 0
                               ? 'No changes yet'
                               : '$changedCount unsaved change${changedCount == 1 ? '' : 's'}',
-                          style: const TextStyle(
-                            color: CmTheme.slateText,
+                          style: TextStyle(
+                            color: CmTheme.activeMuted,
                             fontSize: 11,
                           ),
                         ),
@@ -2523,7 +2535,10 @@ class _StudentsScreenState extends State<StudentsScreen> {
                                 }
                               },
                         style: FilledButton.styleFrom(
-                          backgroundColor: CmTheme.navy,
+                          backgroundColor: CmTheme.primaryActionFill(context),
+                          foregroundColor: CmTheme.surfaceWhite,
+                          disabledBackgroundColor: CmTheme.activeLine,
+                          disabledForegroundColor: CmTheme.activeMuted,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),
                           ),
@@ -2606,14 +2621,11 @@ class _StudentsScreenState extends State<StudentsScreen> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 20, color: CmTheme.slateText),
+          Icon(icon, size: 20, color: CmTheme.activeMuted),
           const SizedBox(width: 12),
           SizedBox(
             width: 96,
-            child: Text(
-              label,
-              style: const TextStyle(color: CmTheme.slateText),
-            ),
+            child: Text(label, style: TextStyle(color: CmTheme.activeMuted)),
           ),
           Expanded(
             child: Text(
@@ -2640,10 +2652,10 @@ class _StudentsScreenState extends State<StudentsScreen> {
             children: [
               Text(
                 _fullName(student),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.w700,
-                  color: CmTheme.navy,
+                  color: CmTheme.activeInk,
                 ),
               ),
               const SizedBox(height: 8),
@@ -2682,15 +2694,15 @@ class _StudentsScreenState extends State<StudentsScreen> {
                   ),
                 ),
                 const SizedBox(height: 6),
-                const Text(
+                Text(
                   'Fill in the email or fix a typo. This can be done only once.',
-                  style: TextStyle(fontSize: 12, color: CmTheme.slateText),
+                  style: TextStyle(fontSize: 12, color: CmTheme.activeMuted),
                 ),
               ] else
-                const Text(
+                Text(
                   'These details were already edited once and can no longer '
                   'be changed.',
-                  style: TextStyle(fontSize: 12, color: CmTheme.slateText),
+                  style: TextStyle(fontSize: 12, color: CmTheme.activeMuted),
                 ),
             ],
           ),
@@ -2710,7 +2722,7 @@ class _StudentsScreenState extends State<StudentsScreen> {
       onChanged: (value) => setState(() => _query = value.trim().toLowerCase()),
       decoration: _fieldDecoration().copyWith(
         hintText: 'Search students...',
-        prefixIcon: const Icon(Icons.search, color: CmTheme.slateText),
+        prefixIcon: Icon(Icons.search, color: CmTheme.activeMuted),
         suffixIcon: _query.isEmpty
             ? null
             : IconButton(
@@ -2740,14 +2752,14 @@ class _StudentsScreenState extends State<StudentsScreen> {
               width: 40,
               height: 40,
               decoration: BoxDecoration(
-                color: CmTheme.surfaceWhite,
+                color: CmTheme.activeSurface,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: CmTheme.lineBorder),
+                border: Border.all(color: CmTheme.activeLine),
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.menu_book_outlined,
                 size: 22,
-                color: CmTheme.navy,
+                color: CmTheme.activeInk,
               ),
             ),
             const SizedBox(width: 12),
@@ -2759,18 +2771,18 @@ class _StudentsScreenState extends State<StudentsScreen> {
                     group.name,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w800,
-                      color: CmTheme.navy,
+                      color: CmTheme.activeInk,
                     ),
                   ),
                   const SizedBox(height: 2),
                   Text(
                     subtitle,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12.5,
-                      color: CmTheme.slateText,
+                      color: CmTheme.activeMuted,
                     ),
                   ),
                 ],
@@ -2779,7 +2791,7 @@ class _StudentsScreenState extends State<StudentsScreen> {
           ],
         ),
         const SizedBox(height: 12),
-        const Divider(height: 1, thickness: 1, color: CmTheme.lineBorder),
+        Divider(height: 1, thickness: 1, color: CmTheme.activeLine),
       ],
     );
   }
@@ -2822,12 +2834,12 @@ class _StudentsScreenState extends State<StudentsScreen> {
     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 64),
     child: Column(
       children: [
-        Icon(icon, size: 48, color: CmTheme.slateText),
+        Icon(icon, size: 48, color: CmTheme.activeMuted),
         const SizedBox(height: 16),
         Text(
           message,
           textAlign: TextAlign.center,
-          style: const TextStyle(color: CmTheme.slateText, fontSize: 16),
+          style: TextStyle(color: CmTheme.activeMuted, fontSize: 16),
         ),
       ],
     ),
@@ -2835,13 +2847,14 @@ class _StudentsScreenState extends State<StudentsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context); // Refresh context-free styles on theme changes.
     final inTeacherShell =
         context.findAncestorWidgetOfExactType<TeacherShell>() != null;
     final isMobileOrTablet = MediaQuery.sizeOf(context).width < 1024;
     final hideAppBar = inTeacherShell || isMobileOrTablet;
 
     return Scaffold(
-      backgroundColor: CmTheme.background,
+      backgroundColor: CmTheme.pageBackground(context),
       appBar: hideAppBar ? null : AppBar(title: const Text('Students')),
       body: RefreshIndicator(
         onRefresh: _loadData,
@@ -2859,7 +2872,7 @@ class _StudentsScreenState extends State<StudentsScreen> {
       child: SizedBox(
         height: _studentTileHeight,
         child: Material(
-          color: CmTheme.background,
+          color: CmTheme.activePage,
           borderRadius: BorderRadius.circular(13),
           child: ListTile(
             onTap: () => _showStudentInfo(student),
@@ -2870,7 +2883,7 @@ class _StudentsScreenState extends State<StudentsScreen> {
             leading: CircleAvatar(
               radius: 20,
               backgroundColor: CmTheme.navy.withValues(alpha: 0.05),
-              foregroundColor: CmTheme.navy,
+              foregroundColor: CmTheme.activeInk,
               child: Text(
                 initialSource.isNotEmpty ? initialSource[0].toUpperCase() : '?',
                 style: const TextStyle(fontWeight: FontWeight.w700),
@@ -2880,17 +2893,17 @@ class _StudentsScreenState extends State<StudentsScreen> {
               _fullName(student),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w700,
-                color: CmTheme.navy,
+                color: CmTheme.activeInk,
               ),
             ),
             subtitle: Text(
               student['student_number']?.toString() ?? '',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 12, color: CmTheme.slateText),
+              style: TextStyle(fontSize: 12, color: CmTheme.activeMuted),
             ),
           ),
         ),
@@ -2921,18 +2934,18 @@ class _StudentsScreenState extends State<StudentsScreen> {
                   children: [
                     Text(
                       header.section,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.w800,
-                        color: CmTheme.navy,
+                        color: CmTheme.activeInk,
                       ),
                     ),
                     if (header.subject.isNotEmpty)
                       Text(
                         header.subject,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
-                          color: CmTheme.slateText,
+                          color: CmTheme.activeMuted,
                         ),
                       ),
                   ],
@@ -2945,16 +2958,16 @@ class _StudentsScreenState extends State<StudentsScreen> {
                   vertical: 4,
                 ),
                 decoration: BoxDecoration(
-                  color: CmTheme.surfaceWhite,
+                  color: CmTheme.activeSurface,
                   borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: CmTheme.lineBorder),
+                  border: Border.all(color: CmTheme.activeLine),
                 ),
                 child: Text(
                   '${header.count} student${header.count == 1 ? '' : 's'}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
-                    color: CmTheme.slateText,
+                    color: CmTheme.activeMuted,
                   ),
                 ),
               ),
@@ -2963,9 +2976,9 @@ class _StudentsScreenState extends State<StudentsScreen> {
         ),
         Container(
           decoration: BoxDecoration(
-            color: CmTheme.surfaceWhite,
+            color: CmTheme.activeSurface,
             borderRadius: BorderRadius.circular(17),
-            border: Border.all(color: CmTheme.lineBorder),
+            border: Border.all(color: CmTheme.activeLine),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2992,9 +3005,9 @@ class _StudentsScreenState extends State<StudentsScreen> {
                       Expanded(
                         child: Text(
                           collapsed ? 'Show students' : 'Hide students',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 13,
-                            color: CmTheme.slateText,
+                            color: CmTheme.activeMuted,
                           ),
                         ),
                       ),
@@ -3002,7 +3015,7 @@ class _StudentsScreenState extends State<StudentsScreen> {
                         collapsed
                             ? Icons.keyboard_arrow_down
                             : Icons.keyboard_arrow_up,
-                        color: CmTheme.slateText,
+                        color: CmTheme.activeMuted,
                         size: 20,
                       ),
                     ],
@@ -3010,26 +3023,30 @@ class _StudentsScreenState extends State<StudentsScreen> {
                 ),
               ),
               if (!collapsed) ...[
-                const Divider(height: 1, color: CmTheme.lineBorder),
+                Divider(height: 1, color: CmTheme.activeLine),
                 Padding(
                   padding: const EdgeInsets.all(11),
                   child: isEmptySection
                       ? Column(
                           children: [
                             const SizedBox(height: 14),
-                            const Text(
+                            Text(
                               'No students listed in this section yet.',
                               textAlign: TextAlign.center,
                               style: TextStyle(
-                                color: CmTheme.slateText,
+                                color: CmTheme.activeMuted,
                                 fontSize: 13,
                               ),
                             ),
                             const SizedBox(height: 10),
-                            FilledButton.icon(
-                              style: FilledButton.styleFrom(
-                                backgroundColor: CmTheme.navy,
-                              ),
+                              FilledButton.icon(
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: CmTheme.activeInk,
+                                  foregroundColor: CmTheme.activePage,
+                                  iconColor: CmTheme.activePage,
+                                  disabledBackgroundColor: CmTheme.activeLine,
+                                  disabledForegroundColor: CmTheme.activeMuted,
+                                ),
                               onPressed: section == null
                                   ? null
                                   : () =>
@@ -3079,10 +3096,10 @@ class _StudentsScreenState extends State<StudentsScreen> {
                                 children: [
                                   OutlinedButton(
                                     style: OutlinedButton.styleFrom(
-                                      foregroundColor: CmTheme.navy,
-                                      backgroundColor: CmTheme.background,
-                                      side: const BorderSide(
-                                        color: CmTheme.lineBorder,
+                                      foregroundColor: CmTheme.activeInk,
+                                      backgroundColor: CmTheme.activePage,
+                                      side: BorderSide(
+                                        color: CmTheme.activeLine,
                                       ),
                                       padding: const EdgeInsets.symmetric(
                                         horizontal: 12,
@@ -3110,10 +3127,10 @@ class _StudentsScreenState extends State<StudentsScreen> {
                                   ),
                                   OutlinedButton.icon(
                                     style: OutlinedButton.styleFrom(
-                                      foregroundColor: CmTheme.navy,
-                                      backgroundColor: CmTheme.surfaceWhite,
-                                      side: const BorderSide(
-                                        color: CmTheme.lineBorder,
+                                      foregroundColor: CmTheme.activeInk,
+                                      backgroundColor: CmTheme.activeSurface,
+                                      side: BorderSide(
+                                        color: CmTheme.activeLine,
                                       ),
                                       padding: const EdgeInsets.symmetric(
                                         horizontal: 12,
@@ -3168,12 +3185,12 @@ class _StudentsScreenState extends State<StudentsScreen> {
           padding: const EdgeInsets.fromLTRB(20, 24, 20, 40),
           children: [
             if (showTitle) ...[
-              const Text(
+              Text(
                 'Students',
                 style: TextStyle(
                   fontSize: 28,
                   fontWeight: FontWeight.w800,
-                  color: CmTheme.navy,
+                  color: CmTheme.activeInk,
                   letterSpacing: -0.4,
                 ),
               ),

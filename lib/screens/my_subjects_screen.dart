@@ -489,6 +489,7 @@ class _MySubjectsScreenState extends State<MySubjectsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context); // Refresh context-free styles on theme changes.
     final top = _stack.last;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -505,7 +506,7 @@ class _MySubjectsScreenState extends State<MySubjectsScreen> {
         if (_stack.last.kind == _Kind.builder) return;
         _back();
       },
-      child: ColoredBox(color: CmTheme.background, child: _buildView(top)),
+      child: ColoredBox(color: CmTheme.pageBackground(context), child: _buildView(top)),
     );
   }
 
@@ -562,23 +563,23 @@ class _MySubjectsScreenState extends State<MySubjectsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'My Subjects',
             style: TextStyle(
               fontSize: 26,
               fontWeight: FontWeight.w700,
-              color: CmTheme.navy,
+              color: CmTheme.activeInk,
             ),
           ),
           const SizedBox(height: 4),
-          const Text(
+          Text(
             'Your assigned subjects and section scorebooks across College and Senior High School.',
-            style: TextStyle(fontSize: 14, color: CmTheme.slateText),
+            style: TextStyle(fontSize: 14, color: CmTheme.activeMuted),
           ),
           const SizedBox(height: 16),
           if (_loading)
-            const _Centered(
-              child: CircularProgressIndicator(color: CmTheme.navy),
+            _Centered(
+              child: CircularProgressIndicator(color: CmTheme.activeInk),
             )
           else if (_error != null)
             _ErrorBox(message: _error!, onRetry: _load)
@@ -723,18 +724,18 @@ class _MySubjectsScreenState extends State<MySubjectsScreen> {
                 Flexible(
                   child: Text(
                     title,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w600,
-                      color: CmTheme.navy,
+                      color: CmTheme.activeInk,
                     ),
                   ),
                 ),
                 const SizedBox(width: 8),
                 _Pill(
                   text: '$distinct',
-                  background: CmTheme.lineBorder,
-                  color: CmTheme.navy,
+                  background: CmTheme.activeLine,
+                  color: CmTheme.activeInk,
                 ),
               ],
             ),
@@ -769,6 +770,7 @@ class _PageScroll extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context); // Refresh context-free styles on theme changes.
     final w = MediaQuery.sizeOf(context).width;
     final pad = w >= _kDesktop ? 32.0 : (w >= _kTablet ? 24.0 : 16.0);
 
@@ -788,7 +790,7 @@ class _PageScroll extends StatelessWidget {
     return refresh == null
         ? scroll
         : RefreshIndicator(
-            color: CmTheme.navy,
+            color: CmTheme.primaryInk(context),
             onRefresh: refresh,
             child: scroll,
           );
@@ -814,6 +816,7 @@ class _ErrorBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context); // Refresh context-free styles on theme changes.
     return _Centered(
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -823,12 +826,12 @@ class _ErrorBox extends StatelessWidget {
           Text(
             message,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: CmTheme.navy),
+            style: TextStyle(color: CmTheme.primaryInk(context)),
           ),
           const SizedBox(height: 12),
           OutlinedButton(
             style: OutlinedButton.styleFrom(
-              foregroundColor: CmTheme.navy,
+              foregroundColor: CmTheme.primaryInk(context),
               minimumSize: const Size(88, 44),
             ),
             onPressed: onRetry,
@@ -855,25 +858,26 @@ class _EmptyBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context); // Refresh context-free styles on theme changes.
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 36),
       decoration: BoxDecoration(
-        color: CmTheme.surfaceWhite,
+        color: CmTheme.cardSurface(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: CmTheme.lineBorder),
+        border: Border.all(color: CmTheme.hairline(context)),
       ),
       child: Column(
         children: [
-          Icon(icon, size: 40, color: CmTheme.slateText),
+          Icon(icon, size: 40, color: CmTheme.mutedInk(context)),
           const SizedBox(height: 12),
           Text(
             title,
             textAlign: TextAlign.center,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w600,
-              color: CmTheme.navy,
+              color: CmTheme.primaryInk(context),
             ),
           ),
           if (message != null) ...[
@@ -881,7 +885,7 @@ class _EmptyBox extends StatelessWidget {
             Text(
               message!,
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 13, color: CmTheme.slateText),
+              style: TextStyle(fontSize: 13, color: CmTheme.mutedInk(context)),
             ),
           ],
           if (action != null) ...[const SizedBox(height: 16), action!],
@@ -896,6 +900,7 @@ class _AddStudentsButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context); // Refresh context-free styles on theme changes.
     return FilledButton.icon(
       onPressed: () {
         context.findAncestorWidgetOfExactType<TeacherShell>()?.onSelect(
@@ -931,6 +936,7 @@ class _Pill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context); // Refresh context-free styles on theme changes.
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
@@ -962,28 +968,29 @@ class _SearchField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context); // Refresh context-free styles on theme changes.
     return TextField(
       controller: controller,
       onChanged: onChanged,
-      style: const TextStyle(color: CmTheme.navy),
+      style: TextStyle(color: CmTheme.primaryInk(context)),
       decoration: InputDecoration(
         hintText: hintText,
-        hintStyle: const TextStyle(color: CmTheme.slateText, fontSize: 14),
-        prefixIcon: const Icon(Icons.search, color: CmTheme.slateText),
+        hintStyle: TextStyle(color: CmTheme.mutedInk(context), fontSize: 14),
+        prefixIcon: Icon(Icons.search, color: CmTheme.mutedInk(context)),
         filled: true,
-        fillColor: CmTheme.surfaceWhite,
+        fillColor: CmTheme.cardSurface(context),
         contentPadding: const EdgeInsets.symmetric(vertical: 14),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: CmTheme.lineBorder),
+          borderSide: BorderSide(color: CmTheme.hairline(context)),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: CmTheme.lineBorder),
+          borderSide: BorderSide(color: CmTheme.hairline(context)),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: CmTheme.navy, width: 1.5),
+          borderSide: BorderSide(color: CmTheme.primaryInk(context), width: 1.5),
         ),
       ),
     );
@@ -1005,20 +1012,21 @@ class _FilterField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context); // Refresh context-free styles on theme changes.
     return InputDecorator(
       decoration: InputDecoration(
         labelText: label,
         filled: true,
-        fillColor: CmTheme.surfaceWhite,
+        fillColor: CmTheme.cardSurface(context),
         isDense: true,
         contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: CmTheme.lineBorder),
+          borderSide: BorderSide(color: CmTheme.hairline(context)),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: CmTheme.lineBorder),
+          borderSide: BorderSide(color: CmTheme.hairline(context)),
         ),
       ),
       child: DropdownButtonHideUnderline(
@@ -1028,10 +1036,10 @@ class _FilterField extends StatelessWidget {
             value: value,
             isExpanded: true,
             isDense: true,
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: CmTheme.fontFamily,
               fontSize: 14,
-              color: CmTheme.navy,
+              color: CmTheme.primaryInk(context),
             ),
             items: [
               for (final o in options)
@@ -1058,6 +1066,7 @@ class _ResponsiveGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context); // Refresh context-free styles on theme changes.
     final screenW = MediaQuery.sizeOf(context).width;
     final cols = screenW >= _kDesktop ? 2 : (screenW >= _kTablet ? 2 : 1);
     const gap = 16.0;
@@ -1097,6 +1106,7 @@ class _HoverCardState extends State<_HoverCard> {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context); // Refresh context-free styles on theme changes.
     return MouseRegion(
       onEnter: (_) => setState(() => _hover = true),
       onExit: (_) => setState(() => _hover = false),
@@ -1108,12 +1118,12 @@ class _HoverCardState extends State<_HoverCard> {
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 160),
           decoration: BoxDecoration(
-            color: CmTheme.surfaceWhite,
+            color: CmTheme.cardSurface(context),
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
               color: _hover
-                  ? CmTheme.navy.withValues(alpha: 0.35)
-                  : CmTheme.lineBorder,
+                  ? CmTheme.primaryInk(context).withValues(alpha: 0.35)
+                  : CmTheme.hairline(context),
             ),
             boxShadow: _hover
                 ? [
@@ -1159,6 +1169,7 @@ class _SubjectCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context); // Refresh context-free styles on theme changes.
     final s = subject;
     final sectionNames = s.sections.map((e) => e.name).join(' · ');
 
@@ -1174,13 +1185,13 @@ class _SubjectCard extends StatelessWidget {
                 width: 38,
                 height: 38,
                 decoration: BoxDecoration(
-                  color: CmTheme.navy.withValues(alpha: 0.08),
+                  color: CmTheme.activeInk.withValues(alpha: 0.08),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.menu_book_outlined,
                   size: 20,
-                  color: CmTheme.navy,
+                  color: CmTheme.activeInk,
                 ),
               ),
               const SizedBox(width: 10),
@@ -1189,7 +1200,7 @@ class _SubjectCard extends StatelessWidget {
                   child: _Pill(
                     text: s.code,
                     background: CmTheme.navy.withValues(alpha: 0.08),
-                    color: CmTheme.navy,
+                    color: CmTheme.activeInk,
                   ),
                 ),
             ],
@@ -1199,17 +1210,17 @@ class _SubjectCard extends StatelessWidget {
             s.name,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w700,
-              color: CmTheme.navy,
+              color: CmTheme.activeInk,
             ),
           ),
           if (s.contextLine.isNotEmpty) ...[
             const SizedBox(height: 4),
             Text(
               s.contextLine,
-              style: const TextStyle(fontSize: 13, color: CmTheme.slateText),
+              style: TextStyle(fontSize: 13, color: CmTheme.activeMuted),
             ),
           ],
           const SizedBox(height: 6),
@@ -1217,40 +1228,40 @@ class _SubjectCard extends StatelessWidget {
             sectionNames,
             maxLines: 3,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w500,
-              color: CmTheme.slateText,
+              color: CmTheme.activeMuted,
             ),
           ),
           const SizedBox(height: 12),
-          const Divider(height: 1, color: CmTheme.lineBorder),
+          Divider(height: 1, color: CmTheme.activeLine),
           const SizedBox(height: 10),
           Row(
             children: [
-              const Icon(
+              Icon(
                 Icons.people_outline,
                 size: 18,
-                color: CmTheme.slateText,
+                color: CmTheme.activeMuted,
               ),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
                   '${s.sections.length} ${s.sections.length == 1 ? 'section' : 'sections'} • '
                   '${s.totalStudents} ${s.totalStudents == 1 ? 'student' : 'students'}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
-                    color: CmTheme.slateText,
+                    color: CmTheme.activeMuted,
                   ),
                 ),
               ),
               AnimatedSlide(
                 duration: const Duration(milliseconds: 160),
                 offset: hovered ? const Offset(0.25, 0) : Offset.zero,
-                child: const Icon(
+                child: Icon(
                   Icons.arrow_forward,
                   size: 20,
-                  color: CmTheme.navy,
+                  color: CmTheme.activeInk,
                 ),
               ),
             ],
@@ -1275,22 +1286,23 @@ class _Breadcrumb extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context); // Refresh context-free styles on theme changes.
     return Wrap(
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         for (var i = 0; i < items.length; i++) ...[
           if (i > 0)
-            const Padding(
+            Padding(
               padding: EdgeInsets.symmetric(horizontal: 4),
-              child: Text('/', style: TextStyle(color: CmTheme.slateText)),
+              child: Text('/', style: TextStyle(color: CmTheme.mutedInk(context))),
             ),
           if (items[i].onTap == null)
             Text(
               items[i].label,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
-                color: CmTheme.navy,
+                color: CmTheme.primaryInk(context),
               ),
             )
           else
@@ -1305,9 +1317,9 @@ class _Breadcrumb extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 4),
                     child: Text(
                       items[i].label,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 14,
-                        color: CmTheme.slateText,
+                        color: CmTheme.mutedInk(context),
                       ),
                     ),
                   ),
@@ -1422,6 +1434,7 @@ class _SubjectPageState extends State<_SubjectPage> {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context); // Refresh context-free styles on theme changes.
     final s = widget.subject;
     final narrow = MediaQuery.sizeOf(context).width < _kTablet;
 
@@ -1469,10 +1482,10 @@ class _SubjectPageState extends State<_SubjectPage> {
               Expanded(
                 child: Text(
                   s.name,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 26,
                     fontWeight: FontWeight.w700,
-                    color: CmTheme.navy,
+                    color: CmTheme.primaryInk(context),
                   ),
                 ),
               ),
@@ -1484,27 +1497,27 @@ class _SubjectPageState extends State<_SubjectPage> {
             const SizedBox(height: 4),
             Text(
               s.fullContextLine,
-              style: const TextStyle(fontSize: 14, color: CmTheme.slateText),
+              style: TextStyle(fontSize: 14, color: CmTheme.mutedInk(context)),
             ),
           ],
           const SizedBox(height: 28),
           Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Assigned Sections & Scorebooks',
                   style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w600,
-                    color: CmTheme.navy,
+                    color: CmTheme.primaryInk(context),
                   ),
                 ),
               ),
               _Pill(
                 text:
                     '${_assessments.length} ${_assessments.length == 1 ? 'exam' : 'exams'} • ${s.totalStudents} students',
-                background: CmTheme.lineBorder,
-                color: CmTheme.navy,
+                background: CmTheme.hairline(context),
+                color: CmTheme.primaryInk(context),
               ),
             ],
           ),
@@ -1521,18 +1534,18 @@ class _SubjectPageState extends State<_SubjectPage> {
             ],
           ),
           const SizedBox(height: 32),
-          const Text(
+          Text(
             'Assessment Library',
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.w600,
-              color: CmTheme.navy,
+              color: CmTheme.primaryInk(context),
             ),
           ),
           const SizedBox(height: 12),
           if (_loading)
-            const _Centered(
-              child: CircularProgressIndicator(color: CmTheme.navy),
+            _Centered(
+              child: CircularProgressIndicator(color: CmTheme.primaryInk(context)),
             )
           else if (_error != null)
             _ErrorBox(message: _error!, onRetry: _load)
@@ -1588,6 +1601,7 @@ class _SectionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context); // Refresh context-free styles on theme changes.
     return _HoverCard(
       onTap: onTap,
       semanticsLabel: 'Open section ${section.name}',
@@ -1599,10 +1613,10 @@ class _SectionCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   section.name,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
-                    color: CmTheme.navy,
+                    color: CmTheme.activeInk,
                   ),
                 ),
               ),
@@ -1610,7 +1624,7 @@ class _SectionCard extends StatelessWidget {
                 _Pill(
                   text: subject.code,
                   background: CmTheme.navy.withValues(alpha: 0.08),
-                  color: CmTheme.navy,
+                  color: CmTheme.activeInk,
                 ),
             ],
           ),
@@ -1618,34 +1632,34 @@ class _SectionCard extends StatelessWidget {
             const SizedBox(height: 4),
             Text(
               subject.contextLine,
-              style: const TextStyle(fontSize: 13, color: CmTheme.slateText),
+              style: TextStyle(fontSize: 13, color: CmTheme.activeMuted),
             ),
           ],
           const SizedBox(height: 6),
           Text(
             '${section.students} ${section.students == 1 ? 'student' : 'students'} • '
             '$examCount ${examCount == 1 ? 'assessment' : 'assessments'}',
-            style: const TextStyle(fontSize: 13, color: CmTheme.slateText),
+            style: TextStyle(fontSize: 13, color: CmTheme.activeMuted),
           ),
           const SizedBox(height: 12),
           Row(
             children: [
-              const Text(
+              Text(
                 'Open section scorebook',
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
-                  color: CmTheme.navy,
+                  color: CmTheme.activeInk,
                 ),
               ),
               const SizedBox(width: 4),
               AnimatedSlide(
                 duration: const Duration(milliseconds: 160),
                 offset: hovered ? const Offset(0.25, 0) : Offset.zero,
-                child: const Icon(
+                child: Icon(
                   Icons.arrow_forward,
                   size: 18,
-                  color: CmTheme.navy,
+                  color: CmTheme.activeInk,
                 ),
               ),
             ],
@@ -1664,6 +1678,7 @@ class _AssessmentRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context); // Refresh context-free styles on theme changes.
     final a = assessment;
     final title = a['title']?.toString() ?? 'Untitled';
     final questions = _int(a['question_count']) ?? 0;
@@ -1693,10 +1708,10 @@ class _AssessmentRow extends StatelessWidget {
                   title,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w600,
-                    color: CmTheme.navy,
+                    color: CmTheme.activeInk,
                   ),
                 ),
                 const SizedBox(height: 3),
@@ -1704,9 +1719,9 @@ class _AssessmentRow extends StatelessWidget {
                   '${_typeLabel(a['assessment_type']?.toString())} · '
                   '$questions ${questions == 1 ? 'question' : 'questions'} · '
                   'v$version',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
-                    color: CmTheme.slateText,
+                    color: CmTheme.activeMuted,
                   ),
                 ),
                 if (sections.isNotEmpty) ...[
@@ -1715,9 +1730,9 @@ class _AssessmentRow extends StatelessWidget {
                     sections.join(' · '),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
-                      color: CmTheme.slateText,
+                      color: CmTheme.activeMuted,
                     ),
                   ),
                 ],
@@ -1729,8 +1744,8 @@ class _AssessmentRow extends StatelessWidget {
             text: statusText,
             background: published
                 ? CmTheme.emeraldSuccess.withValues(alpha: 0.15)
-                : CmTheme.lineBorder,
-            color: published ? CmTheme.navy : CmTheme.slateText,
+                : CmTheme.activeLine,
+            color: published ? CmTheme.activeInk : CmTheme.activeMuted,
           ),
         ],
       ),
@@ -1841,9 +1856,12 @@ class _SectionPageState extends State<_SectionPage> {
   final TextEditingController _studentSearchC = TextEditingController();
   final Map<int, GlobalKey> _studentRowKeys = <int, GlobalKey>{};
 
+  int get _classId => widget.section.classId;
+
   @override
   void initState() {
     super.initState();
+    _openBooks.add(this);
     _activeHighlightStudentId = widget.highlightStudentId;
     _activeHighlightExamId = widget.highlightExamId;
     if (widget.initialFilter != null && widget.initialFilter!.isNotEmpty) {
@@ -1854,6 +1872,7 @@ class _SectionPageState extends State<_SectionPage> {
 
   @override
   void dispose() {
+    _openBooks.remove(this);
     _hScroll.dispose();
     _studentSearchC.dispose();
     super.dispose();
@@ -2038,14 +2057,14 @@ class _SectionPageState extends State<_SectionPage> {
     final action = await showDialog<String>(
       context: context,
       builder: (c) => AlertDialog(
-        backgroundColor: CmTheme.surfaceWhite,
+        backgroundColor: CmTheme.activeSurface,
         surfaceTintColor: CmTheme.transparent,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Text(
           markingAbsent ? 'Manage Pending Score' : 'Student Marked Absent',
-          style: const TextStyle(
+          style: TextStyle(
             fontWeight: FontWeight.w700,
-            color: CmTheme.navy,
+            color: CmTheme.activeInk,
           ),
         ),
         content: Text(
@@ -2056,7 +2075,7 @@ class _SectionPageState extends State<_SectionPage> {
         actions: [
           TextButton(
             style: TextButton.styleFrom(
-              foregroundColor: CmTheme.slateText,
+              foregroundColor: CmTheme.activeMuted,
               minimumSize: const Size(76, 42),
             ),
             onPressed: () => Navigator.pop(c),
@@ -2223,7 +2242,7 @@ class _SectionPageState extends State<_SectionPage> {
     final action = await showDialog<String>(
       context: context,
       builder: (dialogContext) => Dialog(
-        backgroundColor: CmTheme.surfaceWhite,
+        backgroundColor: CmTheme.activeSurface,
         surfaceTintColor: CmTheme.transparent,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         child: ConstrainedBox(
@@ -2243,9 +2262,9 @@ class _SectionPageState extends State<_SectionPage> {
                         color: CmTheme.emeraldSuccess.withValues(alpha: 0.14),
                         borderRadius: BorderRadius.circular(12),
                       ),
-                      child: const Icon(
+                      child: Icon(
                         Icons.fact_check_outlined,
-                        color: CmTheme.navy,
+                        color: CmTheme.activeInk,
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -2255,17 +2274,17 @@ class _SectionPageState extends State<_SectionPage> {
                         children: [
                           Text(
                             examTitle,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w700,
-                              color: CmTheme.navy,
+                              color: CmTheme.activeInk,
                             ),
                           ),
                           Text(
                             '${widget.subject.code} • ${widget.section.name}',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12.5,
-                              color: CmTheme.slateText,
+                              color: CmTheme.activeMuted,
                             ),
                           ),
                         ],
@@ -2273,7 +2292,7 @@ class _SectionPageState extends State<_SectionPage> {
                     ),
                     IconButton(
                       onPressed: () => Navigator.pop(dialogContext, 'done'),
-                      icon: const Icon(Icons.close, color: CmTheme.slateText),
+                      icon: Icon(Icons.close, color: CmTheme.activeMuted),
                     ),
                   ],
                 ),
@@ -2282,27 +2301,27 @@ class _SectionPageState extends State<_SectionPage> {
                   width: double.infinity,
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: CmTheme.background,
+                    color: CmTheme.activePage,
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: CmTheme.lineBorder),
+                    border: Border.all(color: CmTheme.activeLine),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         name,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 14.5,
                           fontWeight: FontWeight.w700,
-                          color: CmTheme.navy,
+                          color: CmTheme.activeInk,
                         ),
                       ),
                       const SizedBox(height: 2),
                       Text(
                         'Student No: $snum • Section: ${widget.section.name}',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12.5,
-                          color: CmTheme.slateText,
+                          color: CmTheme.activeMuted,
                         ),
                       ),
                       const SizedBox(height: 12),
@@ -2315,23 +2334,23 @@ class _SectionPageState extends State<_SectionPage> {
                             maxScore != null
                                 ? '${_formatScore(score)} / ${_formatScore(maxScore)}'
                                 : _formatScore(score),
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 24,
                               fontWeight: FontWeight.w800,
-                              color: CmTheme.navy,
+                              color: CmTheme.activeInk,
                             ),
                           ),
                           if (pct != null)
                             _Pill(
                               text: '$pct%',
-                              background: CmTheme.lineBorder,
-                              color: CmTheme.navy,
+                              background: CmTheme.activeLine,
+                              color: CmTheme.activeInk,
                             ),
                           if (isManualOverride)
                             _Pill(
                               text: 'Manually edited',
                               background: CmTheme.navy.withValues(alpha: 0.08),
-                              color: CmTheme.navy,
+                              color: CmTheme.activeInk,
                             ),
                         ],
                       ),
@@ -2419,11 +2438,11 @@ class _SectionPageState extends State<_SectionPage> {
     final confirmDelete = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        backgroundColor: CmTheme.surfaceWhite,
+        backgroundColor: CmTheme.activeSurface,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        title: const Text(
+        title: Text(
           'Delete recorded score?',
-          style: TextStyle(fontWeight: FontWeight.w700, color: CmTheme.navy),
+          style: TextStyle(fontWeight: FontWeight.w700, color: CmTheme.activeInk),
         ),
         content: Text(
           'Delete $name\'s recorded score for "$examTitle"? Their status will return to Pending.',
@@ -2485,17 +2504,18 @@ class _SectionPageState extends State<_SectionPage> {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context); // Refresh context-free styles on theme changes.
     final subject = widget.subject;
     final section = widget.section;
     final title = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
+        Text(
           'My Subjects / Section Scorebook',
           style: TextStyle(
             fontSize: 27,
             fontWeight: FontWeight.w700,
-            color: CmTheme.navy,
+            color: CmTheme.primaryInk(context),
           ),
         ),
         const SizedBox(height: 5),
@@ -2506,7 +2526,7 @@ class _SectionPageState extends State<_SectionPage> {
             section.name,
             subject.fullContextLine,
           ].where((s) => s.isNotEmpty).join(' · '),
-          style: const TextStyle(fontSize: 13, color: CmTheme.slateText),
+          style: TextStyle(fontSize: 13, color: CmTheme.mutedInk(context)),
         ),
       ],
     );
@@ -2578,8 +2598,8 @@ class _SectionPageState extends State<_SectionPage> {
           ),
           const SizedBox(height: 20),
           if (_loading)
-            const _Centered(
-              child: CircularProgressIndicator(color: CmTheme.navy),
+            _Centered(
+              child: CircularProgressIndicator(color: CmTheme.primaryInk(context)),
             )
           else if (_error != null)
             _ErrorBox(message: _error!, onRetry: _load)
@@ -2591,9 +2611,9 @@ class _SectionPageState extends State<_SectionPage> {
   }
 
   ButtonStyle get _scorebookOutline => OutlinedButton.styleFrom(
-    foregroundColor: CmTheme.navy,
-    backgroundColor: CmTheme.surfaceWhite,
-    side: const BorderSide(color: CmTheme.lineBorder),
+    foregroundColor: CmTheme.activeInk,
+    backgroundColor: CmTheme.activeSurface,
+    side: BorderSide(color: CmTheme.activeLine),
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
     minimumSize: const Size(0, 42),
     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -2634,14 +2654,14 @@ class _SectionPageState extends State<_SectionPage> {
           onPressed: () => setState(() => _period = entry.key),
           style: _scorebookOutline.copyWith(
             backgroundColor: WidgetStatePropertyAll(
-              _period == entry.key ? CmTheme.navy : CmTheme.surfaceWhite,
+              _period == entry.key ? CmTheme.navy : CmTheme.activeSurface,
             ),
             foregroundColor: WidgetStatePropertyAll(
-              _period == entry.key ? CmTheme.surfaceWhite : CmTheme.slateText,
+              _period == entry.key ? CmTheme.surfaceWhite : CmTheme.activeMuted,
             ),
             side: WidgetStatePropertyAll(
               BorderSide(
-                color: _period == entry.key ? CmTheme.navy : CmTheme.lineBorder,
+                color: _period == entry.key ? CmTheme.activeInk : CmTheme.activeLine,
               ),
             ),
           ),
@@ -2655,12 +2675,6 @@ class _SectionPageState extends State<_SectionPage> {
     runSpacing: 8,
     alignment: WrapAlignment.end,
     children: [
-      OutlinedButton.icon(
-        onPressed: _editPreferences,
-        style: _scorebookOutline,
-        icon: const Icon(Icons.tune, size: 16),
-        label: const Text('Grading Preferences'),
-      ),
       OutlinedButton(
         onPressed: _showWholeSectionReport,
         style: _scorebookOutline,
@@ -2726,10 +2740,10 @@ class _SectionPageState extends State<_SectionPage> {
       .toList();
 
   Color _assessmentHeaderColor(String key) => switch (key) {
-    'pt' => CmTheme.lineBorder,
-    'quiz' => CmTheme.background,
-    'exam' => CmTheme.lineBorder,
-    _ => CmTheme.background,
+    'pt' => CmTheme.activeLine,
+    'quiz' => CmTheme.activePage,
+    'exam' => CmTheme.activeLine,
+    _ => CmTheme.activePage,
   };
 
   double _assessmentHorizontalOffset(int examId) {
@@ -2755,15 +2769,15 @@ class _SectionPageState extends State<_SectionPage> {
       children: [
         Text(
           '${gradingPeriodLabels[_period]} Scorebook',
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.w700,
-            color: CmTheme.navy,
+            color: CmTheme.activeInk,
           ),
         ),
         Text(
           '·  ${_assessments.length} assessments · Click a student to open grade information',
-          style: const TextStyle(fontSize: 12, color: CmTheme.slateText),
+          style: TextStyle(fontSize: 12, color: CmTheme.activeMuted),
         ),
       ],
     ),
@@ -2789,17 +2803,17 @@ class _SectionPageState extends State<_SectionPage> {
       barrierDismissible: false,
       builder: (c) => StatefulBuilder(
         builder: (c, setS) => AlertDialog(
-          backgroundColor: CmTheme.surfaceWhite,
+          backgroundColor: CmTheme.activeSurface,
           surfaceTintColor: CmTheme.transparent,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
           ),
           title: Text(
             '${assessment['column_label']} · ${assessment['title']}',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 17,
               fontWeight: FontWeight.w700,
-              color: CmTheme.navy,
+              color: CmTheme.activeInk,
             ),
           ),
           content: SizedBox(
@@ -2810,10 +2824,10 @@ class _SectionPageState extends State<_SectionPage> {
               children: [
                 Text(
                   _studentName(student),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
-                    color: CmTheme.slateText,
+                    color: CmTheme.activeMuted,
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -2821,7 +2835,7 @@ class _SectionPageState extends State<_SectionPage> {
                   controller: controller,
                   enabled: !saving,
                   autofocus: true,
-                  style: const TextStyle(color: CmTheme.navy),
+                  style: TextStyle(color: CmTheme.activeInk),
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
                   ),
@@ -2833,19 +2847,19 @@ class _SectionPageState extends State<_SectionPage> {
                     helperMaxLines: 2,
                     errorText: error,
                     filled: true,
-                    fillColor: CmTheme.background,
+                    fillColor: CmTheme.activePage,
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(10),
-                      borderSide: const BorderSide(color: CmTheme.lineBorder),
+                      borderSide: BorderSide(color: CmTheme.activeLine),
                     ),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(10),
-                      borderSide: const BorderSide(color: CmTheme.lineBorder),
+                      borderSide: BorderSide(color: CmTheme.activeLine),
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(10),
-                      borderSide: const BorderSide(
-                        color: CmTheme.navy,
+                      borderSide: BorderSide(
+                        color: CmTheme.activeInk,
                         width: 1.5,
                       ),
                     ),
@@ -2857,7 +2871,7 @@ class _SectionPageState extends State<_SectionPage> {
           actions: [
             TextButton(
               style: TextButton.styleFrom(
-                foregroundColor: CmTheme.slateText,
+                foregroundColor: CmTheme.activeMuted,
                 minimumSize: const Size(80, 42),
               ),
               onPressed: saving ? null : () => Navigator.pop(c),
@@ -2929,405 +2943,16 @@ class _SectionPageState extends State<_SectionPage> {
     if (mounted) await _load();
   }
 
-  Future<void> _editPreferences() async {
-    final labels = <String, String>{
-      'pt': 'Performance Tasks / Laboratory',
-      'quiz': 'Quizzes',
-      'exam': 'Major Examination',
-      ...gradingPeriodLabels,
-    };
-    final controls = {
-      for (final k in labels.keys)
-        k: TextEditingController(text: '${_preferences[k] ?? 0}'),
-    };
-    String? error;
-    bool saving = false;
-    await showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      barrierColor: CmTheme.scorebookDialogBackdrop,
-      builder: (c) => StatefulBuilder(
-        builder: (c, setS) {
-          Future<void> save() async {
-            final values = <String, num>{};
-            for (final e in controls.entries) {
-              final n = num.tryParse(e.value.text.trim());
-              if (n == null ||
-                  !n.isFinite ||
-                  n < 0 ||
-                  n > 100 ||
-                  (n * 100 - (n * 100).round()).abs() > 0.000001) {
-                setS(
-                  () => error =
-                      'Use weights from 0–100 with at most two decimal places.',
-                );
-                return;
-              }
-              values[e.key] = n;
-            }
-            for (final keys in [
-              const ['pt', 'quiz', 'exam'],
-              gradingPeriodLabels.keys.toList(),
-            ]) {
-              if (keys.fold<int>(
-                    0,
-                    (sum, k) => sum + (values[k]! * 100).round(),
-                  ) !=
-                  10000) {
-                setS(
-                  () => error =
-                      'Category weights and period weights must each total exactly 100%.',
-                );
-                return;
-              }
-            }
-            setS(() {
-              saving = true;
-              error = null;
-            });
-            try {
-              await MySubjectsApi.saveGradingPreferences(
-                await _token(),
-                widget.section.classId,
-                values,
-              );
-              if (c.mounted) Navigator.pop(c);
-            } catch (e) {
-              if (c.mounted) {
-                setS(() {
-                  saving = false;
-                  error = _err(e);
-                });
-              }
-            }
-          }
-
-          Widget weightRow(String key) {
-            return Container(
-              padding: const EdgeInsets.symmetric(vertical: 9),
-              decoration: const BoxDecoration(
-                border: Border(bottom: BorderSide(color: CmTheme.background)),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      labels[key]!,
-                      style: const TextStyle(fontSize: 14, color: CmTheme.navy),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  SizedBox(
-                    width: 84,
-                    child: Semantics(
-                      label: '${labels[key]} weight in percent',
-                      child: TextField(
-                        controller: controls[key],
-                        enabled: !saving,
-                        textAlign: TextAlign.right,
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        style: const TextStyle(
-                          fontSize: 14,
-                          color: CmTheme.navy,
-                        ),
-                        decoration: InputDecoration(
-                          isDense: true,
-                          filled: true,
-                          fillColor: CmTheme.surfaceWhite,
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 12,
-                          ),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(8),
-                            borderSide: const BorderSide(
-                              color: CmTheme.lineBorder,
-                            ),
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(8),
-                            borderSide: const BorderSide(
-                              color: CmTheme.lineBorder,
-                            ),
-                          ),
-                          disabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(8),
-                            borderSide: const BorderSide(
-                              color: CmTheme.lineBorder,
-                            ),
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(8),
-                            borderSide: const BorderSide(
-                              color: CmTheme.slateText,
-                              width: 1.5,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  const Text(
-                    '%',
-                    style: TextStyle(fontSize: 14, color: CmTheme.slateText),
-                  ),
-                ],
-              ),
-            );
-          }
-
-          Widget weightGroup(String title, List<String> keys) {
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: CmTheme.navy,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                for (final key in keys) weightRow(key),
-              ],
-            );
-          }
-
-          final outlinedStyle = OutlinedButton.styleFrom(
-            foregroundColor: CmTheme.navy,
-            backgroundColor: CmTheme.surfaceWhite,
-            side: const BorderSide(color: CmTheme.lineBorder),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(9),
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            minimumSize: const Size(0, 42),
-            textStyle: const TextStyle(
-              fontFamily: CmTheme.fontFamily,
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
-            ),
-          );
-
-          return Dialog(
-            backgroundColor: CmTheme.surfaceWhite,
-            surfaceTintColor: CmTheme.transparent,
-            elevation: 0,
-            insetPadding: const EdgeInsets.symmetric(
-              horizontal: 20,
-              vertical: 24,
-            ),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                maxWidth: 1000,
-                maxHeight: MediaQuery.sizeOf(c).height - 48,
-              ),
-              child: SizedBox(
-                width: 1000,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(24, 24, 24, 18),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  'Grading Preferences',
-                                  style: TextStyle(
-                                    fontSize: 21,
-                                    fontWeight: FontWeight.w700,
-                                    color: CmTheme.navy,
-                                  ),
-                                ),
-                                SizedBox(height: 2),
-                                Text(
-                                  'Configure weights for this subject and section',
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    color: CmTheme.slateText,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 16),
-                          SizedBox(
-                            width: 40,
-                            height: 42,
-                            child: OutlinedButton(
-                              onPressed: saving ? null : () => Navigator.pop(c),
-                              style: outlinedStyle.copyWith(
-                                padding: const WidgetStatePropertyAll(
-                                  EdgeInsets.zero,
-                                ),
-                              ),
-                              child: const Tooltip(
-                                message: 'Close',
-                                child: Icon(Icons.close, size: 18),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Flexible(
-                      fit: FlexFit.loose,
-                      child: SingleChildScrollView(
-                        padding: const EdgeInsets.symmetric(horizontal: 24),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            LayoutBuilder(
-                              builder: (context, constraints) {
-                                final category = weightGroup(
-                                  'Category weights',
-                                  const ['pt', 'quiz', 'exam'],
-                                );
-                                final periods = weightGroup(
-                                  'Grading-period weights',
-                                  gradingPeriodLabels.keys.toList(),
-                                );
-                                if (constraints.maxWidth < 650) {
-                                  return Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.stretch,
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      category,
-                                      const SizedBox(height: 24),
-                                      periods,
-                                    ],
-                                  );
-                                }
-                                return Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Expanded(child: category),
-                                    const SizedBox(width: 24),
-                                    Expanded(child: periods),
-                                  ],
-                                );
-                              },
-                            ),
-                            const SizedBox(height: 18),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 14,
-                              ),
-                              decoration: const BoxDecoration(
-                                color: CmTheme.background,
-                                border: Border(
-                                  left: BorderSide(
-                                    color: CmTheme.slateText,
-                                    width: 3,
-                                  ),
-                                ),
-                              ),
-                              child: const Text(
-                                'Each group must total exactly 100%. Grade calculations update when you save. Preferences are saved for this subject and section.',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: CmTheme.slateText,
-                                  height: 1.5,
-                                ),
-                              ),
-                            ),
-                            if (error != null)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 12),
-                                child: Text(
-                                  error!,
-                                  style: const TextStyle(
-                                    fontSize: 13,
-                                    color: CmTheme.redDanger,
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
-                      child: Wrap(
-                        alignment: WrapAlignment.end,
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          OutlinedButton(
-                            onPressed: saving ? null : () => Navigator.pop(c),
-                            style: outlinedStyle,
-                            child: const Text('Cancel'),
-                          ),
-                          FilledButton(
-                            onPressed: saving ? null : save,
-                            style: FilledButton.styleFrom(
-                              foregroundColor: CmTheme.surfaceWhite,
-                              backgroundColor: CmTheme.navy,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(9),
-                              ),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 18,
-                                vertical: 14,
-                              ),
-                              minimumSize: const Size(158, 42),
-                              textStyle: const TextStyle(
-                                fontFamily: CmTheme.fontFamily,
-                                fontSize: 14,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            child: Text(
-                              saving ? 'Saving…' : 'Save preferences',
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          );
-        },
-      ),
-    );
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      for (final c in controls.values) {
-        c.dispose();
-      }
-    });
-    if (mounted) await _load();
-  }
-
   Future<void> _showStudentGrades(Map<String, dynamic> student) async {
     final grading = Map<String, dynamic>.from(student['grading'] as Map? ?? {});
     final byExam = {
       for (final cell in _maps(student['cells'])) cell['exam_id']: cell,
     };
     bool expandedDetails = false;
-    const ink = CmTheme.navy,
-        muted = CmTheme.slateText,
-        line = CmTheme.lineBorder,
-        pale = CmTheme.background;
+    final ink = CmTheme.activeInk,
+        muted = CmTheme.activeMuted,
+        line = CmTheme.activeLine,
+        pale = CmTheme.activePage;
     String percent(Object? value, {bool incomplete = false}) => value is num
         ? '${value.toStringAsFixed(2)}%'
         : incomplete
@@ -3338,16 +2963,16 @@ class _SectionPageState extends State<_SectionPage> {
     Widget panel(Widget child) => Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: CmTheme.surfaceWhite,
+        color: CmTheme.activeSurface,
         border: Border.all(color: line),
         borderRadius: BorderRadius.circular(13),
       ),
       child: child,
     );
     final outline = OutlinedButton.styleFrom(
-      foregroundColor: CmTheme.navy,
-      backgroundColor: CmTheme.surfaceWhite,
-      side: const BorderSide(color: line),
+      foregroundColor: CmTheme.activeInk,
+      backgroundColor: CmTheme.activeSurface,
+      side: BorderSide(color: line),
       minimumSize: const Size(0, 40),
       padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
@@ -3381,7 +3006,7 @@ class _SectionPageState extends State<_SectionPage> {
         textAlign: left ? TextAlign.left : TextAlign.center,
         style: TextStyle(
           fontSize: 12,
-          color: header ? CmTheme.slateText : ink,
+          color: header ? CmTheme.activeMuted : ink,
           fontWeight: header || bold ? FontWeight.w700 : FontWeight.w400,
         ),
       ),
@@ -3390,7 +3015,7 @@ class _SectionPageState extends State<_SectionPage> {
       final card = Container(
         padding: const EdgeInsets.all(15),
         decoration: BoxDecoration(
-          color: CmTheme.background,
+          color: CmTheme.activePage,
           border: Border.all(color: line),
           borderRadius: BorderRadius.circular(11),
         ),
@@ -3398,13 +3023,13 @@ class _SectionPageState extends State<_SectionPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(label, style: const TextStyle(fontSize: 12, color: muted)),
+            Text(label, style: TextStyle(fontSize: 12, color: muted)),
             const SizedBox(height: 6),
             Text(
               value,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 21,
                 fontWeight: FontWeight.w700,
                 color: ink,
@@ -3416,12 +3041,12 @@ class _SectionPageState extends State<_SectionPage> {
       return tooltip == null ? card : Tooltip(message: tooltip, child: card);
     }
 
-    Widget periodDetails(String? period) {
+    Widget periodDetails(String period) {
       final assessments = _allAssessments
           .where((a) => a['grading_period'] == period)
           .toList();
       if (assessments.isEmpty) {
-        return const Padding(
+        return Padding(
           padding: EdgeInsets.symmetric(vertical: 10),
           child: Text(
             'No assessments in this grading period.',
@@ -3448,7 +3073,7 @@ class _SectionPageState extends State<_SectionPage> {
                 },
                 children: [
                   TableRow(
-                    decoration: const BoxDecoration(color: pale),
+                    decoration: BoxDecoration(color: pale),
                     children: [
                       for (final title in [
                         'Assessment',
@@ -3513,7 +3138,7 @@ class _SectionPageState extends State<_SectionPage> {
       barrierColor: CmTheme.scorebookDialogBackdrop,
       builder: (c) => StatefulBuilder(
         builder: (c, setDialog) => Dialog(
-          backgroundColor: CmTheme.background,
+          backgroundColor: CmTheme.activePage,
           surfaceTintColor: CmTheme.transparent,
           elevation: 0,
           insetPadding: const EdgeInsets.symmetric(
@@ -3547,7 +3172,7 @@ class _SectionPageState extends State<_SectionPage> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  const Text(
+                                  Text(
                                     'Student Grade Information',
                                     style: TextStyle(
                                       fontSize: 12,
@@ -3557,7 +3182,7 @@ class _SectionPageState extends State<_SectionPage> {
                                   const SizedBox(height: 8),
                                   Text(
                                     _studentName(student),
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 20,
                                       fontWeight: FontWeight.w700,
                                       color: ink,
@@ -3572,7 +3197,7 @@ class _SectionPageState extends State<_SectionPage> {
                                       widget.subject.fullContextLine,
                                       widget.subject.schoolYear ?? '',
                                     ].where((value) => value.isNotEmpty).join(' · '),
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 12,
                                       color: muted,
                                       height: 1.5,
@@ -3711,7 +3336,7 @@ class _SectionPageState extends State<_SectionPage> {
                                     },
                                     children: [
                                       TableRow(
-                                        decoration: const BoxDecoration(
+                                        decoration: BoxDecoration(
                                           color: pale,
                                         ),
                                         children: [
@@ -3746,7 +3371,7 @@ class _SectionPageState extends State<_SectionPage> {
                                                 children: [
                                                   Text(
                                                     period.value,
-                                                    style: const TextStyle(
+                                                    style: TextStyle(
                                                       fontSize: 12,
                                                       fontWeight:
                                                           FontWeight.w700,
@@ -3756,7 +3381,7 @@ class _SectionPageState extends State<_SectionPage> {
                                                   const SizedBox(height: 3),
                                                   Text(
                                                     'Weight ${weight(period.key)}%',
-                                                    style: const TextStyle(
+                                                    style: TextStyle(
                                                       fontSize: 11,
                                                       color: muted,
                                                     ),
@@ -3797,7 +3422,7 @@ class _SectionPageState extends State<_SectionPage> {
                           const SizedBox(height: 12),
                           Text(
                             'Interim contribution: ${percent(grading['interim_contribution'], incomplete: true)}',
-                            style: const TextStyle(fontSize: 12, color: muted),
+                            style: TextStyle(fontSize: 12, color: muted),
                           ),
                           if (grading['requires_classification'] == true)
                             const Padding(
@@ -3819,7 +3444,7 @@ class _SectionPageState extends State<_SectionPage> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Text(
+                          Text(
                             'Individual Excel detail preview',
                             style: TextStyle(
                               fontSize: 15,
@@ -3828,8 +3453,8 @@ class _SectionPageState extends State<_SectionPage> {
                             ),
                           ),
                           const SizedBox(height: 7),
-                          const Text(
-                            'The workbook includes all four grading periods, every assessment score and maximum, and the grade breakdown.',
+                          Text(
+                            'The workbook includes grades, assessment scores, and maximums for all four grading periods.',
                             style: TextStyle(
                               fontSize: 12,
                               color: muted,
@@ -3847,7 +3472,7 @@ class _SectionPageState extends State<_SectionPage> {
                               child: Text(
                                 expandedDetails
                                     ? 'Hide assessment scores'
-                                    : 'View all assessment scores',
+                                    : 'View assessment scores',
                               ),
                             ),
                           ),
@@ -3861,22 +3486,6 @@ class _SectionPageState extends State<_SectionPage> {
                                 ),
                                 child: Text(
                                   period.value,
-                                  style: const TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w700,
-                                    color: ink,
-                                  ),
-                                ),
-                              ),
-                              periodDetails(period.key),
-                            ],
-                            if (_allAssessments.any(
-                              (a) => a['grading_period'] == null,
-                            )) ...[
-                              const Padding(
-                                padding: EdgeInsets.only(top: 18, bottom: 8),
-                                child: Text(
-                                  'Assessments without a grading period',
                                   style: TextStyle(
                                     fontSize: 15,
                                     fontWeight: FontWeight.w700,
@@ -3884,7 +3493,7 @@ class _SectionPageState extends State<_SectionPage> {
                                   ),
                                 ),
                               ),
-                              periodDetails(null),
+                              periodDetails(period.key),
                             ],
                           ],
                         ],
@@ -3942,9 +3551,9 @@ class _SectionPageState extends State<_SectionPage> {
             .toList(),
     };
     final horizontal = ScrollController();
-    const ink = CmTheme.navy,
-        muted = CmTheme.slateText,
-        grid = CmTheme.lineBorder,
+    final ink = CmTheme.activeInk,
+        muted = CmTheme.activeMuted,
+        grid = CmTheme.activeLine,
         navy = CmTheme.navy;
     const studentWidth = 110.0,
         nameWidth = 245.0,
@@ -3980,16 +3589,16 @@ class _SectionPageState extends State<_SectionPage> {
         3 * totalWidth +
         gradeWidth;
     Color categoryColor(String category) => switch (category) {
-      'pt' => CmTheme.lineBorder,
-      'quiz' => CmTheme.background,
-      'exam' => CmTheme.lineBorder,
-      _ => CmTheme.background,
+      'pt' => CmTheme.activeLine,
+      'quiz' => CmTheme.activePage,
+      'exam' => CmTheme.activeLine,
+      _ => CmTheme.activePage,
     };
     Widget cell(
       String text,
       double width,
       double height, {
-      Color background = CmTheme.surfaceWhite,
+      Color? background,
       bool bold = false,
       bool white = false,
       bool left = false,
@@ -4001,8 +3610,8 @@ class _SectionPageState extends State<_SectionPage> {
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
         alignment: left ? Alignment.centerLeft : Alignment.center,
         decoration: BoxDecoration(
-          color: background,
-          border: const Border(
+          color: background ?? CmTheme.activeSurface,
+          border: Border(
             right: BorderSide(color: grid),
             bottom: BorderSide(color: grid),
           ),
@@ -4035,14 +3644,14 @@ class _SectionPageState extends State<_SectionPage> {
                 'Student No.',
                 studentWidth,
                 headerHeight,
-                background: CmTheme.lineBorder,
+                background: CmTheme.activeLine,
                 bold: true,
               ),
               cell(
                 'Student Name',
                 nameWidth,
                 headerHeight,
-                background: CmTheme.lineBorder,
+                background: CmTheme.activeLine,
                 bold: true,
               ),
             ],
@@ -4137,7 +3746,7 @@ class _SectionPageState extends State<_SectionPage> {
                         'Grade',
                         gradeWidth,
                         groupHeight + labelHeight,
-                        background: CmTheme.lineBorder,
+                        background: CmTheme.activeLine,
                         bold: true,
                       ),
                     ],
@@ -4193,9 +3802,9 @@ class _SectionPageState extends State<_SectionPage> {
       ],
     );
     final outline = OutlinedButton.styleFrom(
-      foregroundColor: navy,
-      backgroundColor: CmTheme.surfaceWhite,
-      side: const BorderSide(color: CmTheme.lineBorder),
+      foregroundColor: ink,
+      backgroundColor: CmTheme.activeSurface,
+      side: BorderSide(color: CmTheme.activeLine),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
       minimumSize: const Size(0, 40),
       padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
@@ -4205,15 +3814,12 @@ class _SectionPageState extends State<_SectionPage> {
         fontWeight: FontWeight.w700,
       ),
     );
-    final unknown = assessments
-        .where((a) => a['grading_period'] == null)
-        .toList();
     try {
       await showDialog<void>(
         context: context,
         barrierColor: CmTheme.scorebookDialogBackdrop,
         builder: (c) => Dialog(
-          backgroundColor: CmTheme.surfaceWhite,
+          backgroundColor: CmTheme.activeSurface,
           surfaceTintColor: CmTheme.transparent,
           elevation: 0,
           shape: RoundedRectangleBorder(
@@ -4242,7 +3848,7 @@ class _SectionPageState extends State<_SectionPage> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Text(
+                            Text(
                               'WHOLE-SECTION GRADE REPORT',
                               style: TextStyle(fontSize: 12, color: muted),
                             ),
@@ -4253,7 +3859,7 @@ class _SectionPageState extends State<_SectionPage> {
                                 widget.section.name,
                                 widget.subject.schoolYear ?? '',
                               ].where((s) => s.isNotEmpty).join(' · '),
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 24,
                                 fontWeight: FontWeight.w700,
                                 color: ink,
@@ -4266,7 +3872,7 @@ class _SectionPageState extends State<_SectionPage> {
                                 widget.subject.semesterLabel,
                                 'All four grading periods',
                               ].where((value) => value.isNotEmpty).join(' · '),
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 12,
                                 color: muted,
                                 height: 1.5,
@@ -4395,7 +4001,7 @@ class _SectionPageState extends State<_SectionPage> {
                       ),
                     ),
                     if (students.isEmpty)
-                      const Padding(
+                      Padding(
                         padding: EdgeInsets.symmetric(vertical: 20),
                         child: Text(
                           'No students are enrolled in this section.',
@@ -4403,90 +4009,10 @@ class _SectionPageState extends State<_SectionPage> {
                         ),
                       ),
                     const SizedBox(height: 16),
-                    const Text(
-                      'All periods and assigned assessments are shown. Missing scores are shown as —; zero is a recorded score. Draft assessments are excluded from grades. Hover a score or column heading for assessment and review details.',
+                    Text(
+                      'Missing scores appear as —. Zero is a recorded score. Draft assessments are excluded from grades. Hover over a score or column heading for details.',
                       style: TextStyle(fontSize: 12, color: muted, height: 1.5),
                     ),
-                    if (unknown.isNotEmpty) ...[
-                      const SizedBox(height: 18),
-                      const Text(
-                        'Assessments without a grading period',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          color: ink,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      const Text(
-                        'These historical assessments have no confirmed grading period. Their saved scores are retained below.',
-                        style: TextStyle(fontSize: 12, color: muted),
-                      ),
-                      const SizedBox(height: 10),
-                      SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                cell(
-                                  'Student No.',
-                                  studentWidth,
-                                  50,
-                                  background: CmTheme.lineBorder,
-                                  bold: true,
-                                ),
-                                cell(
-                                  'Student Name',
-                                  nameWidth,
-                                  50,
-                                  background: CmTheme.lineBorder,
-                                  bold: true,
-                                ),
-                                for (final assessment in unknown)
-                                  cell(
-                                    '${assessment['title']}\n/${_formatScore(assessment['total_points'] as num?)}',
-                                    130,
-                                    50,
-                                    background: CmTheme.background,
-                                    bold: true,
-                                  ),
-                              ],
-                            ),
-                            for (final student in students)
-                              Row(
-                                children: [
-                                  cell(
-                                    '${student['student_number'] ?? ''}',
-                                    studentWidth,
-                                    rowHeight,
-                                    left: true,
-                                  ),
-                                  cell(
-                                    _studentName(student),
-                                    nameWidth,
-                                    rowHeight,
-                                    left: true,
-                                  ),
-                                  for (final assessment in unknown)
-                                    cell(
-                                      cells[student['id']]?[assessment['id']]?['score']
-                                              is num
-                                          ? _formatScore(
-                                              cells[student['id']]![assessment['id']]!['score']
-                                                  as num,
-                                            )
-                                          : '—',
-                                      130,
-                                      rowHeight,
-                                    ),
-                                ],
-                              ),
-                          ],
-                        ),
-                      ),
-                    ],
                   ],
                 ),
               ),
@@ -4624,8 +4150,8 @@ class _SectionPageState extends State<_SectionPage> {
                   label: Text('${f.$2} (${_countFor(f.$1)})'),
                   selected: _filter == f.$1,
                   selectedColor: CmTheme.navy,
-                  backgroundColor: CmTheme.surfaceWhite,
-                  side: const BorderSide(color: CmTheme.lineBorder),
+                  backgroundColor: CmTheme.activeSurface,
+                  side: BorderSide(color: CmTheme.activeLine),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(8),
                   ),
@@ -4634,7 +4160,7 @@ class _SectionPageState extends State<_SectionPage> {
                     fontWeight: FontWeight.w600,
                     color: _filter == f.$1
                         ? CmTheme.surfaceWhite
-                        : CmTheme.navy,
+                        : CmTheme.activeInk,
                   ),
                   checkmarkColor: CmTheme.surfaceWhite,
                   onSelected: (_) => setState(() => _filter = f.$1),
@@ -4675,9 +4201,9 @@ class _SectionPageState extends State<_SectionPage> {
       else
         _table(rows),
       const SizedBox(height: 12),
-      const Text(
+      Text(
         'Blank scores remain Pending; recorded zero is valid. Tap any cell to verify answers, edit scores, or manage absences. Draft assessments do not affect grades. Click a student name for grade information.',
-        style: TextStyle(fontSize: 12, color: CmTheme.slateText),
+        style: TextStyle(fontSize: 12, color: CmTheme.activeMuted),
       ),
     ];
   }
@@ -4708,11 +4234,11 @@ class _SectionPageState extends State<_SectionPage> {
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
                   color: isHighlighted
-                      ? CmTheme.navy.withValues(alpha: 0.10)
-                      : CmTheme.surfaceWhite,
+                      ? CmTheme.activeInk.withValues(alpha: 0.10)
+                      : CmTheme.activeSurface,
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(
-                    color: isHighlighted ? CmTheme.navy : CmTheme.lineBorder,
+                    color: isHighlighted ? CmTheme.activeInk : CmTheme.activeLine,
                     width: isHighlighted ? 2 : 1,
                   ),
                   boxShadow: [
@@ -4736,19 +4262,19 @@ class _SectionPageState extends State<_SectionPage> {
                                 onTap: () => _showStudentGrades(s),
                                 child: Text(
                                   _studentName(s),
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 15,
                                     fontWeight: FontWeight.w700,
-                                    color: CmTheme.navy,
+                                    color: CmTheme.activeInk,
                                   ),
                                 ),
                               ),
                               const SizedBox(height: 2),
                               Text(
                                 '${s['student_number'] ?? ''} • ${widget.section.name}',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 12.5,
-                                  color: CmTheme.slateText,
+                                  color: CmTheme.activeMuted,
                                 ),
                               ),
                             ],
@@ -4761,13 +4287,13 @@ class _SectionPageState extends State<_SectionPage> {
                           ),
                           decoration: BoxDecoration(
                             color: avg != null
-                                ? CmTheme.navy.withValues(alpha: 0.08)
-                                : CmTheme.background,
+                                ? CmTheme.activeInk.withValues(alpha: 0.08)
+                                : CmTheme.activePage,
                             borderRadius: BorderRadius.circular(999),
                             border: Border.all(
                               color: avg != null
-                                  ? CmTheme.navy.withValues(alpha: 0.4)
-                                  : CmTheme.lineBorder,
+                                  ? CmTheme.activeInk.withValues(alpha: 0.4)
+                                  : CmTheme.activeLine,
                             ),
                           ),
                           child: Text(
@@ -4778,16 +4304,16 @@ class _SectionPageState extends State<_SectionPage> {
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
                               color: avg != null
-                                  ? CmTheme.navy
-                                  : CmTheme.slateText,
+                                  ? CmTheme.activeInk
+                                  : CmTheme.activeMuted,
                             ),
                           ),
                         ),
                       ],
                     ),
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.symmetric(vertical: 10),
-                      child: Divider(height: 1, color: CmTheme.lineBorder),
+                      child: Divider(height: 1, color: CmTheme.activeLine),
                     ),
                     Wrap(
                       spacing: 8,
@@ -4850,12 +4376,12 @@ class _SectionPageState extends State<_SectionPage> {
           for (final cell in _cells(student)) cell['exam_id']: cell,
         },
     };
-    const grid = CmTheme.lineBorder;
+    final grid = CmTheme.activeLine;
     Widget cell(
       Widget child,
       double width,
       double height, {
-      Color background = CmTheme.surfaceWhite,
+      Color? background,
       Alignment alignment = Alignment.center,
     }) => Container(
       width: width,
@@ -4863,8 +4389,8 @@ class _SectionPageState extends State<_SectionPage> {
       padding: const EdgeInsets.symmetric(horizontal: 10),
       alignment: alignment,
       decoration: BoxDecoration(
-        color: background,
-        border: const Border(
+        color: background ?? CmTheme.activeSurface,
+        border: Border(
           right: BorderSide(color: grid),
           bottom: BorderSide(color: grid),
         ),
@@ -4874,7 +4400,7 @@ class _SectionPageState extends State<_SectionPage> {
     Widget text(
       String value, {
       bool bold = false,
-      Color color = CmTheme.slateText,
+      Color? color,
     }) => Text(
       value,
       maxLines: 2,
@@ -4882,21 +4408,21 @@ class _SectionPageState extends State<_SectionPage> {
       style: TextStyle(
         fontSize: 12,
         fontWeight: bold ? FontWeight.w700 : FontWeight.w400,
-        color: color,
+        color: color ?? CmTheme.activeMuted,
       ),
     );
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: CmTheme.surfaceWhite,
-        border: Border.all(color: CmTheme.lineBorder),
+        color: CmTheme.activeSurface,
+        border: Border.all(color: CmTheme.activeLine),
         borderRadius: BorderRadius.circular(13),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _scorebookCaption(),
-          const Divider(height: 1, thickness: 1, color: grid),
+          Divider(height: 1, thickness: 1, color: grid),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -4910,14 +4436,14 @@ class _SectionPageState extends State<_SectionPage> {
                           text('Student No.', bold: true),
                           numberWidth,
                           _headH,
-                          background: CmTheme.background,
+                          background: CmTheme.activePage,
                           alignment: Alignment.centerLeft,
                         ),
                         cell(
                           text('Student Name', bold: true),
                           nameWidth,
                           _headH,
-                          background: CmTheme.background,
+                          background: CmTheme.activePage,
                           alignment: Alignment.centerLeft,
                         ),
                       ],
@@ -4928,8 +4454,8 @@ class _SectionPageState extends State<_SectionPage> {
                           final id = _int(student['id']) ?? 0;
                           final highlighted = _activeHighlightStudentId == id;
                           final background = highlighted
-                              ? CmTheme.background
-                              : CmTheme.surfaceWhite;
+                              ? CmTheme.activePage
+                              : CmTheme.activeSurface;
                           return AnimatedContainer(
                             key: _studentRowKeys.putIfAbsent(
                               id,
@@ -4954,12 +4480,12 @@ class _SectionPageState extends State<_SectionPage> {
                                         _studentName(student),
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontSize: 12,
                                           fontWeight: FontWeight.w700,
-                                          color: CmTheme.navy,
+                                          color: CmTheme.activeInk,
                                           decoration: TextDecoration.underline,
-                                          decorationColor: CmTheme.navy,
+                                          decorationColor: CmTheme.activeInk,
                                         ),
                                       ),
                                     ),
@@ -5017,11 +4543,11 @@ class _SectionPageState extends State<_SectionPage> {
                                           vertical: 4,
                                         ),
                                         alignment: Alignment.center,
-                                        decoration: const BoxDecoration(
+                                        decoration: BoxDecoration(
                                           color: CmTheme.navy,
                                           border: Border(
                                             right: BorderSide(
-                                              color: CmTheme.slateText,
+                                              color: CmTheme.activeMuted,
                                             ),
                                           ),
                                         ),
@@ -5043,7 +4569,7 @@ class _SectionPageState extends State<_SectionPage> {
                                             cell(
                                               text(
                                                 '—',
-                                                color: CmTheme.slateText,
+                                                color: CmTheme.activeMuted,
                                               ),
                                               scoreWidth,
                                               labelHeight,
@@ -5065,10 +4591,10 @@ class _SectionPageState extends State<_SectionPage> {
                                                     ),
                                                     Text(
                                                       '/${_formatScore(assessment['total_points'] as num?)}',
-                                                      style: const TextStyle(
+                                                      style: TextStyle(
                                                         fontSize: 10,
                                                         color:
-                                                            CmTheme.slateText,
+                                                            CmTheme.activeMuted,
                                                       ),
                                                     ),
                                                   ],
@@ -5083,7 +4609,7 @@ class _SectionPageState extends State<_SectionPage> {
                                             text('Total %', bold: true),
                                             totalWidth,
                                             labelHeight,
-                                            background: CmTheme.background,
+                                            background: CmTheme.activePage,
                                           ),
                                         ],
                                       ),
@@ -5093,7 +4619,7 @@ class _SectionPageState extends State<_SectionPage> {
                                   text('Period Grade', bold: true),
                                   gradeWidth,
                                   _headH,
-                                  background: CmTheme.background,
+                                  background: CmTheme.activePage,
                                 ),
                               ],
                             ),
@@ -5104,14 +4630,14 @@ class _SectionPageState extends State<_SectionPage> {
                                       _activeHighlightStudentId ==
                                       _int(student['id']);
                                   final background = highlighted
-                                      ? CmTheme.background
-                                      : CmTheme.surfaceWhite;
+                                      ? CmTheme.activePage
+                                      : CmTheme.activeSurface;
                                   return Row(
                                     children: [
                                       for (final key in groups) ...[
                                         if (items[key]!.isEmpty)
                                           cell(
-                                            text('—', color: CmTheme.slateText),
+                                            text('—', color: CmTheme.activeMuted),
                                             scoreWidth,
                                             _rowH,
                                             background: background,
@@ -5192,6 +4718,7 @@ class _MobileScoreChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context); // Refresh context-free styles on theme changes.
     final status = cell['status']?.toString() ?? 'pending';
     final score = cell['score'] is num ? cell['score'] as num : null;
     final max = cell['max_score'] is num ? cell['max_score'] as num : null;
@@ -5205,22 +4732,22 @@ class _MobileScoreChip extends StatelessWidget {
         valueText = max == null
             ? _formatScore(score)
             : '${_formatScore(score)}/${_formatScore(max)}';
-        bg = CmTheme.background;
-        fg = score == null ? CmTheme.slateText : CmTheme.navy;
+        bg = CmTheme.pageBackground(context);
+        fg = score == null ? CmTheme.mutedInk(context) : CmTheme.primaryInk(context);
       case 'needs_review':
         valueText = score != null
             ? 'Review - ${_formatScore(score)}'
             : 'Needs Review';
         bg = CmTheme.amberWarning.withValues(alpha: 0.20);
-        fg = CmTheme.navy;
+        fg = CmTheme.primaryInk(context);
       case 'absent':
         valueText = 'Absent';
-        bg = CmTheme.surfaceWhite;
-        fg = CmTheme.slateText;
+        bg = CmTheme.activeSurface;
+        fg = CmTheme.mutedInk(context);
       default:
         valueText = 'Pending';
-        bg = CmTheme.background;
-        fg = CmTheme.slateText;
+        bg = CmTheme.pageBackground(context);
+        fg = CmTheme.mutedInk(context);
     }
 
     return InkWell(
@@ -5232,7 +4759,7 @@ class _MobileScoreChip extends StatelessWidget {
           color: bg,
           borderRadius: BorderRadius.circular(10),
           border: highlighted
-              ? Border.all(color: CmTheme.navy, width: 1.5)
+              ? Border.all(color: CmTheme.primaryInk(context), width: 1.5)
               : null,
         ),
         child: Column(
@@ -5243,10 +4770,10 @@ class _MobileScoreChip extends StatelessWidget {
               title,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w600,
-                color: CmTheme.navy,
+                color: CmTheme.primaryInk(context),
               ),
             ),
             const SizedBox(height: 2),
@@ -5284,6 +4811,7 @@ class _ScoreCell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context); // Refresh context-free styles on theme changes.
     final status = cell['status']?.toString() ?? 'pending';
     final score = cell['score'] is num ? cell['score'] as num : null;
     final max = cell['max_score'] is num ? cell['max_score'] as num : null;
@@ -5297,9 +4825,9 @@ class _ScoreCell extends StatelessWidget {
       _ => '—',
     };
     final color = switch (status) {
-      'needs_review' => CmTheme.navy,
-      'completed' when score != null => CmTheme.navy,
-      _ => CmTheme.slateText,
+      'needs_review' => CmTheme.primaryInk(context),
+      'completed' when score != null => CmTheme.primaryInk(context),
+      _ => CmTheme.mutedInk(context),
     };
     final tooltip = status == 'completed'
         ? '${isOverride ? 'Manually edited · ' : ''}Score ${_formatScore(score)} / ${_formatScore(max)} · Click to manage'
@@ -5321,10 +4849,10 @@ class _ScoreCell extends StatelessWidget {
             height: height,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: highlighted ? CmTheme.lineBorder : CmTheme.surfaceWhite,
-              border: const Border(
-                right: BorderSide(color: CmTheme.lineBorder),
-                bottom: BorderSide(color: CmTheme.lineBorder),
+              color: highlighted ? CmTheme.hairline(context) : CmTheme.cardSurface(context),
+              border: Border(
+                right: BorderSide(color: CmTheme.hairline(context)),
+                bottom: BorderSide(color: CmTheme.hairline(context)),
               ),
             ),
             child: Container(
@@ -5335,9 +4863,9 @@ class _ScoreCell extends StatelessWidget {
               decoration: BoxDecoration(
                 color: status == 'needs_review'
                     ? CmTheme.amberWarning.withValues(alpha: 0.20)
-                    : CmTheme.surfaceWhite,
+                    : CmTheme.cardSurface(context),
                 border: Border.all(
-                  color: highlighted ? CmTheme.navy : CmTheme.lineBorder,
+                  color: highlighted ? CmTheme.primaryInk(context) : CmTheme.hairline(context),
                 ),
                 borderRadius: BorderRadius.circular(6),
               ),
@@ -5358,5 +4886,278 @@ class _ScoreCell extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+// The settings route can cover a mounted scorebook. Keep its section selected
+// and refresh only that book after a successful save.
+final _openBooks = <_SectionPageState>[];
+
+class GradingPreferencesPanel extends StatefulWidget {
+  const GradingPreferencesPanel({super.key, required this.onBusy});
+  final ValueChanged<bool> onBusy;
+
+  @override
+  State<GradingPreferencesPanel> createState() => _GradingPreferencesPanelState();
+}
+
+class _GradingPreferencesPanelState extends State<GradingPreferencesPanel> {
+  static const _categories = _SectionPageState._categoryNames;
+  final _fields = {
+    for (final key in [..._categories.keys, ...gradingPeriodLabels.keys])
+      key: TextEditingController(),
+  };
+  List<_Subject> _subjects = [];
+  _Subject? _subject;
+  _Section? _section;
+  bool _loading = true, _saving = false, _ready = false;
+  String? _failure, _message;
+  Map<String, String> _saved = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSubjects();
+  }
+
+  @override
+  void dispose() {
+    for (final controller in _fields.values) {
+      controller.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _loadSubjects() async {
+    setState(() { _loading = true; _failure = null; });
+    try {
+      final data = await MySubjectsApi.subjects(await _token());
+      if (!mounted) return;
+      final subjects = data.map(_Subject.fromJson)
+          .where((s) => s.sections.any((v) => v.classId > 0)).toList();
+      final target = _openBooks.lastOrNull?._classId;
+      final subject = subjects.where((s) => s.classIds.contains(target)).firstOrNull;
+      final section = subject?.sections.where((s) => s.classId == target).firstOrNull;
+      setState(() {
+        _subjects = subjects;
+        _subject = subject;
+        _section = section;
+        _loading = false;
+      });
+      if (section != null) await _loadWeights(section);
+    } catch (e) {
+      if (mounted) setState(() { _failure = _err(e); _loading = false; });
+    }
+  }
+
+  Future<void> _loadWeights(_Section section) async {
+    setState(() {
+      _section = section;
+      _loading = true;
+      _ready = false;
+      _failure = null;
+      _message = null;
+    });
+    try {
+      final result = await MySubjectsApi.scorebook(await _token(), section.classId);
+      if (!mounted) return;
+      final weights = result['preferences'];
+      if (weights != null && weights is! Map) {
+        throw Exception('Unexpected grading preferences format.');
+      }
+      final source = weights is Map ? weights : const <String, dynamic>{};
+      _saved = {for (final k in _fields.keys) k: '${source[k] ?? 0}'};
+      _reset();
+      setState(() { _loading = false; _ready = true; });
+    } catch (e) {
+      if (mounted) setState(() { _failure = _err(e); _loading = false; });
+    }
+  }
+
+  void _reset() {
+    for (final k in _fields.keys) {
+      _fields[k]!.text = _saved[k]!;
+    }
+    setState(() => _message = null);
+  }
+
+  bool get _dirty => _ready &&
+      _fields.keys.any((k) => _fields[k]!.text != _saved[k]);
+
+  Future<bool> _canSwitch() async {
+    if (!_dirty) return true;
+    return await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Discard unsaved weights?'),
+        content: const Text('Switching classes will discard your edits.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Keep editing')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Discard')),
+        ],
+      ),
+    ) == true;
+  }
+
+  int? _hundredths(String key) {
+    final text = _fields[key]!.text.trim();
+    if (!RegExp(r'^\d{1,3}(?:\.\d{1,2})?$').hasMatch(text)) return null;
+    final value = (double.parse(text) * 100).round();
+    return value <= 10000 ? value : null;
+  }
+
+  int? _total(Iterable<String> keys) {
+    var sum = 0;
+    for (final k in keys) {
+      final value = _hundredths(k);
+      if (value == null) return null;
+      sum += value;
+    }
+    return sum;
+  }
+
+  Future<void> _save() async {
+    final section = _section;
+    if (section == null || !_ready || _saving || _loading) return;
+    final categories = _total(_categories.keys);
+    final periods = _total(gradingPeriodLabels.keys);
+    if (categories != 10000 || periods != 10000) {
+      setState(() => _message = categories == null || periods == null
+          ? 'Enter percentages from 0 to 100 with up to two decimal places.'
+          : 'Each group must total exactly 100%.');
+      return;
+    }
+    final values = <String, num>{for (final k in _fields.keys) k: _hundredths(k)! / 100};
+    FocusScope.of(context).unfocus();
+    widget.onBusy(true);
+    setState(() { _saving = true; _message = null; });
+    try {
+      await MySubjectsApi.saveGradingPreferences(await _token(), section.classId, values);
+      for (final book in _openBooks.toList()) {
+        if (book.mounted && book._classId == section.classId) {
+          book._load();
+        }
+      }
+      if (!mounted) return;
+      _saved = {for (final k in _fields.keys) k: _fields[k]!.text};
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text('Saved grading preferences for ${_subject!.code} · ${section.name}.'),
+      ));
+    } catch (e) {
+      if (mounted) setState(() => _message = _err(e));
+    } finally {
+      if (mounted) {
+        widget.onBusy(false);
+        setState(() => _saving = false);
+      }
+    }
+  }
+
+  Widget _group(String title, Map<String, String> labels) {
+    final total = _total(labels.keys);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text(title, style: TextStyle(color: CmTheme.primaryInk(context),
+          fontSize: 16, fontWeight: FontWeight.w700)),
+      for (final entry in labels.entries)
+        Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Row(children: [
+          Expanded(child: Text(entry.value)),
+          const SizedBox(width: 8),
+          SizedBox(width: 104, child: Semantics(
+            label: '${entry.value} percentage',
+            child: TextField(
+              controller: _fields[entry.key],
+              enabled: !_saving,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              onChanged: (_) => setState(() => _message = null),
+              textAlign: TextAlign.end,
+              style: TextStyle(color: CmTheme.primaryInk(context)),
+              decoration: InputDecoration(
+                isDense: true, filled: true, fillColor: CmTheme.fieldFill(context),
+                suffixText: ' %', border: const OutlineInputBorder(),
+              ),
+            ),
+          )),
+        ])),
+      Text(total == null ? 'Check percentages' : 'Total · ${_formatScore(total / 100)}%',
+          style: TextStyle(fontWeight: FontWeight.w600,
+              color: total == 10000 ? CmTheme.successPillInk(context) : CmTheme.dangerColor(context))),
+    ]);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final locked = _saving || _loading;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const Text('Choose a subject and section. Changes apply only to that scorebook.'),
+      const SizedBox(height: 18),
+      if (_subjects.isNotEmpty) ...[
+        DropdownButton<_Subject>(
+          isExpanded: true,
+          value: _subject,
+          hint: const Text('Select subject'),
+          items: [for (final s in _subjects)
+            DropdownMenuItem(value: s, child: Text([
+              s.code, s.name, s.programCode, s.yearLabel, s.schoolYear, s.semesterLabel,
+            ].whereType<String>().where((v) => v.isNotEmpty).join(' · '),
+                maxLines: 2, overflow: TextOverflow.ellipsis))],
+          itemHeight: null,
+          onChanged: locked ? null : (s) async {
+            if (s == null || s == _subject || !await _canSwitch() || !mounted) return;
+            setState(() {
+              _subject = s;
+              _section = null;
+              _ready = false;
+              _failure = null;
+              _message = null;
+            });
+          },
+        ),
+        DropdownButton<_Section>(
+          isExpanded: true,
+          value: _section,
+          hint: const Text('Select section'),
+          items: [for (final v in _subject?.sections ?? const <_Section>[])
+            if (v.classId > 0) DropdownMenuItem(value: v, child: Text(v.name))],
+          onChanged: locked || _subject == null ? null : (v) async {
+            if (v == null || v == _section || !await _canSwitch() || !mounted) return;
+            await _loadWeights(v);
+          },
+        ),
+      ],
+      const SizedBox(height: 16),
+      if (_loading) const LinearProgressIndicator()
+      else if (_failure != null) ...[
+        Text(_failure!, style: TextStyle(color: CmTheme.dangerColor(context))),
+        TextButton(onPressed: () => _section == null ? _loadSubjects() : _loadWeights(_section!),
+          child: const Text('Retry')),
+      ] else if (_subjects.isEmpty)
+        const Text('No assigned sections found.')
+      else if (_ready) ...[
+        LayoutBuilder(builder: (c, bounds) {
+          final categories = _group('Category weights', _categories);
+          final periods = _group('Grading-period weights', gradingPeriodLabels);
+          if (bounds.maxWidth < 650) {
+            return Column(children: [categories, const SizedBox(height: 24), periods]);
+          }
+          return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(child: categories), const SizedBox(width: 24), Expanded(child: periods),
+          ]);
+        }),
+        const SizedBox(height: 20),
+        Text('Each group must total 100%. Saving updates grade calculations for this section.',
+            style: TextStyle(color: CmTheme.mutedInk(context))),
+        if (_message != null) Text(_message!, style: TextStyle(color: CmTheme.dangerColor(context))),
+        const SizedBox(height: 16),
+        Wrap(alignment: WrapAlignment.end, spacing: 12, runSpacing: 8, children: [
+          OutlinedButton(onPressed: _saving ? null : _reset, child: const Text('Cancel')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: CmTheme.primaryInk(context),
+                foregroundColor: CmTheme.pageBackground(context)),
+            onPressed: _saving ? null : _save,
+            child: Text(_saving ? 'Saving…' : 'Save preferences'),
+          ),
+        ]),
+      ],
+    ]);
   }
 }

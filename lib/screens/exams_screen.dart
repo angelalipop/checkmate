@@ -99,7 +99,7 @@ class _ExamsScreenState extends State<ExamsScreen> {
     final choice = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
-      backgroundColor: CmTheme.surfaceWhite,
+      backgroundColor: CmTheme.activeSurface,
       constraints: const BoxConstraints(maxWidth: 560),
       builder: (sheetContext) => SafeArea(
         child: Padding(
@@ -260,16 +260,17 @@ class _ExamsScreenState extends State<ExamsScreen> {
         return CmTheme.emeraldSuccess;
 
       case 'archived':
-        return CmTheme.slateText;
+        return CmTheme.mutedInk(context);
 
       case 'draft':
       default:
-        return CmTheme.slateText;
+        return CmTheme.mutedInk(context);
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context); // Refresh context-free styles on theme changes.
     return Scaffold(
       appBar: AppBar(title: const Text('Exams')),
       floatingActionButton: FloatingActionButton.extended(
@@ -459,8 +460,8 @@ class _ExamsScreenState extends State<ExamsScreen> {
                       _getStatusLabel(status),
                       style: TextStyle(
                         color: status.toLowerCase() == 'published'
-                            ? CmTheme.navy
-                            : CmTheme.slateText,
+                            ? CmTheme.activeInk
+                            : CmTheme.activeMuted,
                         fontWeight: FontWeight.w600,
                       ),
                     ),

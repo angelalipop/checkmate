@@ -439,12 +439,12 @@ class _QuestionsScreenState extends State<QuestionsScreen> {
                           decoration: BoxDecoration(
                             color: pickedAnswer == letter
                                 ? CmTheme.navy
-                                : CmTheme.background,
+                                : CmTheme.activePage,
                             borderRadius: BorderRadius.circular(8),
                             border: Border.all(
                               color: pickedAnswer == letter
-                                  ? CmTheme.navy
-                                  : CmTheme.lineBorder,
+                                  ? CmTheme.activeInk
+                                  : CmTheme.activeLine,
                             ),
                           ),
                           child: Text(
@@ -453,7 +453,7 @@ class _QuestionsScreenState extends State<QuestionsScreen> {
                               fontWeight: FontWeight.bold,
                               color: pickedAnswer == letter
                                   ? CmTheme.surfaceWhite
-                                  : CmTheme.navy,
+                                  : CmTheme.activeInk,
                             ),
                           ),
                         ),
@@ -480,12 +480,12 @@ class _QuestionsScreenState extends State<QuestionsScreen> {
                           decoration: BoxDecoration(
                             color: pickedAnswer == opt
                                 ? CmTheme.navy
-                                : CmTheme.background,
+                                : CmTheme.activePage,
                             borderRadius: BorderRadius.circular(8),
                             border: Border.all(
                               color: pickedAnswer == opt
-                                  ? CmTheme.navy
-                                  : CmTheme.lineBorder,
+                                  ? CmTheme.activeInk
+                                  : CmTheme.activeLine,
                             ),
                           ),
                           child: Row(
@@ -505,7 +505,7 @@ class _QuestionsScreenState extends State<QuestionsScreen> {
                                   fontWeight: FontWeight.bold,
                                   color: pickedAnswer == opt
                                       ? CmTheme.surfaceWhite
-                                      : CmTheme.navy,
+                                      : CmTheme.activeInk,
                                 ),
                               ),
                             ],
@@ -652,6 +652,7 @@ class _QuestionsScreenState extends State<QuestionsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context); // Refresh context-free styles on theme changes.
     return Scaffold(
       appBar: AppBar(title: Text(widget.sectionName)),
       floatingActionButton: FloatingActionButton.extended(
@@ -730,23 +731,23 @@ class _QuestionsScreenState extends State<QuestionsScreen> {
           margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           decoration: BoxDecoration(
-            color: CmTheme.surfaceWhite,
+            color: CmTheme.activeSurface,
             borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: CmTheme.lineBorder),
+            border: Border.all(color: CmTheme.activeLine),
           ),
           child: Row(
             children: [
-              const Icon(
+              Icon(
                 Icons.format_list_numbered,
-                color: CmTheme.slateText,
+                color: CmTheme.activeMuted,
                 size: 20,
               ),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
                   '$count ${count == 1 ? 'question' : 'questions'} in this section.',
-                  style: const TextStyle(
-                    color: CmTheme.navy,
+                  style: TextStyle(
+                    color: CmTheme.activeInk,
                     fontWeight: FontWeight.w600,
                     fontSize: 13,
                   ),

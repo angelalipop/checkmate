@@ -78,8 +78,6 @@ class _AnswerSheetPreviewScreenState extends State<AnswerSheetPreviewScreen> {
       debugPrint('EXAM CLASS ID: ${exam['class_id']}');
       debugPrint('EXAM CLASS IDS: ${exam['class_ids']}');
 
-
-
       final classIds = <int>{};
 
       final rawClassIds = exam['class_ids'];

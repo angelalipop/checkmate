@@ -96,28 +96,29 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   InputDecoration _decoration(String label) {
     return InputDecoration(
       labelText: label,
-      prefixIcon: const Icon(Icons.lock_outline, color: CmTheme.slateText),
+      prefixIcon: Icon(Icons.lock_outline, color: CmTheme.activeMuted),
       filled: true,
-      fillColor: CmTheme.background,
+      fillColor: CmTheme.activePage,
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: CmTheme.lineBorder),
+        borderSide: BorderSide(color: CmTheme.activeLine),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: CmTheme.lineBorder),
+        borderSide: BorderSide(color: CmTheme.activeLine),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: CmTheme.navy, width: 1.5),
+        borderSide: BorderSide(color: CmTheme.activeInk, width: 1.5),
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context); // Refresh context-free styles on theme changes.
     return Scaffold(
-      backgroundColor: CmTheme.background,
+      backgroundColor: CmTheme.pageBackground(context),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Center(
@@ -125,37 +126,40 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
             constraints: const BoxConstraints(maxWidth: 420),
             child: Card(
               elevation: 0,
-              color: CmTheme.surfaceWhite,
+              color: CmTheme.cardSurface(context),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(24),
-                side: const BorderSide(color: CmTheme.lineBorder),
+                side: BorderSide(color: CmTheme.hairline(context)),
               ),
               child: Padding(
                 padding: const EdgeInsets.all(32),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.lock_reset_rounded,
                       size: 56,
-                      color: CmTheme.navy,
+                      color: CmTheme.primaryInk(context),
                     ),
                     const SizedBox(height: 16),
-                    const Text(
+                    Text(
                       'Set a new password',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 24,
                         fontWeight: FontWeight.w700,
-                        color: CmTheme.navy,
+                        color: CmTheme.primaryInk(context),
                       ),
                     ),
                     const SizedBox(height: 6),
-                    const Text(
+                    Text(
                       'You signed in with a temporary password. '
                       'Choose your own to continue.',
                       textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 14, color: CmTheme.slateText),
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: CmTheme.mutedInk(context),
+                      ),
                     ),
                     const SizedBox(height: 24),
                     TextField(
@@ -175,7 +179,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                             _obscure
                                 ? Icons.visibility_outlined
                                 : Icons.visibility_off_outlined,
-                            color: CmTheme.slateText,
+                            color: CmTheme.mutedInk(context),
                           ),
                           onPressed: () => setState(() => _obscure = !_obscure),
                         ),
@@ -197,7 +201,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                       Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: CmTheme.surfaceWhite,
+                          color: CmTheme.cardSurface(context),
                           borderRadius: BorderRadius.circular(10),
                           border: Border.all(color: CmTheme.redDanger),
                         ),
