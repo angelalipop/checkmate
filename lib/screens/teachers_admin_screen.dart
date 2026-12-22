@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:checkmate/theme/cm_theme.dart';
@@ -516,6 +517,26 @@ class _TeachersScreenState extends State<TeachersScreen> {
   List<Map<String, dynamic>> _teachers = [];
   List<Map<String, dynamic>> _subjects = [];
   List<String> _departments = [];
+  Timer? _refreshTimer;
+  bool _refreshing = false;
+  int _revision = 0;
+
+  Future<void> _refreshDirectory() async {
+    if (!mounted || _loading || _refreshing || _busy.isNotEmpty ||
+        ModalRoute.of(context)?.isCurrent == false || !TickerMode.of(context)) return;
+    _refreshing = true;
+    final revision = _revision;
+    try {
+      final next = await ApiService.getTeachers(await _token());
+      if (!mounted || revision != _revision) return;
+      setState(() => _teachers = next);
+    } catch (_) {
+      // Preserve the last successful list during a transient network failure.
+    } finally {
+      _refreshing = false;
+    }
+  }
+
 
   final _searchController = TextEditingController();
   String _query = '';
@@ -530,10 +551,12 @@ class _TeachersScreenState extends State<TeachersScreen> {
   void initState() {
     super.initState();
     _load();
+    _refreshTimer = Timer.periodic(const Duration(seconds: 15), (_) => _refreshDirectory());
   }
 
   @override
   void dispose() {
+    _refreshTimer?.cancel();
     _searchController.dispose();
     super.dispose();
   }
@@ -547,6 +570,7 @@ class _TeachersScreenState extends State<TeachersScreen> {
   }
 
   Future<void> _load({bool silent = false}) async {
+    ++_revision;
     if (!silent) {
       setState(() {
         _loading = true;
@@ -566,6 +590,7 @@ class _TeachersScreenState extends State<TeachersScreen> {
       if (!mounted) return;
 
       setState(() {
+        ++_revision;
         _teachers = teachers;
         _subjects = subjects;
         _departments = departments;
@@ -607,6 +632,8 @@ class _TeachersScreenState extends State<TeachersScreen> {
         _tLast(t).toLowerCase().contains(_query) ||
         _tTeacherId(t).toLowerCase().contains(_query) ||
         _tEmail(t).toLowerCase().contains(_query) ||
+        (t['sti_email'] ?? '').toString().toLowerCase().contains(_query) ||
+        (t['sti_branch'] ?? '').toString().toLowerCase().contains(_query) ||
         _tUsername(t).toLowerCase().contains(_query) ||
         _tDepartment(t).toLowerCase().contains(_query) ||
         _assignmentSearchText(t).contains(_query);
@@ -635,11 +662,12 @@ class _TeachersScreenState extends State<TeachersScreen> {
             middleName: input.middleName,
             lastName: input.lastName,
             department: input.department,
+            stiEmail: input.stiEmail,
+            stiBranch: input.branch,
             temporaryPassword: input.password!,
             assignments: _assignmentPayload(input.assignments),
           );
 
-          // The login is the institutional email the server generated.
           creds = _Credentials(
             name: _tName(created),
             username: _tEmail(created).isEmpty ? input.email : _tEmail(created),
@@ -655,6 +683,7 @@ class _TeachersScreenState extends State<TeachersScreen> {
     if (!mounted) return;
 
     await _showCredentials(creds!, title: 'Teacher account created');
+
   }
 
   // =========================
@@ -690,6 +719,9 @@ class _TeachersScreenState extends State<TeachersScreen> {
             middleName: input.middleName,
             lastName: input.lastName,
             department: input.department,
+            stiEmail: input.stiEmail,
+            stiBranch: input.branch,
+            expectedName: _tRawName(teacher),
             isActive: input.isActive != _tActive(teacher)
                 ? input.isActive
                 : null,
@@ -1139,11 +1171,14 @@ class _TeachersScreenState extends State<TeachersScreen> {
 
     final teacherNo = _tTeacherId(teacher);
     final department = _tDepartment(teacher);
-    final incomplete = teacherNo.isEmpty || department.isEmpty;
+    final branch = (teacher['sti_branch'] ?? '').toString();
+    final sti = (teacher['sti_email'] ?? '').toString();
+    final incomplete = teacherNo.isEmpty || department.isEmpty || branch.isEmpty || sti.isEmpty;
 
     final meta = [
       if (teacherNo.isNotEmpty) 'ID $teacherNo',
       if (department.isNotEmpty) department,
+      if (branch.isNotEmpty) branch,
     ].join('  •  ');
 
     return Card(
@@ -1198,6 +1233,7 @@ class _TeachersScreenState extends State<TeachersScreen> {
                                 ),
                               )
                             : _chip('Disabled'),
+                        if (teacher['name_corrected'] == true) _chip('Name corrected'),
                         if (incomplete)
                           _chip(
                             'Profile incomplete',
@@ -1216,6 +1252,7 @@ class _TeachersScreenState extends State<TeachersScreen> {
                           style: TextStyle(color: CmTheme.activeMuted),
                         ),
                       ),
+                    if (sti.isNotEmpty) Text(sti, style: TextStyle(color: CmTheme.activeMuted)),
                     if (meta.isNotEmpty)
                       Padding(
                         padding: const EdgeInsets.only(top: 2),
@@ -1343,6 +1380,8 @@ class _TeacherInput {
     required this.middleName,
     required this.lastName,
     required this.email,
+    required this.stiEmail,
+    required this.branch,
     required this.department,
     required this.assignments,
     required this.isActive,
@@ -1353,6 +1392,7 @@ class _TeacherInput {
   final String middleName;
   final String lastName;
   final String email; // generated; shown to the admin, regenerated server-side
+  final String stiEmail, branch;
   final String department;
   final List<_SubjectAssignment> assignments;
   final bool isActive;
@@ -1379,6 +1419,8 @@ class _TeacherFormDialog extends StatefulWidget {
 }
 
 class _TeacherFormDialogState extends State<_TeacherFormDialog> {
+  final _sti = TextEditingController();
+  final _branch = TextEditingController(text: 'STI College-Malolos');
   final _teacherNo = TextEditingController();
   final _first = TextEditingController();
   final _middle = TextEditingController();
@@ -1407,6 +1449,8 @@ class _TeacherFormDialogState extends State<_TeacherFormDialog> {
 
     final t = widget.teacher;
     if (t != null) {
+      _sti.text = (t['sti_email'] ?? '').toString();
+      _branch.text = (t['sti_branch'] ?? '').toString();
       _teacherNo.text = _tTeacherId(t);
       _first.text = _tFirst(t);
       _middle.text = _tMiddle(t);
@@ -1420,6 +1464,8 @@ class _TeacherFormDialogState extends State<_TeacherFormDialog> {
 
   @override
   void dispose() {
+    _sti.dispose();
+    _branch.dispose();
     _teacherNo.dispose();
     _first.dispose();
     _middle.dispose();
@@ -1475,6 +1521,11 @@ class _TeacherFormDialogState extends State<_TeacherFormDialog> {
       return null;
     }
 
+    final t = widget.teacher;
+    if (t != null && _first.text.trim() == _tFirst(t) &&
+        _middle.text.trim() == _tMiddle(t) && _last.text.trim() == _tLast(t)) {
+      return _tEmail(t);
+    }
     final email = _Identity.buildEmail(
       firstName: _Identity.normalizeName(_first.text),
       middleName: _Identity.normalizeName(_middle.text),
@@ -1568,6 +1619,8 @@ class _TeacherFormDialogState extends State<_TeacherFormDialog> {
           middleName: _Identity.normalizeName(_middle.text),
           lastName: _Identity.normalizeName(_last.text),
           email: _isEdit ? (_generatedEmail() ?? '') : '',
+          stiEmail: _sti.text.trim(),
+          branch: _branch.text.trim(),
           department: _department!,
           assignments: editor?.assignments ?? const [],
           isActive: _active,
@@ -1597,11 +1650,17 @@ class _TeacherFormDialogState extends State<_TeacherFormDialog> {
     final email = _generatedEmail();
     final emailError = _emailError(email);
 
+
     final oldEmail = _isEdit ? _tEmail(widget.teacher!).toLowerCase() : '';
     final emailWillChange =
         _isEdit && email != null && oldEmail.isNotEmpty && email != oldEmail;
 
+    final sti = _sti.text.trim();
+    final validSti = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(sti) &&
+        !sti.toLowerCase().endsWith('@sti.checkmate.com') &&
+        sti.toLowerCase() != email?.toLowerCase();
     final valid =
+        validSti && _branch.text.trim().isNotEmpty &&
         firstError == null &&
         middleError == null &&
         lastError == null &&
@@ -1664,7 +1723,21 @@ class _TeacherFormDialogState extends State<_TeacherFormDialog> {
           _labeled('Last Name', _nameField(_last, lastError)),
           const SizedBox(height: 14),
           _labeled(
-            'Institutional Email (generated)',
+            'STI Email',
+            TextField(controller: _sti, enabled: !_saving, maxLength: 254,
+              keyboardType: TextInputType.emailAddress,
+              onChanged: (_) => setState(() {}),
+              decoration: _fieldDecoration(errorText: sti.isEmpty || validSti ? null :
+                'Enter a separate STI email address.').copyWith(counterText: '')),
+          ),
+          const SizedBox(height: 14),
+          _labeled('STI Branch',
+            TextField(controller: _branch, enabled: !_saving, maxLength: 120,
+              onChanged: (_) => setState(() {}),
+              decoration: _fieldDecoration().copyWith(counterText: ''))),
+          const SizedBox(height: 14),
+          _labeled(
+            'CheckMate Email (generated)',
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

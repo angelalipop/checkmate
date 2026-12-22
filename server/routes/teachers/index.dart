@@ -25,6 +25,8 @@ Future<Response> onRequest(RequestContext context) async {
           middleName: body['middle_name']?.toString() ?? '',
           lastName: body['last_name']?.toString() ?? '',
           department: body['department']?.toString() ?? '',
+          stiEmail: body['sti_email'] is String ? body['sti_email'] as String : '',
+          stiBranch: body['sti_branch'] is String ? body['sti_branch'] as String : '',
           temporaryPassword: body['temporary_password']?.toString() ?? '',
           assignments:
               TeacherService.parseAssignments(body['assignments']) ?? [],

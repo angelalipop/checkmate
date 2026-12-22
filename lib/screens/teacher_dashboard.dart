@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 
 import '../services/api_service.dart';
+import '../services/teacher_settings_api.dart';
 import '../services/auth_storage.dart';
 import '../services/my_subjects_api_service.dart';
 import 'answer_sheet_input_screen.dart';
@@ -157,7 +158,10 @@ class _DashboardMetrics {
   }
 }
 
+bool _reviewRequested = false;
+
 class _TeacherIdentity {
+  static SettingsSession accountSettings = SettingsSession();
   static String? name;
   static String? email;
   static String fallbackName = 'Teacher';
@@ -194,6 +198,8 @@ class _TeacherIdentity {
   }
 
   static void reset() {
+    accountSettings = SettingsSession();
+    _reviewRequested = false;
     name = null;
     email = null;
     fallbackName = 'Teacher';
@@ -669,7 +675,11 @@ class _Sidebar extends StatelessWidget {
                   ),
                 ),
                 Divider(color: _Pal.divider, height: 20),
-                Builder(builder: (anchor) => _userCard(anchor, showLabels)),
+                ValueListenableBuilder<String?>(
+                  valueListenable: _TeacherIdentity.accountSettings.displayName,
+                  builder: (anchor, saved, _) =>
+                      _userCard(anchor, showLabels, saved ?? userName),
+                ),
               ],
             ),
           );
@@ -678,7 +688,36 @@ class _Sidebar extends StatelessWidget {
     );
   }
 
-  Widget _userCard(BuildContext context, bool showLabels) {
+  Future<void> _openSettings(
+    BuildContext context,
+    TeacherMenuAction choice,
+  ) async {
+    final navigator = Navigator.of(context);
+    final origin = ModalRoute.of(context);
+    onClose?.call();
+    final destination = await navigator.push<SettingsTarget>(
+      MaterialPageRoute<SettingsTarget>(
+        builder: (settingsContext) => TeacherProfileHub(
+          onRecovered: () => _performLogout(settingsContext),
+          name: _TeacherIdentity.displayName,
+          email: userEmail,
+          start: choice,
+          session: _TeacherIdentity.accountSettings,
+        ),
+      ),
+    );
+    if (!navigator.mounted || origin?.isCurrent != true || destination == null) {
+      return;
+    }
+    _reviewRequested = destination == SettingsTarget.review;
+    onSelect(switch (destination) {
+      SettingsTarget.review => TeacherPage.dashboard,
+      SettingsTarget.subjects => TeacherPage.subjects,
+      SettingsTarget.scans => TeacherPage.scans,
+    });
+  }
+
+  Widget _userCard(BuildContext context, bool showLabels, String userName) {
     final avatar = CircleAvatar(
       radius: 16,
       backgroundColor: _Pal.sidebarActive,
@@ -700,24 +739,13 @@ class _Sidebar extends StatelessWidget {
       highlightColor: _Pal.sidebarActive,
       splashColor: _Pal.sidebarActive,
       onTap: () async {
-        final navigator = Navigator.of(context);
-        final origin = ModalRoute.of(context);
         final choice = await showTeacherMenu(context, userName, email);
         if (!context.mounted || choice == null) return;
         if (choice == TeacherMenuAction.logout) {
           onLogout();
           return;
         }
-        onClose?.call();
-        final home = await navigator.push<bool>(
-          MaterialPageRoute<bool>(
-            builder: (_) =>
-                TeacherProfileHub(name: userName, email: email, start: choice),
-          ),
-        );
-        if (home == true && navigator.mounted && origin?.isCurrent == true) {
-          onSelect(TeacherPage.dashboard);
-        }
+        await _openSettings(context, choice);
       },
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
@@ -756,7 +784,6 @@ class _Sidebar extends StatelessWidget {
                   ],
                 ),
               ),
-              const Icon(Icons.unfold_more, size: 18, color: _Pal.sidebarFg),
             ],
           ],
         ),
@@ -961,6 +988,7 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
     super.initState();
     _TeacherIdentity.fallbackName = widget.teacherName;
     _dashboardNavigate = _goTo;
+    _loadAccountName();
     _loadData();
   }
 
@@ -976,6 +1004,19 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
     if (_teacherDashboardRoute == _route) _teacherDashboardRoute = null;
     if (_dashboardNavigate == _goTo) _dashboardNavigate = null;
     super.dispose();
+  }
+
+  Future<void> _loadAccountName() async {
+    final account = _TeacherIdentity.accountSettings;
+    try {
+      final data = await const TeacherSettingsApi().profile();
+      if (mounted && identical(account, _TeacherIdentity.accountSettings) &&
+          account.displayName.value == null) {
+        account.displayName.value = data['name'];
+      }
+    } catch (_) {
+      // Keep the signed-in name if the profile cannot be loaded.
+    }
   }
 
   void _goTo(TeacherPage page) {
@@ -1209,7 +1250,8 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
     if (_page == TeacherPage.dashboard) {
       final metrics = _DashboardMetrics.fromExams(_exams, _analyticsByExam);
       return _DashboardContent(
-        teacherName: widget.teacherName,
+        teacherName:
+            _TeacherIdentity.accountSettings.displayName.value ?? widget.teacherName,
         onNavigate: _select,
         onOpenExam: _openExamBuilder,
         loading: _loading,
@@ -1446,12 +1488,15 @@ class _DashboardContent extends StatelessWidget {
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        'Welcome Back, $teacherName',
-                        style: TextStyle(
-                          fontSize: 26,
-                          fontWeight: FontWeight.w700,
-                          color: CmTheme.activeInk,
+                      ValueListenableBuilder<String?>(
+                        valueListenable: _TeacherIdentity.accountSettings.displayName,
+                        builder: (_, saved, child) => Text(
+                          'Welcome Back, ${saved ?? teacherName}',
+                          style: TextStyle(
+                            fontSize: 26,
+                            fontWeight: FontWeight.w700,
+                            color: CmTheme.activeInk,
+                          ),
                         ),
                       ),
                       const SizedBox(height: 4),
@@ -1470,7 +1515,26 @@ class _DashboardContent extends StatelessWidget {
                       else ...[
                         _stats(w),
                         const SizedBox(height: 24),
-                        _reviewAndAnalytics(context),
+                        Builder(
+                          builder: (anchor) {
+                            if (_reviewRequested) {
+                              WidgetsBinding.instance.addPostFrameCallback((_) {
+                                if (!anchor.mounted ||
+                                    !_reviewRequested ||
+                                    ModalRoute.of(anchor)?.isCurrent != true) {
+                                  return;
+                                }
+                                _reviewRequested = false;
+                                Scrollable.ensureVisible(
+                                  anchor,
+                                  duration: const Duration(milliseconds: 300),
+                                  curve: Curves.easeOut,
+                                );
+                              });
+                            }
+                            return _reviewAndAnalytics(anchor);
+                          },
+                        ),
                         const SizedBox(height: 32),
                         _sectionHeader(
                           'Exams Awaiting Scanning',

@@ -69,7 +69,7 @@ class AuthService {
 
     if (newPassword == currentPassword) {
       throw AuthException(
-        'New password must be different from the temporary password.',
+        'New password must be different from the current password.',
       );
     }
 
@@ -88,18 +88,23 @@ class AuthService {
       throw AuthException('Current password is incorrect.', statusCode: 401);
     }
 
-    await Database.pool.execute(
+    final changed = await Database.pool.execute(
       Sql.named('''
         UPDATE users
         SET password_hash = @hash,
             must_change_password = FALSE,
             updated_at = NOW()
-        WHERE id = @id
+        WHERE id = @id AND is_active AND password_hash = @previous
+        RETURNING id
       '''),
       parameters: {
         'hash': Password.hash(newPassword),
+        'previous': hash,
         'id': userId,
       },
     );
+    if (changed.isEmpty) {
+      throw AuthException('Account changed. Sign in again.', statusCode: 409);
+    }
   }
 }

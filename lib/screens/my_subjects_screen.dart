@@ -4962,11 +4962,10 @@ class _GradingPreferencesPanelState extends State<GradingPreferencesPanel> {
       final result = await MySubjectsApi.scorebook(await _token(), section.classId);
       if (!mounted) return;
       final weights = result['preferences'];
-      if (weights != null && weights is! Map) {
-        throw Exception('Unexpected grading preferences format.');
+      if (weights is! Map || _fields.keys.any((k) => weights[k] == null)) {
+        throw Exception('Scorebook weights are incomplete. No changes were made.');
       }
-      final source = weights is Map ? weights : const <String, dynamic>{};
-      _saved = {for (final k in _fields.keys) k: '${source[k] ?? 0}'};
+      _saved = {for (final k in _fields.keys) k: '${weights[k]}'};
       _reset();
       setState(() { _loading = false; _ready = true; });
     } catch (e) {
@@ -5035,7 +5034,7 @@ class _GradingPreferencesPanelState extends State<GradingPreferencesPanel> {
       await MySubjectsApi.saveGradingPreferences(await _token(), section.classId, values);
       for (final book in _openBooks.toList()) {
         if (book.mounted && book._classId == section.classId) {
-          book._load();
+          await book._load();
         }
       }
       if (!mounted) return;
@@ -5052,6 +5051,17 @@ class _GradingPreferencesPanelState extends State<GradingPreferencesPanel> {
       }
     }
   }
+
+  Widget _card(Widget child) => Container(
+    padding: const EdgeInsets.all(18),
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(CmTheme.radiusCard),
+      color: CmTheme.cardSurface(context),
+      border: Border.all(color: CmTheme.hairline(context)),
+      boxShadow: CmTheme.cardShadowFor(context),
+    ),
+    child: child,
+  );
 
   Widget _group(String title, Map<String, String> labels) {
     final total = _total(labels.keys);
@@ -5073,14 +5083,23 @@ class _GradingPreferencesPanelState extends State<GradingPreferencesPanel> {
               style: TextStyle(color: CmTheme.primaryInk(context)),
               decoration: InputDecoration(
                 isDense: true, filled: true, fillColor: CmTheme.fieldFill(context),
-                suffixText: ' %', border: const OutlineInputBorder(),
+                suffixText: ' %', border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(CmTheme.radiusField)),
+                enabledBorder: OutlineInputBorder(
+                  borderSide: BorderSide(color: CmTheme.brandStroke(context)),
+                  borderRadius: BorderRadius.circular(CmTheme.radiusField)),
               ),
             ),
           )),
         ])),
-      Text(total == null ? 'Check percentages' : 'Total · ${_formatScore(total / 100)}%',
-          style: TextStyle(fontWeight: FontWeight.w600,
-              color: total == 10000 ? CmTheme.successPillInk(context) : CmTheme.dangerColor(context))),
+      Align(alignment: Alignment.centerLeft, child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: (total == 10000 ? CmTheme.successColor(context) : CmTheme.amberWarning).withValues(alpha: .18),
+          borderRadius: BorderRadius.circular(CmTheme.radiusPill)),
+        child: Text(total == null ? 'Check percentages' :
+          'Total · ${total % 100 == 0 ? total ~/ 100 : (total / 100).toStringAsFixed(2)}%',
+          style: TextStyle(fontWeight: FontWeight.w600, color: CmTheme.primaryInk(context))))),
     ]);
   }
 
@@ -5088,10 +5107,13 @@ class _GradingPreferencesPanelState extends State<GradingPreferencesPanel> {
   Widget build(BuildContext context) {
     final locked = _saving || _loading;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      const Text('Choose a subject and section. Changes apply only to that scorebook.'),
+      _card(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text('Choose a subject and section. Changes apply only to that scorebook.',
+        style: TextStyle(color: CmTheme.mutedInk(context))),
       const SizedBox(height: 18),
       if (_subjects.isNotEmpty) ...[
-        DropdownButton<_Subject>(
+        LayoutBuilder(builder: (_, size) {
+        final subject = DropdownButton<_Subject>(
           isExpanded: true,
           value: _subject,
           hint: const Text('Select subject'),
@@ -5111,8 +5133,8 @@ class _GradingPreferencesPanelState extends State<GradingPreferencesPanel> {
               _message = null;
             });
           },
-        ),
-        DropdownButton<_Section>(
+        );
+        final section = DropdownButton<_Section>(
           isExpanded: true,
           value: _section,
           hint: const Text('Select section'),
@@ -5122,8 +5144,15 @@ class _GradingPreferencesPanelState extends State<GradingPreferencesPanel> {
             if (v == null || v == _section || !await _canSwitch() || !mounted) return;
             await _loadWeights(v);
           },
-        ),
+        );
+        if (size.maxWidth < 620) {
+          return Column(children: [subject, const SizedBox(height: 10), section]);
+        }
+        return Row(children: [Expanded(child: subject), const SizedBox(width: 16),
+          Expanded(child: section)]);
+        }),
       ],
+      ])),
       const SizedBox(height: 16),
       if (_loading) const LinearProgressIndicator()
       else if (_failure != null) ...[
@@ -5134,10 +5163,10 @@ class _GradingPreferencesPanelState extends State<GradingPreferencesPanel> {
         const Text('No assigned sections found.')
       else if (_ready) ...[
         LayoutBuilder(builder: (c, bounds) {
-          final categories = _group('Category weights', _categories);
-          final periods = _group('Grading-period weights', gradingPeriodLabels);
+          final categories = _card(_group('Category weights', _categories));
+          final periods = _card(_group('Grading-period weights', gradingPeriodLabels));
           if (bounds.maxWidth < 650) {
-            return Column(children: [categories, const SizedBox(height: 24), periods]);
+            return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [categories, const SizedBox(height: 24), periods]);
           }
           return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Expanded(child: categories), const SizedBox(width: 24), Expanded(child: periods),
@@ -5146,13 +5175,18 @@ class _GradingPreferencesPanelState extends State<GradingPreferencesPanel> {
         const SizedBox(height: 20),
         Text('Each group must total 100%. Saving updates grade calculations for this section.',
             style: TextStyle(color: CmTheme.mutedInk(context))),
-        if (_message != null) Text(_message!, style: TextStyle(color: CmTheme.dangerColor(context))),
+        if (_message != null) Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(color: CmTheme.amberWarning.withValues(alpha: .12),
+            border: Border.all(color: CmTheme.amberWarning),
+            borderRadius: BorderRadius.circular(CmTheme.radiusTile)),
+          child: Text(_message!, style: TextStyle(color: CmTheme.primaryInk(context))),
+        ),
         const SizedBox(height: 16),
         Wrap(alignment: WrapAlignment.end, spacing: 12, runSpacing: 8, children: [
           OutlinedButton(onPressed: _saving ? null : _reset, child: const Text('Cancel')),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: CmTheme.primaryInk(context),
-                foregroundColor: CmTheme.pageBackground(context)),
+            style: CmTheme.primaryButtonStyle,
             onPressed: _saving ? null : _save,
             child: Text(_saving ? 'Saving…' : 'Save preferences'),
           ),

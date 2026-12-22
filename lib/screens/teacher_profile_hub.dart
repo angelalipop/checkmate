@@ -1,13 +1,7 @@
-import 'dart:convert';
-
+import '../services/teacher_settings_api.dart';
+import 'my_subjects_screen.dart' show GradingPreferencesPanel;
 import 'package:checkmate/theme/cm_theme.dart';
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
-import '../services/api_service.dart';
-import '../services/auth_storage.dart';
-import 'my_subjects_screen.dart' show GradingPreferencesPanel;
-
 enum TeacherMenuAction { profile, settings, appearance, help, logout }
 
 Future<TeacherMenuAction?> showTeacherMenu(
@@ -86,489 +80,649 @@ Future<TeacherMenuAction?> showTeacherMenu(
   );
 }
 
-/// Opens the selected settings section directly.
-class TeacherProfileHub extends StatefulWidget {
-  const TeacherProfileHub({super.key, required this.name, this.email,
-    this.start = TeacherMenuAction.profile});
+enum SettingsTarget { scans, review, subjects }
 
-  final TeacherMenuAction start;
+enum _Page {
+  account('Account', 'Account settings', Icons.person_outline),
+  security('Account', 'Security and login', Icons.lock_outline),
+  general('App', 'General', Icons.settings_outlined),
+  appearance('App', 'Appearance', Icons.palette_outlined),
+  grading('App', 'Grading preferences', Icons.menu_book_outlined),
+  support('Help', 'Support', Icons.support),
+  tutorials('Help', 'Help & tutorials', Icons.help_outline),
+  about('Help', 'About CheckMate', Icons.info_outline);
 
-  final String name;
-  final String? email;
-  
-  @override
-  State<TeacherProfileHub> createState() => _TeacherProfileHubState();
+  const _Page(this.group, this.title, this.icon);
+  final String group, title;
+  final IconData icon;
 }
 
-class _TeacherProfileHubState extends State<TeacherProfileHub> {
-  final _store = SharedPreferencesAsync();
-  Map<String, dynamic> _prefs = {};
-  bool _loading = true;
-  String? _warning;
+class SettingsSession {
+  final displayName = ValueNotifier<String?>(null);
+}
 
-  String get _email => widget.email?.trim() ?? '';
-  String get _key => 'checkmate.teacher.profile.v1.${_email.toLowerCase()}';
-  String get _name => _prefs['name'] as String? ?? widget.name;
-  String get _initials {
-    final letters = _name.trim().split(RegExp(r'\s+'))
-        .where((word) => word.isNotEmpty)
-        .take(2).map((word) => word.characters.first).join();
-    return letters.isEmpty ? 'T' : letters.toUpperCase();
-  }
+TextStyle _title(BuildContext c, double size) => TextStyle(
+  fontSize: size, fontWeight: FontWeight.w700, color: CmTheme.primaryInk(c));
+TextStyle _muted(BuildContext c) => TextStyle(
+  fontSize: 13, height: 1.5, color: CmTheme.mutedInk(c));
+
+class TeacherProfileHub extends StatefulWidget {
+  const TeacherProfileHub({super.key, required this.name, this.email,
+    this.start = TeacherMenuAction.settings, this.session, required this.onRecovered, this.api = const TeacherSettingsApi()});
+  final TeacherSettingsApi api;
+  final Future<void> Function() onRecovered;
+  final String name;
+  final String? email;
+  final TeacherMenuAction start;
+  final SettingsSession? session;
+
+  @override
+  State<TeacherProfileHub> createState() => _SettingsState();
+}
+
+class _SettingsState extends State<TeacherProfileHub> {
+  late final session = widget.session ?? SettingsSession();
+  late _Page page = switch (widget.start) {
+    TeacherMenuAction.appearance => _Page.appearance,
+    TeacherMenuAction.help => _Page.tutorials,
+    _ => _Page.account,
+  };
+  String get name => session.displayName.value ?? widget.name;
+  final search = TextEditingController();
+  final searchKey = GlobalKey();
+  final shell = GlobalKey<ScaffoldState>();
+  bool rail = false, saving = false;
+  ThemeMode? pending;
+  static const keys = ['first','middle','last'];
+  final profile = List.generate(3, (_) => TextEditingController());
+  Map<String,String> account = {};
+  bool editing = false;
+  bool recovering = false;
+  final code = TextEditingController();
+  final passwords = List.generate(3, (_) => TextEditingController());
+  bool fetching = false, loaded = false, busy = false;
+  String? failure;
+  String years = '';
+  bool get locked => saving || busy;
 
   @override
   void initState() {
     super.initState();
-    _load();
+    if (page == _Page.account) loadProfile();
   }
 
-  Future<void> _load() async {
+  void choosePage(_Page next) {
+    if (locked || page == next) return;
+    for (final c in passwords) { c.clear(); }
+    code.clear();
+    recovering = false;
+    setState(() => page = next);
+    if ((next == _Page.account || next == _Page.general) && !loaded && !fetching) {
+      loadProfile();
+    }
+  }
+
+  void applyProfile(Map<String,String> data) {
+    account = data;
+    years = data['years'] ?? '';
+    session.displayName.value = data['name'];
+    editing = false;
+    for (var i = 0; i < keys.length; i++) {
+      profile[i].text = data[keys[i]] ?? '';
+    }
+  }
+
+  Future<void> loadProfile() async {
+    setState(() { fetching = true; failure = null; });
     try {
-      if (_email.isEmpty) {
-        _warning = 'No account email available. Changes last until you leave this page.';
-      } else {
-        final raw = await _store.getString(_key);
-        if (raw != null) {
-          final data = jsonDecode(raw) as Map<String, dynamic>;
-          for (final key in ['name', 'school', 'classes', 'contact']) {
-            if (data[key] is String) _prefs[key] = data[key];
-          }
-
-        }
-      }
+      final data = await widget.api.profile();
+      if (!mounted) return;
+      applyProfile(data);
+      loaded = true;
     } catch (_) {
-      _warning = 'Could not read preferences. Saving will replace local profile settings.';
+      failure = 'Could not load your account. Check your connection and sign-in.';
+    } finally {
+      if (mounted) setState(() => fetching = false);
     }
-    if (mounted) setState(() => _loading = false);
   }
 
-  Future<void> _save(Map<String, dynamic> changes) async {
-    final next = {..._prefs, ...changes};
-    if (_email.isNotEmpty) await _store.setString(_key, jsonEncode(next));
-    if (!mounted) return;
-    setState(() {
-      _prefs = next;
-      if (_email.isNotEmpty) _warning = null;
-    });
-  }
+  static String titleCase(String input) {
+    final out = StringBuffer();
+    var startOfWord = true;
 
-  static const _labels = [
-    'Account settings', 'Grading preferences', 'Security and login',
-    'Appearance', 'Support', 'Help & tutorials', 'About CheckMate', 'General',
-  ];
-  static const _icons = [
-    Icons.person_outline, Icons.menu_book_outlined, Icons.lock_outline,
-    Icons.palette_outlined, Icons.headset_mic_outlined, Icons.help_outline,
-    Icons.info_outline, Icons.settings_outlined,
-  ];
-  static const _keywords = [
-    'name contact classes school profile', 'weights grading periods category percentages quizzes exams',
-    'password account', 'dark light mode theme personalization', 'administrator',
-    'scan scorebook review', 'app', 'preferences',
-  ];
-  late int _section = switch (widget.start) {
-    TeacherMenuAction.appearance => 3,
-    TeacherMenuAction.help => 5,
-    _ => 0,
-  };
-  String _query = '';
-  bool _indexOnly = false;
-  bool _busy = false;
+    for (final rune in input.runes) {
+      final ch = String.fromCharCode(rune);
 
-  void _select(int index) {
-    if (_busy) return;
-    FocusScope.of(context).unfocus();
-    setState(() {
-      _section = index;
-      _indexOnly = false;
-    });
-  }
-
-  Widget _settings(BuildContext c, int section, bool dark) {
-    final wide = MediaQuery.sizeOf(c).width >= 800;
-    final indexOnly = !wide && _indexOnly;
-    void back() {
-      if (_busy) return;
-      if (!wide && !indexOnly) {
-        setState(() => _indexOnly = true);
+      if (" -'’.".contains(ch)) {
+        out.write(ch);
+        startOfWord = true;
       } else {
-        Navigator.pop(c);
+        out.write(startOfWord ? ch.toUpperCase() : ch.toLowerCase());
+        startOfWord = false;
       }
     }
 
-    Widget navigation() {
-      bool matches(int i) => '${_labels[i]} ${_keywords[i]}'
-          .toLowerCase().contains(_query);
-      final groups = {
-        'Account': [0, 2],
-        'App': [7, 3, 1],
-        'Help': [4, 5, 6],
-      };
-      return Material(
-        color: CmTheme.cardSurface(c),
-        child: Column(children: [
-          ListTile(leading: const Icon(Icons.arrow_back),
-              title: const Text('Back to app'), onTap: _busy ? null : () => Navigator.pop(c)),
-          Padding(padding: const EdgeInsets.all(12), child: TextField(
-            controller: _search,
-            style: TextStyle(color: CmTheme.primaryInk(c)),
-            decoration: InputDecoration(
-              hintStyle: _muted(c),
-              hintText: 'Search settings', prefixIcon: const Icon(Icons.search),
-              isDense: true, filled: true, fillColor: CmTheme.fieldFill(c),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(CmTheme.radiusPill),
-                  borderSide: BorderSide.none),
-            ),
-            onChanged: (v) => setState(() => _query = v.toLowerCase().trim()),
-          )),
-          Expanded(child: ListView(padding: const EdgeInsets.symmetric(horizontal: 10), children: [
-            if (_query.isEmpty)
-              ListTile(
-                leading: CircleAvatar(radius: 16, backgroundColor: CmTheme.navy,
-                  child: Text(_initials, style: const TextStyle(fontSize: 12, color: CmTheme.surfaceWhite))),
-                title: Text(_name, maxLines: 1, overflow: TextOverflow.ellipsis),
-                trailing: const Icon(Icons.north_east, size: 17),
-                onTap: () => _select(0),
-              ),
-            if (!groups.values.expand((v) => v).any(matches))
-              const Padding(padding: EdgeInsets.all(16), child: Text('No matching settings')),
-            for (final group in groups.entries)
-              if (group.value.any(matches)) ...[
-                Padding(padding: const EdgeInsets.fromLTRB(14, 18, 8, 6),
-                    child: Text(group.key, style: _muted(c))),
-                for (final i in group.value.where(matches))
-                  ListTile(
-                    dense: true, selected: section == i,
-                    selectedColor: CmTheme.primaryInk(c),
-                    selectedTileColor: CmTheme.brandSoftFill(c),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(CmTheme.radiusTile)),
-                    leading: Icon(_icons[i], size: 20, color: CmTheme.primaryInk(c)),
-                    title: Text(_labels[i], style: TextStyle(color: CmTheme.primaryInk(c), fontSize: 14)),
-                    onTap: () => _select(i),
-                  ),
-              ],
-          ])),
-        ]),
-      );
-    }
+    return out.toString();
+  }
 
-    Widget detail() => ListView(
-      key: ValueKey(section),
-      padding: EdgeInsets.all(wide ? 40 : 18),
-      children: [
-        Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 740),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text(_labels[section], style: _title(c, 24)),
-            const SizedBox(height: 16),
-            Divider(color: CmTheme.hairline(c)),
-            const SizedBox(height: 12),
-            if (section != 1 && _warning != null) Text(_warning!, style: _muted(c)),
-            if (section == 7) ...[
-              Text('Manage your teaching and display preferences.', style: _muted(c)),
-              const SizedBox(height: 16),
-              _card(c, [
-                _row(c, _icons[3], _labels[3], 3, dark: dark),
-                _row(c, _icons[1], _labels[1], 1,
-                    subtitle: 'Category and grading-period weights'),
-                _row(c, _icons[0], _labels[0], 0, subtitle: _name),
-              ]),
-            ] else if (section == 1)
-              GradingPreferencesPanel(
-                key: _gradingKey,
-                onBusy: (value) { if (mounted) setState(() => _busy = value); },
-              )
-            else
-              _SettingsForm(
-                key: ValueKey(section), index: section, email: _email,
-                values: {..._prefs, 'name': _name, 'dark': dark},
-                save: _save,
-                onBusy: (value) { if (mounted) setState(() => _busy = value); },
-              ),
-          ]),
-        )),
+  Future<void> saveProfile() async {
+    if (locked || !editing || account['can_edit'] != 'true') return;
+    final parts = profile.map((c) => titleCase(c.text.trim().replaceAll(RegExp(r'\s+'), ' '))).toList();
+    final corrected = parts.where((v) => v.isNotEmpty).join(' ');
+    final original = account['name']!;
+    if (parts.first.isEmpty || parts.last.isEmpty || corrected.length > 150) {
+      feedback('Enter first and last names. The full name must fit in 150 characters.');
+      return;
+    }
+    if (corrected == original.trim().replaceAll(RegExp(r'\s+'), ' ')) {
+      feedback('Your registered name is unchanged.');
+      return;
+    }
+    final yes = await showDialog<bool>(context: context, builder: (c) => AlertDialog(
+      title: const Text('Confirm your one-time correction'),
+      scrollable: true,
+      content: Text('Current name\n$original\n\nCorrected name\n$corrected\n\nThis changes the admin record. Further corrections require an administrator. Your login email will stay the same.'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Go back')),
+        FilledButton(style: CmTheme.primaryButtonStyle, onPressed: () => Navigator.pop(c, true),
+          child: const Text('Confirm correction')),
       ],
-    );
-
-    return PopScope(
-      canPop: !_busy && (wide || indexOnly),
-      onPopInvokedWithResult: (didPop, _) { if (!didPop && !_busy) back(); },
-      child: Scaffold(
-        backgroundColor: CmTheme.pageBackground(c),
-        appBar: wide || indexOnly ? null : AppBar(
-          leading: IconButton(onPressed: _busy ? null : back,
-            tooltip: 'All settings', icon: const Icon(Icons.arrow_back)),
-          title: const Text('Settings'),
-          actions: [TextButton(onPressed: _busy ? null : () => Navigator.pop(c),
-              child: const Text('Back to app'))],
-        ),
-        body: SafeArea(child: wide
-            ? Row(children: [
-                SizedBox(width: 286, child: navigation()),
-                VerticalDivider(width: 1, color: CmTheme.hairline(c)),
-                Expanded(child: detail()),
-              ])
-            : indexOnly ? navigation() : detail()),
-      ),
-    );
-  }
-
-  final _gradingKey = GlobalKey();
-  final _search = TextEditingController();
-
-  @override
-  void dispose() {
-    _search.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (_loading) {
-      return Scaffold(
-        backgroundColor: CmTheme.pageBackground(context),
-        body: const Center(child: CircularProgressIndicator()),
-      );
-    }
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    return _settings(context, _section, dark);
-  }
-
-  Widget _card(BuildContext c, List<Widget> rows) => Container(
-    decoration: BoxDecoration(
-      color: CmTheme.cardSurface(c),
-      borderRadius: BorderRadius.circular(CmTheme.radiusCard),
-      border: Border.all(color: CmTheme.hairline(c)),
-      boxShadow: CmTheme.cardShadowFor(c),
-    ),
-    child: Material(
-      type: MaterialType.transparency,
-      child: Padding(padding: const EdgeInsets.all(8), child: Column(children: rows)),
-    ),
-  );
-
-  Widget _row(BuildContext c, IconData icon, String title, int index,
-      {String? subtitle, bool? dark}) {
-    final compact = MediaQuery.sizeOf(c).width < 390;
-    return InkWell(
-      borderRadius: BorderRadius.circular(CmTheme.radiusTile),
-      onTap: () => _select(index),
-      child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: compact ? 6 : 12,
-            vertical: 10),
-        child: Row(children: [
-            Container(width: 40, height: 40,
-              decoration: BoxDecoration(color: CmTheme.fieldFill(c),
-                borderRadius: BorderRadius.circular(CmTheme.radiusTile)),
-              child: Icon(icon, size: 22, color: CmTheme.primaryInk(c))),
-          SizedBox(width: compact ? 9 : 15),
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(title, style: _title(c, 15.5)),
-            if (subtitle != null) ...[
-              const SizedBox(height: 3),
-              Text(subtitle, style: _muted(c)),
-            ],
-          ])),
-          if (dark != null)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              decoration: BoxDecoration(color: CmTheme.fieldFill(c),
-                  borderRadius: BorderRadius.circular(CmTheme.radiusPill)),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(dark ? Icons.dark_mode_outlined : Icons.light_mode_outlined,
-                    color: CmTheme.mutedInk(c), size: 17),
-                if (!compact) Text(dark ? '  Dark' : '  Light', style: _muted(c)),
-              ]),
-            ),
-          const SizedBox(width: 4),
-          Icon(Icons.chevron_right, color: CmTheme.mutedInk(c)),
-        ]),
-      ),
-    );
-  }
-}
-
-
-TextStyle _title(BuildContext c, double size) => TextStyle(
-  fontFamily: CmTheme.fontFamily, fontSize: size,
-  color: CmTheme.primaryInk(c), fontWeight: FontWeight.w700,
-);
-
-TextStyle _muted(BuildContext c) => TextStyle(
-  fontFamily: CmTheme.fontFamily, fontSize: 13,
-  color: CmTheme.mutedInk(c), fontWeight: FontWeight.w400,
-);
-
-class _SettingsForm extends StatefulWidget {
-  const _SettingsForm({required this.index, super.key, required this.onBusy,
-    required this.email, required this.values, required this.save});
-
-  final int index;
-  final ValueChanged<bool> onBusy;
-  final String email;
-  final Map<String, dynamic> values;
-  final Future<void> Function(Map<String, dynamic>) save;
-
-  @override
-  State<_SettingsForm> createState() => _SettingsFormState();
-}
-
-class _SettingsFormState extends State<_SettingsForm> {
-  final _form = GlobalKey<FormState>();
-  final _edited = <String, String>{};
-  late bool _dark = widget.values['dark'] == true;
-  bool _busy = false;
-  String? _error;
-
-  Widget _field(String key, String label, {bool password = false}) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 14),
-      child: TextFormField(
-        enabled: !_busy,
-        style: TextStyle(color: CmTheme.primaryInk(context)),
-        initialValue: widget.values[key]?.toString() ?? '',
-        obscureText: password, autocorrect: false, enableSuggestions: !password,
-        decoration: InputDecoration(labelText: label, filled: true,
-          fillColor: CmTheme.fieldFill(context),
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(CmTheme.radiusField))),
-        validator: (raw) {
-          final value = raw?.trim() ?? '';
-          if ((password || key == 'name') && value.isEmpty) return 'Required';
-          return null;
-        },
-        onSaved: (raw) => _edited[key] = password ? raw! : raw!.trim(),
-      ),
-    );
-  }
-
-  List<Widget> _content() {
-    switch (widget.index) {
-      case 0:
-        return [
-          if (widget.email.isNotEmpty) Text(widget.email),
-          Text('These details are local to this profile. School records and class assignments stay unchanged.',
-              style: _muted(context)),
-          _field('name', 'Display name'),
-          _field('contact', 'Contact'),
-          _field('school', 'School'),
-          _field('classes', 'Classes'),
-        ];
-      case 2:
-        return [
-          Text('Profile preferences are stored on this device. Password changes go to your CheckMate account.',
-              style: _muted(context)),
-          _field('current', 'Current password', password: true),
-          _field('next', 'New password', password: true),
-          _field('confirm', 'Confirm new password', password: true),
-        ];
-      case 3:
-        return [
-          Text('Choose a theme for all CheckMate screens on this device.', style: _muted(context)),
-          for (final dark in [false, true])
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: Icon(dark ? Icons.dark_mode_outlined : Icons.light_mode_outlined),
-              title: Text(dark ? 'Dark' : 'Light'),
-              trailing: _dark == dark ? const Icon(Icons.check_circle, color: CmTheme.emeraldSuccess)
-                  : const Icon(Icons.circle_outlined),
-              onTap: _busy ? null : () => setState(() => _dark = dark),
-            ),
-        ];
-      case 4:
-        return [const Text('For sign-in or class assignment issues, contact your school administrator. Include your class code and the steps that caused the issue. Leave out passwords and student records.')];
-      case 5:
-        return [
-          for (final guide in const {
-            'Scan answer sheets': 'Open Scans and select a published exam. Keep the whole sheet in frame and use even lighting.',
-            'Review results': 'Open the dashboard review queue. Check flagged answers and student IDs before finalizing.',
-            'Find a scorebook': 'Open My Subjects, choose a subject, then open the section scorebook.',
-          }.entries)
-            ExpansionTile(title: Text(guide.key), children: [
-              Padding(padding: const EdgeInsets.all(12), child: Text(guide.value)),
-            ]),
-        ];
-      default:
-        return [const Text('CheckMate helps teachers manage exams, scan answer sheets, review flagged responses and track results in section scorebooks.')];
+    ));
+    if (yes != true || !mounted) return;
+    setState(() => busy = true);
+    try {
+      final data = await widget.api.profile({
+        'previous': original, 'first': parts[0], 'middle': parts[1], 'last': parts[2],
+      });
+      if (!mounted) return;
+      applyProfile(data);
+      feedback('Registered name updated.');
+    } on InvalidTeacherName {
+      if (mounted) feedback('Check spelling and punctuation. Use at least two letters each for first and last names.');
+    } catch (_) {
+      if (!mounted) return;
+      await loadProfile();
+      if (mounted) feedback('Check your current registered name before trying again.');
+    } finally {
+      if (mounted) setState(() => busy = false);
     }
   }
 
-  Future<void> _submit() async {
-    if (_busy || !_form.currentState!.validate()) return;
-    _form.currentState!.save();
-    final password = widget.index == 2;
-    if (password) {
-      String? issue;
-      if (_edited['next']!.length < 8) {
-        issue = 'Use at least 8 characters.';
-      } else if (_edited['next'] != _edited['confirm']) {
-        issue = 'Passwords do not match.';
-      } else if (_edited['current'] == _edited['next']) {
-        issue = 'Choose a different password.';
+  void recoveryMode(bool value) {
+    if (locked) return;
+    for (final c in passwords) { c.clear(); }
+    code.clear();
+    setState(() => recovering = value);
+  }
+
+  Future<void> recover({required bool send}) async {
+    if (locked) return;
+    final pin = code.text.trim();
+    final next = passwords[1].text;
+    if (!send) {
+      if (!RegExp(r'^[0-9]{8}$').hasMatch(pin)) {
+        feedback('Enter the eight-digit code from your STI email.');
+        return;
       }
-      if (issue != null) {
-        setState(() => _error = issue);
+      if (next.trim().length < 8 || next.length > 128 || next != passwords[2].text) {
+        feedback('Use 8 to 128 characters and confirm the same password.');
         return;
       }
     }
-    widget.onBusy(true);
-    setState(() { _busy = true; _error = null; });
+    FocusScope.of(context).unfocus();
+    setState(() => busy = true);
     try {
-      if (password) {
-        final token = await AuthStorage.getToken();
-        if (token == null || token.isEmpty) {
-          if (mounted) setState(() => _error = 'Please sign in again.');
-          return;
-        }
-        await ApiService.changePassword(token: token,
-            currentPassword: _edited['current']!, newPassword: _edited['next']!);
-      } else if (widget.index == 3) {
-        await CmTheme.setDark(_dark);
-      } else {
-        await widget.save(Map<String, dynamic>.from(_edited));
+      if (send) {
+        await widget.api.requestCode();
+        if (!mounted) return;
+        code.clear();
+        feedback('Check your STI email. Use the newest code within 10 minutes.');
+        return;
       }
-      if (mounted) {
-        if (password) _form.currentState?.reset();
-        FocusScope.of(context).unfocus();
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text(password ? 'Password changed.' :
-              widget.index != 3 && widget.email.isEmpty
-                ? 'Updated for this visit.' : 'Saved on this device.')));
+      await widget.api.resetPassword(pin, next);
+      if (!mounted) return;
+      code.clear();
+      for (final c in passwords) { c.clear(); }
+      feedback('Password reset. Sign in with your new password.');
+      try {
+        await widget.onRecovered();
+      } catch (_) {
+        if (mounted) feedback('Password reset. Please log out and sign in again.');
       }
+    } on RecoveryError catch (e) {
+      if (mounted) feedback(e.message);
     } catch (_) {
-      if (mounted) setState(() => _error = password
-          ? 'Could not change password. Check your current password and connection.'
-          : 'Could not save preferences on this device.');
+      if (mounted) feedback('Could not confirm the request. Check your connection or contact your administrator.');
     } finally {
-      _edited.clear();
-      if (mounted) {
-        widget.onBusy(false);
-        setState(() => _busy = false);
-      }
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> updatePassword() async {
+    if (locked) return;
+    final current = passwords[0].text;
+    final next = passwords[1].text;
+    if (current.isEmpty || next.length < 8 || current == next || passwords[2].text != next) {
+      feedback(current.isEmpty ? 'Enter your current password.' :
+        next.length < 8 ? 'Use at least 8 characters.' :
+        current == next ? 'Choose a different password.' : 'New passwords do not match.');
+      return;
+    }
+    FocusScope.of(context).unfocus();
+    setState(() => busy = true);
+    try {
+      await widget.api.changePassword(current, next);
+      if (!mounted) return;
+      for (final c in passwords) { c.clear(); }
+      feedback('Password changed.');
+    } catch (_) {
+      if (mounted) feedback('Could not confirm the change. Check your current password and connection.');
+    } finally {
+      if (mounted) setState(() => busy = false);
     }
   }
 
   @override
-  Widget build(BuildContext context) {
-    final edit = widget.index < 4;
-    return Form(
-      key: _form,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        ..._content(),
-        if (_error != null) Text(_error!, style: TextStyle(color: CmTheme.dangerColor(context))),
-        if (edit) ...[
-          const SizedBox(height: 20),
-          Align(alignment: Alignment.centerRight, child: FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(context).brightness == Brightness.dark
-                  ? CmTheme.textPrimaryDark : CmTheme.navy,
-              foregroundColor: Theme.of(context).brightness == Brightness.dark
-                  ? CmTheme.backgroundDark : CmTheme.surfaceWhite,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(CmTheme.radiusButton))),
-            onPressed: _busy ? null : _submit,
-            child: Text(_busy ? 'Saving…' : widget.index == 2 ? 'Change password' : 'Save'),
-          )),
-        ],
-      ]),
-    );
+  void dispose() {
+    for (final c in [search, code, ...profile, ...passwords]) {
+      c.dispose();
+    }
+    if (widget.session == null) session.displayName.dispose();
+    super.dispose();
   }
+
+  Color get ink => CmTheme.primaryInk(context);
+  Color get line => CmTheme.hairline(context);
+  Color get surface => CmTheme.cardSurface(context);
+  Color get fill => CmTheme.fieldFill(context);
+  static const white = CmTheme.surfaceWhite;
+  static const gap = SizedBox(height: 20);
+  static const space = SizedBox(width: 12);
+  BorderRadius radius(double r) => BorderRadius.circular(r);
+  Widget stack(List<Widget> children) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min,
+    children: children);
+  Widget note(String s) => Text(s, style: _muted(context));
+  Widget heading(String s) => Text(s, style: _title(context, 16));
+  Widget pair(Widget a, Widget b, {double min = 600}) => LayoutBuilder(
+    builder: (_, box) => box.maxWidth < min ? stack([a, gap, b]) :
+      Row(crossAxisAlignment: CrossAxisAlignment.start,
+        children: [Expanded(child: a), space, Expanded(child: b)]));
+  Widget panel(Widget child, {bool selected = false}) => Container(
+    padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 600 ? 15 : 24),
+    decoration: BoxDecoration(color: surface, borderRadius: radius(CmTheme.radiusCard),
+      border: Border.all(color: selected ? CmTheme.brandStroke(context) : line,
+          width: selected ? 2 : 1), boxShadow: CmTheme.cardShadowFor(context)),
+    child: child);
+  Widget tile(Widget child, {Color? accent}) => Container(
+    padding: const EdgeInsets.all(15),
+    decoration: BoxDecoration(color: accent?.withValues(alpha: .12) ?? fill,
+      border: Border.all(color: accent ?? line), borderRadius: radius(CmTheme.radiusTile)),
+    child: child);
+  void feedback(String text) {
+    ScaffoldMessenger.of(context)..hideCurrentSnackBar()
+      ..showSnackBar(CmTheme.feedbackSnackBar(text));
+  }
+
+  Widget sidebar(bool small, bool narrow) {
+    final query = narrow ? '' : search.text.toLowerCase().trim();
+    final matches = _Page.values.where((p) =>
+      p.title.toLowerCase().contains(query) || p.group.toLowerCase().contains(query));
+    final initials = name.trim().split(RegExp(r'\s+')).where((s) => s.isNotEmpty)
+        .take(2).map((s) => s.characters.first).join().toUpperCase();
+    final divider = Divider(color: CmTheme.sidebarDivider, height: 22);
+    Widget nav(IconData icon, String label, VoidCallback action, {bool active = false}) {
+      final item = Material(
+        color: active ? CmTheme.sidebarSelectionOverlay : CmTheme.transparent,
+        borderRadius: radius(CmTheme.radiusTile),
+        child: InkWell(
+          onTap: action,
+          borderRadius: radius(CmTheme.radiusTile),
+          hoverColor: CmTheme.sidebarActiveSurface,
+          child: SizedBox(height: 44, child: Row(
+            mainAxisAlignment: narrow ? MainAxisAlignment.center : MainAxisAlignment.start,
+            children: [
+              if (!narrow) space,
+              Icon(icon, size: 21, color: white),
+              if (!narrow) ...[
+                space,
+                Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 14.5, color: white,
+                    fontWeight: active ? FontWeight.w700 : FontWeight.w500))),
+                if (active) const Icon(Icons.chevron_right, color: white, size: 18),
+                const SizedBox(width: 8),
+              ],
+            ],
+          )),
+        ),
+      );
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 4),
+        child: Semantics(button: true, selected: active, label: label,
+          excludeSemantics: true, child: narrow ? Tooltip(message: label, child: item) : item),
+      );
+    }
+    final outline = OutlineInputBorder(borderRadius: radius(CmTheme.radiusField),
+      borderSide: BorderSide(color: CmTheme.sidebarDivider));
+    final footer = [
+      divider,
+      Row(children: [
+        CircleAvatar(radius: 20, backgroundColor: CmTheme.sidebarSelectionOverlay,
+          child: Text(initials, style: const TextStyle(color: white, fontSize: 13))),
+        if (!narrow) ...[space, Expanded(child: stack([
+          Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: white, fontWeight: FontWeight.bold)),
+          Text('Instructor', style: TextStyle(color: CmTheme.sidebarSecondaryText, fontSize: 12))
+        ]))]
+      ]),
+      nav(Icons.arrow_back, 'Back to app', () {
+        if (locked) return;
+        if (small) shell.currentState?.closeDrawer();
+        Navigator.of(context).pop();
+      }),
+    ];
+    return Material(color: CmTheme.navy, child: Container(
+      foregroundDecoration: BoxDecoration(
+        border: Border(right: BorderSide(color: CmTheme.sidebarDivider))),
+      padding: const EdgeInsets.fromLTRB(12, 16, 12, 12),
+      child: LayoutBuilder(builder: (_, bounds) {
+        final compact = bounds.maxHeight < 500 || MediaQuery.textScalerOf(context).scale(14) > 20;
+        final header = [
+          if (narrow)
+            Center(child: Image.asset(
+              'assets/logo_circle.png',
+              width: 52, height: 52, fit: BoxFit.contain,
+              errorBuilder: (_, _, _) => const Icon(
+                Icons.fact_check_rounded, color: white, size: 32),
+            ))
+          else
+            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Expanded(child: SizedBox(
+                  height: 60,
+                  child: Image.asset(
+                    'assets/dashboard_logo.png',
+                    fit: BoxFit.contain,
+                    alignment: Alignment.centerLeft,
+                    cacheWidth: 600,
+                    errorBuilder: (_, _, _) => const Text('CheckMate',
+                      style: TextStyle(color: white, fontSize: 18, fontWeight: FontWeight.w800)),
+                  ),
+                )),
+                if (small) IconButton(
+                  tooltip: 'Close navigation menu',
+                  icon: const Icon(Icons.close, color: white),
+                  onPressed: () => shell.currentState?.closeDrawer(),
+                ),
+              ]),
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: CmTheme.sidebarActiveSurface,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: const Text('TEACHER PORTAL · SETTINGS',
+                  style: TextStyle(color: white, fontSize: 10,
+                    fontWeight: FontWeight.w700, letterSpacing: 0.2)),
+              ),
+            ]),
+          Divider(color: CmTheme.sidebarDivider, height: 24),
+          if (!narrow) TextField(key: searchKey, controller: search, onChanged: (_) => setState(() {}),
+            cursorColor: white, style: const TextStyle(color: white, fontSize: 14),
+            decoration: InputDecoration(hintText: 'Search settings',
+              hintStyle: TextStyle(color: CmTheme.sidebarSecondaryText),
+              prefixIcon: const Icon(Icons.search, color: white, size: 19),
+              suffixIcon: query.isEmpty ? null : IconButton(icon: const Icon(Icons.close, color: white),
+                tooltip: 'Clear search', onPressed: () => setState(search.clear)),
+              filled: true, fillColor: CmTheme.sidebarSelectionOverlay,
+              enabledBorder: outline, focusedBorder: outline.copyWith(borderSide: const BorderSide(color: white))))
+        ];
+        return Column(children: [
+          if (!compact) ...header,
+          Expanded(child: ListView(padding: EdgeInsets.zero, children: [
+            if (compact) ...header,
+            if (matches.isEmpty) const Padding(padding: EdgeInsets.all(12),
+              child: Text('No matching settings', style: TextStyle(color: white))),
+            for (final group in ['Account', 'App', 'Help'])
+              if (matches.any((p) => p.group == group)) ...[
+                if (!narrow) Padding(padding: const EdgeInsets.fromLTRB(12, 22, 0, 6),
+                  child: Text(group.toUpperCase(), style: TextStyle(letterSpacing: 1.2,
+                    fontWeight: FontWeight.bold, fontSize: 11, color: CmTheme.sidebarSecondaryText))),
+                for (final p in matches.where((p) => p.group == group))
+                  nav(p.icon, p.title, () {
+                    FocusScope.of(context).unfocus();
+                    setState(() => page = p);
+                    if (small) shell.currentState?.closeDrawer();
+                  }, active: page == p)
+              ],
+            if (compact) ...footer
+          ])),
+          if (!compact) ...footer
+        ]);
+      })));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final small = MediaQuery.sizeOf(context).width < 900;
+    return PopScope(canPop: !locked, child: Scaffold(key: shell, backgroundColor: CmTheme.pageBackground(context),
+      drawerScrimColor: CmTheme.dialogBackdrop,
+      drawer: small ? Drawer(
+        width: (MediaQuery.sizeOf(context).width * .85).clamp(0.0, 300.0).toDouble(),
+        backgroundColor: CmTheme.navy,
+        child: SafeArea(child: sidebar(true, false))) : null,
+      body: SafeArea(child: Row(children: [
+        if (!small) SizedBox(width: rail ? 80 : 256, child: sidebar(false, rail)),
+        Expanded(child: Column(children: [
+          Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Row(children: [
+              IconButton(tooltip: 'Toggle settings menu', color: ink,
+                icon: const Icon(Icons.menu),
+                onPressed: () {
+                  if (small) { shell.currentState?.openDrawer(); }
+                  else { setState(() => rail = !rail); }
+                }),
+              Expanded(child: stack([heading(page.title), note('Settings')])),
+            ])),
+          Divider(height: 1, color: line),
+          Expanded(child: SingleChildScrollView(key: ValueKey(page),
+            padding: EdgeInsets.all(small ? 16 : 32),
+            child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1120),
+              child: stack([
+                Text('CHECKMATE SETTINGS', style: _muted(context).copyWith(
+                  fontSize: 11, letterSpacing: 1.8, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 8),
+                Text(page.title, style: _title(context, 28)),
+                Divider(height: 46, color: line),
+                content(),
+              ])))))
+        ]))
+      ]))));
+  }
+
+  InputDecoration input(String hint, {String? suffix}) {
+    final border = OutlineInputBorder(borderRadius: radius(CmTheme.radiusField),
+      borderSide: BorderSide(color: CmTheme.brandStroke(context)));
+    return InputDecoration(hintText: hint, hintStyle: _muted(context),
+      suffixText: suffix, suffixStyle: _muted(context),
+      filled: true, fillColor: fill, enabledBorder: border, disabledBorder: border,
+      isDense: true, contentPadding: const EdgeInsets.all(13),
+      focusedBorder: border.copyWith(borderSide: BorderSide(color: ink, width: 1.5)));
+  }
+
+  Widget actions(String label, VoidCallback? save, {VoidCallback? cancel}) => stack([
+    Divider(height: 40, color: line),
+    Wrap(alignment: WrapAlignment.end, spacing: 12, runSpacing: 8, children: [
+      if (cancel != null) OutlinedButton(onPressed: cancel, style: OutlinedButton.styleFrom(
+        foregroundColor: ink, minimumSize: const Size(100, 44),
+        side: BorderSide(color: CmTheme.brandStroke(context)),
+        shape: RoundedRectangleBorder(borderRadius: radius(CmTheme.radiusButton))),
+        child: const Text('Cancel')),
+      FilledButton(onPressed: save, style: CmTheme.primaryButtonStyle.copyWith(
+        minimumSize: const WidgetStatePropertyAll(Size(120, 44))),
+        child: Text(label))
+    ])
+  ]);
+
+  Widget field(String label, int index, String hint, {bool password = false}) =>
+    stack([Text(label, style: _title(context, 14)), const SizedBox(height: 5),
+      TextField(key: ValueKey(label), controller: password ? passwords[index] : profile[index],
+        enabled: !locked, obscureText: password, autocorrect: false, enableSuggestions: !password,
+        maxLength: password ? null : 50,
+        keyboardType: password ? TextInputType.visiblePassword :
+          TextInputType.name,
+        style: TextStyle(color: ink), decoration: input(hint).copyWith(counterText: ''))]);
+
+  Widget notice(String message, IconData icon, {Color? accent}) => tile(
+    Row(children: [Icon(icon, color: accent ?? CmTheme.mutedInk(context)), space,
+      Expanded(child: accent == null ? note(message) : Text(message, style: TextStyle(color: ink)))]),
+    accent: accent);
+
+  Widget info(IconData icon, String title, String text) => Row(
+    crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Container(padding: const EdgeInsets.all(10), decoration: BoxDecoration(
+        color: CmTheme.amberWarning.withValues(alpha: .16), borderRadius: radius(CmTheme.radiusTile)),
+        child: Icon(icon, color: ink)),
+      space, Expanded(child: stack([heading(title), const SizedBox(height: 8), note(text)]))
+    ]);
+
+  Widget detail(String label, String key) {
+    final value = account[key]?.trim() ?? '';
+    return stack([
+      Text(label, style: _title(context, 14)), const SizedBox(height: 6),
+      tile(SelectableText(value.isEmpty ? 'Not provided by admin' : value,
+        style: TextStyle(color: value.isEmpty ? CmTheme.mutedInk(context) : ink))),
+    ]);
+  }
+
+  Widget accountPanel() {
+    if (fetching) return panel(const LinearProgressIndicator());
+    if (failure != null || !loaded) {
+      return panel(stack([note(failure ?? 'Could not load account.'),
+        TextButton(onPressed: loadProfile, child: const Text('Retry'))]));
+    }
+    final allowed = account['can_edit'] == 'true';
+    return panel(stack([
+      notice(allowed
+        ? 'Your administrator supplied these details. You can correct a misspelling in your registered name once. The correction will also appear in the admin record.'
+        : 'Your one-time correction has been used. Contact your administrator for further changes.',
+        allowed ? Icons.info_outline : Icons.lock_outline),
+      gap,
+      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Expanded(child: detail('Registered Name', 'name')),
+        if (allowed && !editing) ...[space, TextButton.icon(
+          onPressed: locked ? null : () => setState(() => editing = true),
+          icon: const Icon(Icons.edit_outlined, size: 17), label: const Text('Edit once'))],
+      ]),
+      if (editing) ...[
+        gap, pair(field('First name', 0, 'First name'), field('Middle name', 1, 'Optional')),
+        gap, field('Last name', 2, 'Last name'),
+        actions(busy ? 'Saving…' : 'Save changes', locked ? null : saveProfile,
+          cancel: locked ? null : () => setState(() => applyProfile(account))),
+      ],
+      gap, pair(detail('STI Email', 'sti_email'), detail('CheckMate Email', 'email')),
+      gap, pair(detail('STI Branch', 'sti_branch'), detail('Department', 'department')),
+    ]));
+  }
+
+  Widget content() => switch (page) {
+    _Page.account => accountPanel(),
+    _Page.security => panel(stack([
+      notice(recovering
+          ? 'Send an eight-digit code to your registered STI email. It expires in 10 minutes. If you cannot access that inbox, contact your administrator.'
+          : 'Enter your current CheckMate password and choose a different password of at least 8 characters.', Icons.lock_outline),
+      if (recovering) ...[
+        gap,
+        OutlinedButton.icon(onPressed: locked ? null : () => recover(send: true),
+          icon: const Icon(Icons.mail_outline), label: const Text('Send code to STI email')),
+        gap, Text('Verification code', style: _title(context, 14)),
+        TextField(key: const ValueKey('Verification code'), controller: code,
+          enabled: !locked, keyboardType: TextInputType.number, maxLength: 8,
+          autocorrect: false, enableSuggestions: false, autofillHints: const [AutofillHints.oneTimeCode],
+          style: TextStyle(color: ink), decoration: input('Enter eight-digit code')),
+      ] else ...[
+        gap, field('Current password', 0, 'Enter current password', password: true),
+      ],
+      Align(alignment: Alignment.centerRight, child: TextButton(
+        style: TextButton.styleFrom(foregroundColor: ink),
+        onPressed: locked ? null : () => recoveryMode(!recovering),
+        child: Text(recovering ? 'Use current password' : 'Forgot password?'))),
+      gap, field('New password', 1, 'Enter new password', password: true),
+      gap, field('Confirm new password', 2, 'Repeat new password', password: true),
+      if (recovering) note('After resetting, sign in again with your new password.'),
+      actions(busy ? 'Please wait…' : recovering ? 'Reset password' : 'Change password',
+        locked ? null : recovering ? () => recover(send: false) : updatePassword)
+    ])),
+    _Page.general => panel(stack([
+      info(Icons.settings_outlined, 'Academic defaults', 'School years come from your assigned classes. The term follows the subject selected for an assessment.'),
+      if (failure != null) ...[gap, note(failure!), TextButton(onPressed: loadProfile, child: const Text('Retry'))]
+      else ...[gap, pair(tile(stack([note('Assigned school years'), heading(fetching ? 'Loading…' : years.isEmpty ? 'No school year assigned' : years)])),
+          tile(stack([note('School term'), heading('Set by the selected subject')])))]
+    ])),
+    _Page.appearance => ValueListenableBuilder<ThemeMode>(
+      valueListenable: CmTheme.appearance,
+      builder: (_, mode, child) {
+        final selectedMode = pending ?? mode;
+        return panel(stack([
+          note('Choose a theme for CheckMate on this device.'), gap,
+          pair(choice(ThemeMode.light, selectedMode, Icons.light_mode_outlined, 'Light', 'Clean navy on slate white'),
+               choice(ThemeMode.dark, selectedMode, Icons.dark_mode_outlined, 'Dark', 'Deep midnight navy with soft contrast')),
+          actions('Save', saving ? null : () async {
+            setState(() => saving = true);
+            try {
+              await CmTheme.setDark(selectedMode == ThemeMode.dark);
+              if (mounted) {
+                pending = null;
+                feedback('Appearance saved.');
+              }
+            } catch (_) {
+              if (mounted) feedback('Could not save appearance. Try again.');
+            } finally {
+              if (mounted) setState(() => saving = false);
+            }
+          })
+        ]));
+      }),
+    _Page.grading => GradingPreferencesPanel(onBusy: (value) {
+      if (mounted) setState(() => busy = value);
+    }),
+    _Page.support => panel(info(Icons.support, 'Need a hand?',
+      'For sign-in or class assignment issues, contact your school administrator. Include your class code and the steps that caused the issue. Leave out passwords and student records.')),
+    _Page.tutorials => panel(stack([
+      tutorial('Scan answer sheets', 'Open Scans and select a published exam. Keep the whole sheet in frame and use even lighting.', 'Open Scans', SettingsTarget.scans),
+      tutorial('Review results', 'Open the dashboard review queue. Check flagged answers and student IDs before finalizing.', 'Open review queue', SettingsTarget.review),
+      tutorial('Find a scorebook', 'Open My Subjects, choose a subject, then open the section scorebook.', 'Open My Subjects', SettingsTarget.subjects)
+    ])),
+    _Page.about => panel(stack([
+      info(Icons.menu_book_outlined, 'CheckMate Teacher Portal',
+        'CheckMate helps teachers manage assessments, process answer sheets, review flagged responses, and track results in section scorebooks.'),
+    ]))
+  };
+
+  Widget choice(ThemeMode mode, ThemeMode selectedMode, IconData icon, String title, String text) {
+    final active = mode == selectedMode;
+    return Semantics(checked: active, inMutuallyExclusiveGroup: true, child: InkWell(
+      borderRadius: radius(CmTheme.radiusCard),
+      onTap: saving ? null : () => setState(() => pending = mode),
+      child: panel(Row(children: [
+        Icon(icon, color: ink), space, Expanded(child: stack([heading(title), note(text)])),
+        if (active) Container(padding: const EdgeInsets.all(5),
+          decoration: BoxDecoration(color: CmTheme.successColor(context), borderRadius: radius(CmTheme.radiusPill)),
+          child: const Icon(Icons.check, color: CmTheme.navy, size: 16))
+        else Icon(Icons.circle_outlined, color: CmTheme.mutedInk(context))
+      ]), selected: active)));
+  }
+
+  Widget tutorial(String title, String copy, String label, SettingsTarget target) {
+    final shape = RoundedRectangleBorder(borderRadius: radius(CmTheme.radiusTile));
+    return stack([ExpansionTile(title: heading(title), shape: shape, collapsedShape: shape,
+      backgroundColor: surface, collapsedBackgroundColor: surface, iconColor: ink, collapsedIconColor: ink,
+      childrenPadding: const EdgeInsets.all(16), children: [stack([
+        note(copy), gap, Align(alignment: Alignment.centerLeft, child: FilledButton(
+          style: CmTheme.primaryButtonStyle, onPressed: () => Navigator.of(context).pop(target),
+          child: Text(label)))
+      ])]), Divider(height: 1, color: line)]);
+  }
+
 }

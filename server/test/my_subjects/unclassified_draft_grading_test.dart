@@ -2,7 +2,7 @@ import 'package:server/my_subjects/grading_calculator.dart';
 import 'package:test/test.dart';
 
 void main() {
-  const weights = <String, num>{
+    final weights = <String, num>{
     ...GradingCalculator.defaults,
     'pt': 0,
     'quiz': 100,

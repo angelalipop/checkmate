@@ -1,72 +1,120 @@
 import 'package:checkmate/screens/teacher_profile_hub.dart';
+import 'package:checkmate/services/teacher_settings_api.dart';
 import 'package:checkmate/theme/cm_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-void main() {
-  Future<void> open(WidgetTester tester, double width, {bool dark = false}) async {
-    await tester.binding.setSurfaceSize(Size(width, 800));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.pumpWidget(MaterialApp(
-      theme: dark ? CmTheme.dark : CmTheme.light,
-      home: Scaffold(body: Align(
-        alignment: Alignment.bottomLeft,
-        child: Builder(builder: (context) => TextButton(
-          child: const Text('Teacher menu'),
-          onPressed: () async {
-            final start = await showTeacherMenu(context, 'Alex Test', null);
-            if (!context.mounted || start == null) return;
-            await Navigator.push<bool>(context, MaterialPageRoute<bool>(
-              builder: (_) => TeacherProfileHub(name: 'Alex Test', start: start),
-            ));
-          },
-        )),
-      )),
-    ));
-    await tester.tap(find.text('Teacher menu'));
-    await tester.pumpAndSettle();
-    expect(find.text('Log out'), findsOneWidget);
-    expect(find.byType(TeacherProfileHub), findsNothing);
+class _Api extends TeacherSettingsApi {
+  int writes = 0;
+  int changes = 0;
+  int requests = 0, resets = 0;
+  bool signedOut = false;
+  @override
+  Future<void> requestCode() async { requests++; }
+  @override
+  Future<void> resetPassword(String code, String next) async {
+    if (code != '01234567') throw const RecoveryError('Invalid code');
+    resets++;
   }
+  Map<String,String> record = {'name':'Alec Cruz','first':'Alec','last':'Cruz','middle':'',
+    'sti_email':'alex@example.edu','email':'alex@example.test','department':'IT',
+    'sti_branch':'STI College-Malolos','can_edit':'true'};
+  @override
+  Future<Map<String,String>> profile([Map<String,String>? values]) async {
+    if (values != null) {
+      writes++;
+      expect(values.keys, unorderedEquals(['previous','first','middle','last']));
+      record = {...record, 'name':'Alex Cruz', 'first':'Alex', 'can_edit':'false'};
+    }
+    return record;
+  }
+  @override
+  Future<void> changePassword(String current, String next) async {
+    changes++;
+  }
+}
 
-  testWidgets('Desktop settings search and return', (tester) async {
-    await open(tester, 1180);
-    await tester.tap(find.text('Settings'));
-    await tester.pumpAndSettle();
-    expect(find.text('Display name'), findsOneWidget);
-    expect(find.text('Homepage'), findsNothing);
-    await tester.enterText(find.byType(TextField).first, 'theme');
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Appearance').first);
-    await tester.pumpAndSettle();
-    expect(find.text('Dark'), findsOneWidget);
-    await tester.tap(find.text('Back to app'));
-    await tester.pumpAndSettle();
-    expect(find.text('Teacher menu'), findsOneWidget);
+void main() {
+  late _Api api;
+  late SettingsSession account;
+  Future<void> open(WidgetTester t, {double width = 1280}) async {
+    api = _Api();
+    account = SettingsSession();
+    await t.binding.setSurfaceSize(Size(width, 1000));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    await t.pumpWidget(MaterialApp(theme: CmTheme.light,
+      home: TeacherProfileHub(name:'Teacher', onRecovered: () async { api.signedOut = true; }, api:api, session:account)));
+    await t.pumpAndSettle();
+  }
+  Future<void> tap(WidgetTester t, String label) async {
+    final f = find.text(label).first;
+    await t.ensureVisible(f);
+    await t.tap(f);
+    await t.pumpAndSettle();
+  }
+  testWidgets('Only confirmed corrections use the edit', (t) async {
+    await open(t);
+    expect(account.displayName.value, 'Alec Cruz');
+    expect(find.text('STI College-Malolos'), findsOneWidget);
+    await tap(t, 'Edit once');
+    await tap(t, 'Save changes');
+    expect(api.writes, 0);
+    await t.enterText(find.byKey(const ValueKey('First name')), 'Alex');
+    await tap(t, 'Save changes');
+    await tap(t, 'Go back');
+    expect(api.writes, 0);
+    await tap(t, 'Save changes');
+    await tap(t, 'Confirm correction');
+    expect(api.writes, 1);
+    expect(account.displayName.value, 'Alex Cruz');
+    expect(find.text('Edit once'), findsNothing);
   });
-
-  testWidgets('Mobile profile, preferences and back navigation', (tester) async {
-    await open(tester, 375, dark: true);
-    await tester.tap(find.text('Profile'));
-    await tester.pumpAndSettle();
-    expect(find.text('Display name'), findsOneWidget);
-    expect(find.text('Homepage'), findsNothing);
-    final button = tester.widget<FilledButton>(find.byType(FilledButton));
-    final bg = button.style!.backgroundColor!.resolve({})!;
-    final fg = button.style!.foregroundColor!.resolve({})!;
-    expect((bg.computeLuminance() + 0.05) / (fg.computeLuminance() + 0.05),
-        greaterThanOrEqualTo(4.5));
-    await tester.tap(find.byTooltip('All settings'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Grading preferences'));
-    await tester.pump();
-    expect(find.text('Choose a subject and section. Changes apply only to that scorebook.'), findsOneWidget);
-    expect(find.text('Passing rate (%)'), findsNothing);
-    await tester.tap(find.byTooltip('All settings'));
-    await tester.pumpAndSettle();
-    expect(find.text('Search settings'), findsOneWidget);
-    await tester.tap(find.text('Back to app'));
-    await tester.pumpAndSettle();
-    expect(find.text('Teacher menu'), findsOneWidget);
+  testWidgets('Password mismatch is rejected and successful change clears fields', (t) async {
+    await open(t);
+    await tap(t, 'Security and login');
+    await t.enterText(find.byKey(const ValueKey('Current password')), 'test-password-A');
+    await t.enterText(find.byKey(const ValueKey('New password')), 'test-password-B');
+    await tap(t, 'Change password');
+    expect(api.changes, 0);
+    await t.enterText(find.byKey(const ValueKey('Confirm new password')), 'test-password-B');
+    await tap(t, 'Change password');
+    expect(api.changes, 1);
+    expect(t.widget<TextField>(find.byKey(const ValueKey('Current password'))).controller!.text, isEmpty);
+  });
+  testWidgets('Forgot password requires a code and signs out after a successful reset', (t) async {
+    await open(t);
+    await tap(t, 'Security and login');
+    await tap(t, 'Forgot password?');
+    expect(find.byKey(const ValueKey('Current password')), findsNothing);
+    await tap(t, 'Send code to STI email');
+    expect(api.requests, 1);
+    await t.enterText(find.byKey(const ValueKey('New password')), 'test-password-C');
+    await t.enterText(find.byKey(const ValueKey('Confirm new password')), 'test-password-C');
+    await t.enterText(find.byKey(const ValueKey('Verification code')), '12345678');
+    await tap(t, 'Reset password');
+    expect(api.signedOut, isFalse);
+    await t.enterText(find.byKey(const ValueKey('Verification code')), '01234567');
+    await tap(t, 'Reset password');
+    expect(api.resets, 1);
+    expect(api.changes, 0);
+    expect(api.signedOut, isTrue);
+  });
+  testWidgets('Drawer and appearance work at mobile width', (t) async {
+    await open(t, width:375);
+    await t.tap(find.byTooltip('Toggle settings menu'));
+    await t.pumpAndSettle();
+    await tap(t, 'Appearance');
+    await tap(t, 'Dark');
+    expect(find.byIcon(Icons.check), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+  testWidgets('Desktop help and about pages', (t) async {
+    await open(t, width:900);
+    await tap(t, 'About CheckMate');
+    expect(find.text('CheckMate Teacher Portal'), findsOneWidget);
+    expect(find.text('Session only'), findsNothing);
+    await tap(t, 'Help & tutorials');
+    await tap(t, 'Review results');
+    expect(find.text('Open review queue'), findsOneWidget);
   });
 }

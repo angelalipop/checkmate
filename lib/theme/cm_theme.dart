@@ -566,11 +566,13 @@ class CmTheme {
     backgroundColor: navy,
     foregroundColor: surfaceWhite,
     minimumSize: const Size(0, 44),
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(radiusButton),
+    ),
   );
 
   static InputDecoration defaultInputDecoration(String hint, IconData icon) {
-    final borderRadius = BorderRadius.circular(12);
+    final borderRadius = BorderRadius.circular(radiusField);
     OutlineInputBorder border(Color color, [double width = 1]) =>
         OutlineInputBorder(
           borderRadius: borderRadius,

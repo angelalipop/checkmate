@@ -120,6 +120,16 @@ class TeacherService {
     }
   }
 
+  static void _validateSchoolDetails(String email, String branch) {
+    if (email.length > 254 || email.toLowerCase().endsWith('@sti.checkmate.com') ||
+        !RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email)) {
+      throw TeacherException('Enter a separate STI email address.');
+    }
+    if (branch.isEmpty || branch.length > 120) {
+      throw TeacherException('Enter an STI branch of up to 120 characters.');
+    }
+  }
+
   static Future<void> _requireTeacher(Session session, int id) async {
     final result = await session.execute(
       Sql.named(
@@ -460,6 +470,10 @@ class TeacherService {
     if (e.code == '23505') {
       final constraint = e.constraintName ?? '';
 
+      if (constraint == 'users_teacher_sti_email_014') {
+        return TeacherException('This STI email belongs to another teacher.', statusCode: 409);
+      }
+
       if (constraint.contains('classes')) {
         return TeacherException(
           'That subject and section was just assigned to another teacher. '
@@ -554,7 +568,8 @@ class TeacherService {
         SELECT u.id, u.name, u.email, u.username, u.is_active,
                u.must_change_password, u.created_at,
                u.first_name, u.middle_name, u.last_name,
-               u.teacher_id_no, u.department
+               u.teacher_id_no, u.department, u.sti_email, u.sti_branch,
+               u.registered_name_corrected_at IS NOT NULL
         FROM users u
         WHERE u.role = 'teacher'
         ${id == null ? '' : 'AND u.id = @id'}
@@ -646,6 +661,9 @@ class TeacherService {
         'last_name': row[9],
         'teacher_id_no': row[10],
         'department': row[11],
+        'sti_email': row[12],
+        'sti_branch': row[13],
+        'name_corrected': row[14],
       };
     }).toList();
   }
@@ -762,9 +780,12 @@ class TeacherService {
     required String middleName,
     required String lastName,
     required String department,
+    required String stiEmail,
+    required String stiBranch,
     required String temporaryPassword,
     List<AssignmentInput> assignments = const [],
   }) async {
+    _validateSchoolDetails(stiEmail.trim(), stiBranch.trim());
     if (temporaryPassword.length < 8) {
       throw TeacherException(
         'Temporary password must be at least 8 characters.',
@@ -794,13 +815,13 @@ class TeacherService {
           Sql.named('''
             INSERT INTO users (
               name, first_name, middle_name, last_name,
-              teacher_id_no, department,
+              teacher_id_no, department, sti_email, sti_branch,
               email, username, password_hash, role,
               is_active, must_change_password
             )
             VALUES (
               @name, @first_name, NULLIF(@middle_name, ''), @last_name,
-              @teacher_id_no, @department,
+              @teacher_id_no, @department, @sti_email, @sti_branch,
               @email, @email, @hash, 'teacher',
               TRUE, TRUE
             )
@@ -813,6 +834,8 @@ class TeacherService {
             'last_name': who.lastName,
             'teacher_id_no': who.teacherIdNo,
             'department': who.department,
+            'sti_email': stiEmail.trim(),
+            'sti_branch': stiBranch.trim(),
             'email': who.email,
             'hash': passwordHash,
           },
@@ -842,16 +865,24 @@ class TeacherService {
     required String middleName,
     required String lastName,
     required String department,
+    required String stiEmail,
+    required String stiBranch,
+    required String expectedName,
     bool? isActive,
     List<AssignmentInput>? assignments,
   }) async {
+    _validateSchoolDetails(stiEmail.trim(), stiBranch.trim());
     try {
       await Database.pool.runTx((tx) async {
         await _requireTeacher(tx, id);
         final existing = await tx.execute(
-          Sql.named('SELECT teacher_id_no FROM users WHERE id = @id'),
+          Sql.named('SELECT teacher_id_no, name, email, username FROM users WHERE id = @id'),
           parameters: {'id': id},
         );
+        // _requireTeacher holds a row lock until this transaction ends.
+        if (existing.first[1].toString().trim() != expectedName.trim()) {
+          throw TeacherException('Name changed. Refresh Teachers and reopen Edit.', statusCode: 409);
+        }
         final oldId = existing.first[0] as String?;
         final teacherIdNo = oldId == null || oldId.isEmpty
             ? await _allocateTeacherId(tx)
@@ -863,10 +894,13 @@ class TeacherService {
           lastName: lastName,
           department: department,
         );
+        final regenerate = teacherIdNo != oldId || who.fullName != existing.first[1];
+        final login = regenerate ? who.email : existing.first[2]! as String;
+        final username = regenerate ? login : existing.first[3]! as String;
         await _assertUnique(
           tx,
           teacherIdNo: who.teacherIdNo,
-          email: who.email,
+          email: login,
           excludeId: id,
         );
 
@@ -880,7 +914,9 @@ class TeacherService {
                 teacher_id_no = @teacher_id_no,
                 department = @department,
                 email = @email,
-                username = @email,
+                username = @username,
+                sti_email = @sti_email,
+                sti_branch = @sti_branch,
                 ${isActive == null ? '' : 'is_active = @active,'}
                 updated_at = NOW()
             WHERE id = @id
@@ -893,7 +929,10 @@ class TeacherService {
             'last_name': who.lastName,
             'teacher_id_no': who.teacherIdNo,
             'department': who.department,
-            'email': who.email,
+            'sti_email': stiEmail.trim(),
+            'sti_branch': stiBranch.trim(),
+            'email': login,
+            'username': username,
             if (isActive != null) 'active': isActive,
           },
         );
