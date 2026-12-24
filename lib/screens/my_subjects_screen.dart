@@ -506,7 +506,10 @@ class _MySubjectsScreenState extends State<MySubjectsScreen> {
         if (_stack.last.kind == _Kind.builder) return;
         _back();
       },
-      child: ColoredBox(color: CmTheme.pageBackground(context), child: _buildView(top)),
+      child: ColoredBox(
+        color: CmTheme.pageBackground(context),
+        child: _buildView(top),
+      ),
     );
   }
 
@@ -990,7 +993,10 @@ class _SearchField extends StatelessWidget {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: CmTheme.primaryInk(context), width: 1.5),
+          borderSide: BorderSide(
+            color: CmTheme.primaryInk(context),
+            width: 1.5,
+          ),
         ),
       ),
     );
@@ -1239,20 +1245,13 @@ class _SubjectCard extends StatelessWidget {
           const SizedBox(height: 10),
           Row(
             children: [
-              Icon(
-                Icons.people_outline,
-                size: 18,
-                color: CmTheme.activeMuted,
-              ),
+              Icon(Icons.people_outline, size: 18, color: CmTheme.activeMuted),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
                   '${s.sections.length} ${s.sections.length == 1 ? 'section' : 'sections'} • '
                   '${s.totalStudents} ${s.totalStudents == 1 ? 'student' : 'students'}',
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: CmTheme.activeMuted,
-                  ),
+                  style: TextStyle(fontSize: 13, color: CmTheme.activeMuted),
                 ),
               ),
               AnimatedSlide(
@@ -1294,7 +1293,10 @@ class _Breadcrumb extends StatelessWidget {
           if (i > 0)
             Padding(
               padding: EdgeInsets.symmetric(horizontal: 4),
-              child: Text('/', style: TextStyle(color: CmTheme.mutedInk(context))),
+              child: Text(
+                '/',
+                style: TextStyle(color: CmTheme.mutedInk(context)),
+              ),
             ),
           if (items[i].onTap == null)
             Text(
@@ -1545,7 +1547,9 @@ class _SubjectPageState extends State<_SubjectPage> {
           const SizedBox(height: 12),
           if (_loading)
             _Centered(
-              child: CircularProgressIndicator(color: CmTheme.primaryInk(context)),
+              child: CircularProgressIndicator(
+                color: CmTheme.primaryInk(context),
+              ),
             )
           else if (_error != null)
             _ErrorBox(message: _error!, onRetry: _load)
@@ -1719,10 +1723,7 @@ class _AssessmentRow extends StatelessWidget {
                   '${_typeLabel(a['assessment_type']?.toString())} · '
                   '$questions ${questions == 1 ? 'question' : 'questions'} · '
                   'v$version',
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: CmTheme.activeMuted,
-                  ),
+                  style: TextStyle(fontSize: 13, color: CmTheme.activeMuted),
                 ),
                 if (sections.isNotEmpty) ...[
                   const SizedBox(height: 3),
@@ -1730,10 +1731,7 @@ class _AssessmentRow extends StatelessWidget {
                     sections.join(' · '),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: CmTheme.activeMuted,
-                    ),
+                    style: TextStyle(fontSize: 12, color: CmTheme.activeMuted),
                   ),
                 ],
               ],
@@ -1948,9 +1946,8 @@ class _SectionPageState extends State<_SectionPage> {
     if (eid != null && _hScroll.hasClients) {
       final idx = _assessments.indexWhere((a) => _int(a['id']) == eid);
       if (idx > 0) {
-        final targetOffset = _assessmentHorizontalOffset(
-          eid,
-        ).clamp(0.0, _hScroll.position.maxScrollExtent);
+        final targetOffset = _assessmentHorizontalOffset(eid)
+            .clamp(0.0, _hScroll.position.maxScrollExtent);
         _hScroll.animateTo(
           targetOffset,
           duration: const Duration(milliseconds: 450),
@@ -2179,9 +2176,9 @@ class _SectionPageState extends State<_SectionPage> {
       );
     } else {
       for (final s in _students) {
-        final sc = _cells(
-          s,
-        ).where((c) => _int(c['exam_id']) == examId).firstOrNull;
+        final sc = _cells(s)
+            .where((c) => _int(c['exam_id']) == examId)
+            .firstOrNull;
         final attId = _int(sc?['attempt_id']);
         if (sc != null && attId != null && sc['status'] == 'needs_review') {
           queue.add(
@@ -2442,7 +2439,10 @@ class _SectionPageState extends State<_SectionPage> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         title: Text(
           'Delete recorded score?',
-          style: TextStyle(fontWeight: FontWeight.w700, color: CmTheme.activeInk),
+          style: TextStyle(
+            fontWeight: FontWeight.w700,
+            color: CmTheme.activeInk,
+          ),
         ),
         content: Text(
           'Delete $name\'s recorded score for "$examTitle"? Their status will return to Pending.',
@@ -2599,7 +2599,9 @@ class _SectionPageState extends State<_SectionPage> {
           const SizedBox(height: 20),
           if (_loading)
             _Centered(
-              child: CircularProgressIndicator(color: CmTheme.primaryInk(context)),
+              child: CircularProgressIndicator(
+                color: CmTheme.primaryInk(context),
+              ),
             )
           else if (_error != null)
             _ErrorBox(message: _error!, onRetry: _load)
@@ -2661,7 +2663,9 @@ class _SectionPageState extends State<_SectionPage> {
             ),
             side: WidgetStatePropertyAll(
               BorderSide(
-                color: _period == entry.key ? CmTheme.activeInk : CmTheme.activeLine,
+                color: _period == entry.key
+                    ? CmTheme.activeInk
+                    : CmTheme.activeLine,
               ),
             ),
           ),
@@ -2735,9 +2739,8 @@ class _SectionPageState extends State<_SectionPage> {
     );
   }
 
-  List<Map<String, dynamic>> _groupAssessments(String key) => _assessments
-      .where((a) => a['grading_category'] == key)
-      .toList();
+  List<Map<String, dynamic>> _groupAssessments(String key) =>
+      _assessments.where((a) => a['grading_category'] == key).toList();
 
   Color _assessmentHeaderColor(String key) => switch (key) {
     'pt' => CmTheme.activeLine,
@@ -3289,14 +3292,12 @@ class _SectionPageState extends State<_SectionPage> {
                                 statCard(
                                   'Equivalent',
                                   '—',
-                                  tooltip:
-                                      'A grade-equivalence scale has not been supplied.',
+                                  tooltip: 'A grade-equivalence scale has not been supplied.',
                                 ),
                                 statCard(
                                   'Class Rank',
                                   '—',
-                                  tooltip:
-                                      'Class rank is not supplied by the current gradebook.',
+                                  tooltip: 'Class rank is not supplied by the current gradebook.',
                                 ),
                                 statCard(
                                   'Status',
@@ -3336,9 +3337,7 @@ class _SectionPageState extends State<_SectionPage> {
                                     },
                                     children: [
                                       TableRow(
-                                        decoration: BoxDecoration(
-                                          color: pale,
-                                        ),
+                                        decoration: BoxDecoration(color: pale),
                                         children: [
                                           for (final title in [
                                             'Grading Period',
@@ -4067,8 +4066,7 @@ class _SectionPageState extends State<_SectionPage> {
             : 'student_grades_${student['id']}.xlsx';
         final file = XFile.fromData(
           bytes,
-          mimeType:
-              'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
           name: name,
         );
         if (kIsWeb) {
@@ -4238,7 +4236,9 @@ class _SectionPageState extends State<_SectionPage> {
                       : CmTheme.activeSurface,
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(
-                    color: isHighlighted ? CmTheme.activeInk : CmTheme.activeLine,
+                    color: isHighlighted
+                        ? CmTheme.activeInk
+                        : CmTheme.activeLine,
                     width: isHighlighted ? 2 : 1,
                   ),
                   boxShadow: [
@@ -4397,11 +4397,7 @@ class _SectionPageState extends State<_SectionPage> {
       ),
       child: child,
     );
-    Widget text(
-      String value, {
-      bool bold = false,
-      Color? color,
-    }) => Text(
+    Widget text(String value, {bool bold = false, Color? color}) => Text(
       value,
       maxLines: 2,
       overflow: TextOverflow.ellipsis,
@@ -4637,7 +4633,10 @@ class _SectionPageState extends State<_SectionPage> {
                                       for (final key in groups) ...[
                                         if (items[key]!.isEmpty)
                                           cell(
-                                            text('—', color: CmTheme.activeMuted),
+                                            text(
+                                              '—',
+                                              color: CmTheme.activeMuted,
+                                            ),
                                             scoreWidth,
                                             _rowH,
                                             background: background,
@@ -4733,7 +4732,9 @@ class _MobileScoreChip extends StatelessWidget {
             ? _formatScore(score)
             : '${_formatScore(score)}/${_formatScore(max)}';
         bg = CmTheme.pageBackground(context);
-        fg = score == null ? CmTheme.mutedInk(context) : CmTheme.primaryInk(context);
+        fg = score == null
+            ? CmTheme.mutedInk(context)
+            : CmTheme.primaryInk(context);
       case 'needs_review':
         valueText = score != null
             ? 'Review - ${_formatScore(score)}'
@@ -4849,7 +4850,9 @@ class _ScoreCell extends StatelessWidget {
             height: height,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: highlighted ? CmTheme.hairline(context) : CmTheme.cardSurface(context),
+              color: highlighted
+                  ? CmTheme.hairline(context)
+                  : CmTheme.cardSurface(context),
               border: Border(
                 right: BorderSide(color: CmTheme.hairline(context)),
                 bottom: BorderSide(color: CmTheme.hairline(context)),
@@ -4865,7 +4868,9 @@ class _ScoreCell extends StatelessWidget {
                     ? CmTheme.amberWarning.withValues(alpha: 0.20)
                     : CmTheme.cardSurface(context),
                 border: Border.all(
-                  color: highlighted ? CmTheme.primaryInk(context) : CmTheme.hairline(context),
+                  color: highlighted
+                      ? CmTheme.primaryInk(context)
+                      : CmTheme.hairline(context),
                 ),
                 borderRadius: BorderRadius.circular(6),
               ),
@@ -4898,7 +4903,8 @@ class GradingPreferencesPanel extends StatefulWidget {
   final ValueChanged<bool> onBusy;
 
   @override
-  State<GradingPreferencesPanel> createState() => _GradingPreferencesPanelState();
+  State<GradingPreferencesPanel> createState() =>
+      _GradingPreferencesPanelState();
 }
 
 class _GradingPreferencesPanelState extends State<GradingPreferencesPanel> {
@@ -4929,15 +4935,24 @@ class _GradingPreferencesPanelState extends State<GradingPreferencesPanel> {
   }
 
   Future<void> _loadSubjects() async {
-    setState(() { _loading = true; _failure = null; });
+    setState(() {
+      _loading = true;
+      _failure = null;
+    });
     try {
       final data = await MySubjectsApi.subjects(await _token());
       if (!mounted) return;
-      final subjects = data.map(_Subject.fromJson)
-          .where((s) => s.sections.any((v) => v.classId > 0)).toList();
+      final subjects = data
+          .map(_Subject.fromJson)
+          .where((s) => s.sections.any((v) => v.classId > 0))
+          .toList();
       final target = _openBooks.lastOrNull?._classId;
-      final subject = subjects.where((s) => s.classIds.contains(target)).firstOrNull;
-      final section = subject?.sections.where((s) => s.classId == target).firstOrNull;
+      final subject = subjects
+          .where((s) => s.classIds.contains(target))
+          .firstOrNull;
+      final section = subject?.sections
+          .where((s) => s.classId == target)
+          .firstOrNull;
       setState(() {
         _subjects = subjects;
         _subject = subject;
@@ -4946,7 +4961,12 @@ class _GradingPreferencesPanelState extends State<GradingPreferencesPanel> {
       });
       if (section != null) await _loadWeights(section);
     } catch (e) {
-      if (mounted) setState(() { _failure = _err(e); _loading = false; });
+      if (mounted) {
+        setState(() {
+          _failure = _err(e);
+          _loading = false;
+        });
+      }
     }
   }
 
@@ -4959,17 +4979,30 @@ class _GradingPreferencesPanelState extends State<GradingPreferencesPanel> {
       _message = null;
     });
     try {
-      final result = await MySubjectsApi.scorebook(await _token(), section.classId);
+      final result = await MySubjectsApi.scorebook(
+        await _token(),
+        section.classId,
+      );
       if (!mounted) return;
       final weights = result['preferences'];
       if (weights is! Map || _fields.keys.any((k) => weights[k] == null)) {
-        throw Exception('Scorebook weights are incomplete. No changes were made.');
+        throw Exception(
+          'Scorebook weights are incomplete. No changes were made.',
+        );
       }
       _saved = {for (final k in _fields.keys) k: '${weights[k]}'};
       _reset();
-      setState(() { _loading = false; _ready = true; });
+      setState(() {
+        _loading = false;
+        _ready = true;
+      });
     } catch (e) {
-      if (mounted) setState(() { _failure = _err(e); _loading = false; });
+      if (mounted) {
+        setState(() {
+          _failure = _err(e);
+          _loading = false;
+        });
+      }
     }
   }
 
@@ -4980,22 +5013,29 @@ class _GradingPreferencesPanelState extends State<GradingPreferencesPanel> {
     setState(() => _message = null);
   }
 
-  bool get _dirty => _ready &&
-      _fields.keys.any((k) => _fields[k]!.text != _saved[k]);
+  bool get _dirty =>
+      _ready && _fields.keys.any((k) => _fields[k]!.text != _saved[k]);
 
   Future<bool> _canSwitch() async {
     if (!_dirty) return true;
     return await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: const Text('Discard unsaved weights?'),
-        content: const Text('Switching classes will discard your edits.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Keep editing')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Discard')),
-        ],
-      ),
-    ) == true;
+          context: context,
+          builder: (c) => AlertDialog(
+            title: const Text('Discard unsaved weights?'),
+            content: const Text('Switching classes will discard your edits.'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(c, false),
+                child: const Text('Keep editing'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(c, true),
+                child: const Text('Discard'),
+              ),
+            ],
+          ),
+        ) ==
+        true;
   }
 
   int? _hundredths(String key) {
@@ -5021,17 +5061,28 @@ class _GradingPreferencesPanelState extends State<GradingPreferencesPanel> {
     final categories = _total(_categories.keys);
     final periods = _total(gradingPeriodLabels.keys);
     if (categories != 10000 || periods != 10000) {
-      setState(() => _message = categories == null || periods == null
-          ? 'Enter percentages from 0 to 100 with up to two decimal places.'
-          : 'Each group must total exactly 100%.');
+      setState(
+        () => _message = categories == null || periods == null
+            ? 'Enter percentages from 0 to 100 with up to two decimal places.'
+            : 'Each group must total exactly 100%.',
+      );
       return;
     }
-    final values = <String, num>{for (final k in _fields.keys) k: _hundredths(k)! / 100};
+    final values = <String, num>{
+      for (final k in _fields.keys) k: _hundredths(k)! / 100,
+    };
     FocusScope.of(context).unfocus();
     widget.onBusy(true);
-    setState(() { _saving = true; _message = null; });
+    setState(() {
+      _saving = true;
+      _message = null;
+    });
     try {
-      await MySubjectsApi.saveGradingPreferences(await _token(), section.classId, values);
+      await MySubjectsApi.saveGradingPreferences(
+        await _token(),
+        section.classId,
+        values,
+      );
       for (final book in _openBooks.toList()) {
         if (book.mounted && book._classId == section.classId) {
           await book._load();
@@ -5039,9 +5090,13 @@ class _GradingPreferencesPanelState extends State<GradingPreferencesPanel> {
       }
       if (!mounted) return;
       _saved = {for (final k in _fields.keys) k: _fields[k]!.text};
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text('Saved grading preferences for ${_subject!.code} · ${section.name}.'),
-      ));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Saved grading preferences for ${_subject!.code} · ${section.name}.',
+          ),
+        ),
+      );
     } catch (e) {
       if (mounted) setState(() => _message = _err(e));
     } finally {
@@ -5065,133 +5120,270 @@ class _GradingPreferencesPanelState extends State<GradingPreferencesPanel> {
 
   Widget _group(String title, Map<String, String> labels) {
     final total = _total(labels.keys);
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text(title, style: TextStyle(color: CmTheme.primaryInk(context),
-          fontSize: 16, fontWeight: FontWeight.w700)),
-      for (final entry in labels.entries)
-        Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Row(children: [
-          Expanded(child: Text(entry.value)),
-          const SizedBox(width: 8),
-          SizedBox(width: 104, child: Semantics(
-            label: '${entry.value} percentage',
-            child: TextField(
-              controller: _fields[entry.key],
-              enabled: !_saving,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              onChanged: (_) => setState(() => _message = null),
-              textAlign: TextAlign.end,
-              style: TextStyle(color: CmTheme.primaryInk(context)),
-              decoration: InputDecoration(
-                isDense: true, filled: true, fillColor: CmTheme.fieldFill(context),
-                suffixText: ' %', border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(CmTheme.radiusField)),
-                enabledBorder: OutlineInputBorder(
-                  borderSide: BorderSide(color: CmTheme.brandStroke(context)),
-                  borderRadius: BorderRadius.circular(CmTheme.radiusField)),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          title,
+          style: TextStyle(
+            color: CmTheme.primaryInk(context),
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        for (final entry in labels.entries)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Row(
+              children: [
+                Expanded(child: Text(entry.value)),
+                const SizedBox(width: 8),
+                SizedBox(
+                  width: 104,
+                  child: Semantics(
+                    label: '${entry.value} percentage',
+                    child: TextField(
+                      controller: _fields[entry.key],
+                      enabled: !_saving,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      onChanged: (_) => setState(() => _message = null),
+                      textAlign: TextAlign.end,
+                      style: TextStyle(color: CmTheme.primaryInk(context)),
+                      decoration: InputDecoration(
+                        isDense: true,
+                        filled: true,
+                        fillColor: CmTheme.fieldFill(context),
+                        suffixText: ' %',
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(
+                            CmTheme.radiusField,
+                          ),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderSide: BorderSide(
+                            color: CmTheme.brandStroke(context),
+                          ),
+                          borderRadius: BorderRadius.circular(
+                            CmTheme.radiusField,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(
+              color:
+                  (total == 10000
+                          ? CmTheme.successColor(context)
+                          : CmTheme.amberWarning)
+                      .withValues(alpha: .18),
+              borderRadius: BorderRadius.circular(CmTheme.radiusPill),
+            ),
+            child: Text(
+              total == null
+                  ? 'Check percentages'
+                  : 'Total · ${total % 100 == 0 ? total ~/ 100 : (total / 100).toStringAsFixed(2)}%',
+              style: TextStyle(
+                fontWeight: FontWeight.w600,
+                color: CmTheme.primaryInk(context),
               ),
             ),
-          )),
-        ])),
-      Align(alignment: Alignment.centerLeft, child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        decoration: BoxDecoration(
-          color: (total == 10000 ? CmTheme.successColor(context) : CmTheme.amberWarning).withValues(alpha: .18),
-          borderRadius: BorderRadius.circular(CmTheme.radiusPill)),
-        child: Text(total == null ? 'Check percentages' :
-          'Total · ${total % 100 == 0 ? total ~/ 100 : (total / 100).toStringAsFixed(2)}%',
-          style: TextStyle(fontWeight: FontWeight.w600, color: CmTheme.primaryInk(context))))),
-    ]);
+          ),
+        ),
+      ],
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final locked = _saving || _loading;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      _card(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text('Choose a subject and section. Changes apply only to that scorebook.',
-        style: TextStyle(color: CmTheme.mutedInk(context))),
-      const SizedBox(height: 18),
-      if (_subjects.isNotEmpty) ...[
-        LayoutBuilder(builder: (_, size) {
-        final subject = DropdownButton<_Subject>(
-          isExpanded: true,
-          value: _subject,
-          hint: const Text('Select subject'),
-          items: [for (final s in _subjects)
-            DropdownMenuItem(value: s, child: Text([
-              s.code, s.name, s.programCode, s.yearLabel, s.schoolYear, s.semesterLabel,
-            ].whereType<String>().where((v) => v.isNotEmpty).join(' · '),
-                maxLines: 2, overflow: TextOverflow.ellipsis))],
-          itemHeight: null,
-          onChanged: locked ? null : (s) async {
-            if (s == null || s == _subject || !await _canSwitch() || !mounted) return;
-            setState(() {
-              _subject = s;
-              _section = null;
-              _ready = false;
-              _failure = null;
-              _message = null;
-            });
-          },
-        );
-        final section = DropdownButton<_Section>(
-          isExpanded: true,
-          value: _section,
-          hint: const Text('Select section'),
-          items: [for (final v in _subject?.sections ?? const <_Section>[])
-            if (v.classId > 0) DropdownMenuItem(value: v, child: Text(v.name))],
-          onChanged: locked || _subject == null ? null : (v) async {
-            if (v == null || v == _section || !await _canSwitch() || !mounted) return;
-            await _loadWeights(v);
-          },
-        );
-        if (size.maxWidth < 620) {
-          return Column(children: [subject, const SizedBox(height: 10), section]);
-        }
-        return Row(children: [Expanded(child: subject), const SizedBox(width: 16),
-          Expanded(child: section)]);
-        }),
-      ],
-      ])),
-      const SizedBox(height: 16),
-      if (_loading) const LinearProgressIndicator()
-      else if (_failure != null) ...[
-        Text(_failure!, style: TextStyle(color: CmTheme.dangerColor(context))),
-        TextButton(onPressed: () => _section == null ? _loadSubjects() : _loadWeights(_section!),
-          child: const Text('Retry')),
-      ] else if (_subjects.isEmpty)
-        const Text('No assigned sections found.')
-      else if (_ready) ...[
-        LayoutBuilder(builder: (c, bounds) {
-          final categories = _card(_group('Category weights', _categories));
-          final periods = _card(_group('Grading-period weights', gradingPeriodLabels));
-          if (bounds.maxWidth < 650) {
-            return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [categories, const SizedBox(height: 24), periods]);
-          }
-          return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(child: categories), const SizedBox(width: 24), Expanded(child: periods),
-          ]);
-        }),
-        const SizedBox(height: 20),
-        Text('Each group must total 100%. Saving updates grade calculations for this section.',
-            style: TextStyle(color: CmTheme.mutedInk(context))),
-        if (_message != null) Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(color: CmTheme.amberWarning.withValues(alpha: .12),
-            border: Border.all(color: CmTheme.amberWarning),
-            borderRadius: BorderRadius.circular(CmTheme.radiusTile)),
-          child: Text(_message!, style: TextStyle(color: CmTheme.primaryInk(context))),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _card(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Choose a subject and section. Changes apply only to that scorebook.',
+                style: TextStyle(color: CmTheme.mutedInk(context)),
+              ),
+              const SizedBox(height: 18),
+              if (_subjects.isNotEmpty) ...[
+                LayoutBuilder(
+                  builder: (_, size) {
+                    final subject = DropdownButton<_Subject>(
+                      isExpanded: true,
+                      value: _subject,
+                      hint: const Text('Select subject'),
+                      items: [
+                        for (final s in _subjects)
+                          DropdownMenuItem(
+                            value: s,
+                            child: Text(
+                              [
+                                    s.code,
+                                    s.name,
+                                    s.programCode,
+                                    s.yearLabel,
+                                    s.schoolYear,
+                                    s.semesterLabel,
+                                  ]
+                                  .whereType<String>()
+                                  .where((v) => v.isNotEmpty)
+                                  .join(' · '),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                      ],
+                      itemHeight: null,
+                      onChanged: locked
+                          ? null
+                          : (s) async {
+                              if (s == null ||
+                                  s == _subject ||
+                                  !await _canSwitch() ||
+                                  !mounted) {
+                                return;
+                              }
+                              setState(() {
+                                _subject = s;
+                                _section = null;
+                                _ready = false;
+                                _failure = null;
+                                _message = null;
+                              });
+                            },
+                    );
+                    final section = DropdownButton<_Section>(
+                      isExpanded: true,
+                      value: _section,
+                      hint: const Text('Select section'),
+                      items: [
+                        for (final v
+                            in _subject?.sections ?? const <_Section>[])
+                          if (v.classId > 0)
+                            DropdownMenuItem(value: v, child: Text(v.name)),
+                      ],
+                      onChanged: locked || _subject == null
+                          ? null
+                          : (v) async {
+                              if (v == null ||
+                                  v == _section ||
+                                  !await _canSwitch() ||
+                                  !mounted) {
+                                return;
+                              }
+                              await _loadWeights(v);
+                            },
+                    );
+                    if (size.maxWidth < 620) {
+                      return Column(
+                        children: [
+                          subject,
+                          const SizedBox(height: 10),
+                          section,
+                        ],
+                      );
+                    }
+                    return Row(
+                      children: [
+                        Expanded(child: subject),
+                        const SizedBox(width: 16),
+                        Expanded(child: section),
+                      ],
+                    );
+                  },
+                ),
+              ],
+            ],
+          ),
         ),
         const SizedBox(height: 16),
-        Wrap(alignment: WrapAlignment.end, spacing: 12, runSpacing: 8, children: [
-          OutlinedButton(onPressed: _saving ? null : _reset, child: const Text('Cancel')),
-          FilledButton(
-            style: CmTheme.primaryButtonStyle,
-            onPressed: _saving ? null : _save,
-            child: Text(_saving ? 'Saving…' : 'Save preferences'),
+        if (_loading)
+          const LinearProgressIndicator()
+        else if (_failure != null) ...[
+          Text(
+            _failure!,
+            style: TextStyle(color: CmTheme.dangerColor(context)),
           ),
-        ]),
+          TextButton(
+            onPressed: () =>
+                _section == null ? _loadSubjects() : _loadWeights(_section!),
+            child: const Text('Retry'),
+          ),
+        ] else if (_subjects.isEmpty)
+          const Text('No assigned sections found.')
+        else if (_ready) ...[
+          LayoutBuilder(
+            builder: (c, bounds) {
+              final categories = _card(_group('Category weights', _categories));
+              final periods = _card(
+                _group('Grading-period weights', gradingPeriodLabels),
+              );
+              if (bounds.maxWidth < 650) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [categories, const SizedBox(height: 24), periods],
+                );
+              }
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: categories),
+                  const SizedBox(width: 24),
+                  Expanded(child: periods),
+                ],
+              );
+            },
+          ),
+          const SizedBox(height: 20),
+          Text(
+            'Each group must total 100%. Saving updates grade calculations for this section.',
+            style: TextStyle(color: CmTheme.mutedInk(context)),
+          ),
+          if (_message != null)
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: CmTheme.amberWarning.withValues(alpha: .12),
+                border: Border.all(color: CmTheme.amberWarning),
+                borderRadius: BorderRadius.circular(CmTheme.radiusTile),
+              ),
+              child: Text(
+                _message!,
+                style: TextStyle(color: CmTheme.primaryInk(context)),
+              ),
+            ),
+          const SizedBox(height: 16),
+          Wrap(
+            alignment: WrapAlignment.end,
+            spacing: 12,
+            runSpacing: 8,
+            children: [
+              OutlinedButton(
+                onPressed: _saving ? null : _reset,
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                style: CmTheme.primaryButtonStyle,
+                onPressed: _saving ? null : _save,
+                child: Text(_saving ? 'Saving…' : 'Save preferences'),
+              ),
+            ],
+          ),
+        ],
       ],
-    ]);
+    );
   }
 }

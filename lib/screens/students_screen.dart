@@ -3039,14 +3039,14 @@ class _StudentsScreenState extends State<StudentsScreen> {
                               ),
                             ),
                             const SizedBox(height: 10),
-                              FilledButton.icon(
-                                style: FilledButton.styleFrom(
-                                  backgroundColor: CmTheme.activeInk,
-                                  foregroundColor: CmTheme.activePage,
-                                  iconColor: CmTheme.activePage,
-                                  disabledBackgroundColor: CmTheme.activeLine,
-                                  disabledForegroundColor: CmTheme.activeMuted,
-                                ),
+                            FilledButton.icon(
+                              style: FilledButton.styleFrom(
+                                backgroundColor: CmTheme.activeInk,
+                                foregroundColor: CmTheme.activePage,
+                                iconColor: CmTheme.activePage,
+                                disabledBackgroundColor: CmTheme.activeLine,
+                                disabledForegroundColor: CmTheme.activeMuted,
+                              ),
                               onPressed: section == null
                                   ? null
                                   : () =>

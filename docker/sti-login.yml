@@ -1,0 +1,7 @@
+services:
+  api:
+    environment:
+      CHECKMATE_PUBLIC_API_URL: "${CHECKMATE_PUBLIC_API_URL:?Set the browser-accessible API origin}"
+      CHECKMATE_STI_DOMAINS: "malolos.sti.edu.ph"
+      RESEND_API_KEY: "${RESEND_API_KEY:?Set your Resend API key}"
+      CHECKMATE_MAIL_FROM: "${CHECKMATE_MAIL_FROM:?Set a verified sender}"

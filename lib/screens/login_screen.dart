@@ -5,6 +5,7 @@ import '../services/api_service.dart';
 import '../services/auth_storage.dart';
 import 'admin_login_screen.dart';
 import 'change_password_screen.dart';
+import 'forgot_password_screen.dart';
 import 'teacher_dashboard.dart';
 
 const double kDesktopBreakpoint = 900;
@@ -101,7 +102,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
     if (email.isEmpty || password.isEmpty) {
       setState(() {
-        _error = 'Please enter your email and password.';
+        _error = 'Enter your teacher email and CheckMate password.';
       });
       return;
     }
@@ -135,9 +136,6 @@ class _LoginScreenState extends State<LoginScreen> {
       }
 
       final role = user['role']?.toString().toLowerCase();
-
-      debugPrint('LOGIN USER: $user');
-      debugPrint('LOGIN ROLE: $role');
 
       // Only teachers can use this login screen.
       if (role != 'teacher') {
@@ -199,6 +197,23 @@ class _LoginScreenState extends State<LoginScreen> {
         });
       }
     }
+  }
+
+  Future<void> _forgotPassword() async {
+    if (_loading) return;
+    FocusScope.of(context).unfocus();
+    _passwordController.clear();
+    setState(() => _error = null);
+    final reset = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => const ForgotPasswordScreen()),
+    );
+    if (!mounted || reset != true) return;
+    setState(() => _obscure = true);
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Password reset. Sign in with your new password.'),
+      ),
+    );
   }
 
   Future<void> _goToAdminLogin() async {
@@ -304,7 +319,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 keyboardType: TextInputType.emailAddress,
                 textInputAction: TextInputAction.next,
                 decoration: _fieldDecoration(
-                  label: 'Email or username',
+                  label: 'Teacher email',
                   icon: Icons.email_outlined,
                 ),
               ),
@@ -321,7 +336,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   }
                 },
                 decoration: _fieldDecoration(
-                  label: 'Password',
+                  label: 'CheckMate password',
                   icon: Icons.lock_outline,
                   suffixIcon: IconButton(
                     icon: Icon(
@@ -332,6 +347,17 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                     onPressed: () => setState(() => _obscure = !_obscure),
                   ),
+                ),
+              ),
+
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  onPressed: _loading ? null : _forgotPassword,
+                  style: TextButton.styleFrom(
+                    foregroundColor: CmTheme.primaryInk(context),
+                  ),
+                  child: const Text('Forgot password?'),
                 ),
               ),
 

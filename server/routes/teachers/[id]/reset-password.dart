@@ -1,7 +1,6 @@
 import 'package:dart_frog/dart_frog.dart';
-
+import 'package:server/auth/teacher_setup.dart';
 import 'package:server/teachers/teacher_http.dart';
-import 'package:server/teachers/teacher_service.dart';
 
 Future<Response> onRequest(RequestContext context, String id) async {
   final teacherId = parseId(id);
@@ -15,12 +14,16 @@ Future<Response> onRequest(RequestContext context, String id) async {
   }
 
   try {
-    final password = await TeacherService.resetPassword(teacherId);
-
-    // The only place a plaintext password leaves the server: once, here.
+    final sent = await TeacherSetup.send(teacherId);
     return Response.json(
+      statusCode: sent ? 200 : 409,
       headers: {'Cache-Control': 'no-store'},
-      body: {'status': 'ok', 'temporary_password': password},
+      body: sent
+          ? {'status': 'ok'}
+          : {
+              'message':
+                  'Link unavailable. Wait one minute and check account status and mail settings.',
+            },
     );
   } catch (e) {
     return teacherErrorResponse(e);

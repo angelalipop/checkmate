@@ -1083,6 +1083,7 @@ class ApiService {
   }
 
   static Future<Map<String, dynamic>> createTeacher({
+    bool bulkInvite = false,
     required String token,
     required String firstName,
     String middleName = '',
@@ -1090,20 +1091,19 @@ class ApiService {
     required String department,
     required String stiEmail,
     required String stiBranch,
-    required String temporaryPassword,
     List<Map<String, dynamic>> assignments = const [],
   }) async {
     final response = await http.post(
       Uri.parse('$baseUrl/teachers'),
       headers: _authHeaders(token),
       body: jsonEncode({
+        if (bulkInvite) 'bulk_invite': true,
         'first_name': firstName,
         'middle_name': middleName,
         'last_name': lastName,
         'department': department,
         'sti_email': stiEmail,
         'sti_branch': stiBranch,
-        'temporary_password': temporaryPassword,
         'assignments': assignments,
       }),
     );
@@ -1121,6 +1121,17 @@ class ApiService {
     return teacher is Map ? Map<String, dynamic>.from(teacher) : data;
   }
 
+  static Future<bool> resendTeacherInvite({
+    required String token, required int id, required String email,
+  }) async {
+    final response = await http.post(
+      Uri.parse('$baseUrl/teachers/$id/invite'),
+      headers: _authHeaders(token),
+      body: jsonEncode({'email':email}),
+    ).timeout(const Duration(seconds:30));
+    return response.statusCode == 200 && _decodeBody(response)['submitted'] == true;
+  }
+
   static Future<Map<String, dynamic>> updateTeacher({
     required String token,
     required int teacherId,
@@ -1131,6 +1142,7 @@ class ApiService {
     required String stiEmail,
     required String stiBranch,
     required String expectedName,
+    required String expectedEmail,
     bool? isActive,
     List<Map<String, dynamic>>? assignments,
   }) async {
@@ -1144,6 +1156,7 @@ class ApiService {
         'department': department,
         'sti_email': stiEmail,
         'sti_branch': stiBranch,
+        'expected_email': expectedEmail,
         'expected_name': expectedName,
         'is_active': ?isActive,
         'assignments': ?assignments,
@@ -1269,7 +1282,7 @@ class ApiService {
     return subjects.map((e) => Map<String, dynamic>.from(e as Map)).toList();
   }
 
-  static Future<String> resetTeacherPassword({
+  static Future<void> resetTeacherPassword({
     required String token,
     required int teacherId,
   }) async {
@@ -1282,19 +1295,9 @@ class ApiService {
 
     if (response.statusCode != 200) {
       throw Exception(
-        data['message']?.toString() ?? 'Failed to reset password',
+        data['message']?.toString() ?? 'Failed to send the setup link',
       );
     }
-
-    final password = data['temporary_password']?.toString();
-
-    if (password == null || password.isEmpty) {
-      throw Exception(
-        'Password was reset, but no temporary password was returned.',
-      );
-    }
-
-    return password;
   }
 
   static Future<Map<String, dynamic>> setTeacherActive({

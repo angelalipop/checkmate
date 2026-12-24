@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:checkmate/theme/cm_theme.dart';
+import 'package:checkmate/widgets/cm_sidebar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -25,17 +26,12 @@ import 'teachers_admin_screen.dart';
 //
 // Module screens (Teachers, Classes, ...) are NOT modified. They are
 // simply wrapped by AdminShell when pushed.
-// =============================================================
-
 const double _kDesktop = 900;
 const double _kTablet = 600;
-const double _kSidebarWide = 256;
-const double _kSidebarRail = 80;
 
-/// Persists the sidebar collapse state across screens for the session.
+/// Persists the sidebar collapse state across admin screens.
 final ValueNotifier<bool> _sidebarCollapsed = ValueNotifier<bool>(false);
 
-/// The dashboard's route, so "Dashboard" in the sidebar can return to it
 /// without popping past it (which previously landed on the login screen).
 Route<dynamic>? _adminDashboardRoute;
 
@@ -298,18 +294,14 @@ class _AdminShellState extends State<AdminShell> {
                 ValueListenableBuilder<bool>(
                   valueListenable: _sidebarCollapsed,
                   builder: (context, collapsed, _) {
-                    return AnimatedContainer(
-                      duration: const Duration(milliseconds: 220),
-                      curve: Curves.easeOutCubic,
-                      width: collapsed ? _kSidebarRail : _kSidebarWide,
+                    return CmSidebarFrame(
+                      collapsed: collapsed,
                       child: _Sidebar(
                         current: widget.current,
                         onSelect: _select,
                         onLogout: widget.onLogout,
                         userName: _AdminIdentity.name ?? 'Administrator',
                         userEmail: _AdminIdentity.email,
-                        // When the page has its own header, the toggle lives there.
-                        collapsible: widget.desktopHeader == null,
                         collapsed: collapsed,
                         onToggle: () => _sidebarCollapsed.value = !collapsed,
                       ),
@@ -489,7 +481,6 @@ class _Sidebar extends StatelessWidget {
     required this.onLogout,
     required this.userName,
     this.userEmail,
-    this.collapsible = false,
     this.collapsed = false,
     this.onToggle,
     this.onClose,
@@ -500,7 +491,6 @@ class _Sidebar extends StatelessWidget {
   final VoidCallback onLogout;
   final String userName;
   final String? userEmail;
-  final bool collapsible;
   final bool collapsed;
   final VoidCallback? onToggle;
   final VoidCallback? onClose; // non-null => drawer mode
@@ -526,7 +516,12 @@ class _Sidebar extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _header(tk, showLabels),
+                CmSidebarHeader(
+                  portal: 'ADMIN PORTAL',
+                  collapsed: collapsed,
+                  drawer: onClose != null,
+                  onToggle: onClose ?? onToggle!,
+                ),
                 Divider(color: CmTheme.sidebarDivider, height: 24),
                 Expanded(
                   child: ListView(
@@ -625,98 +620,6 @@ class _Sidebar extends StatelessWidget {
     return Material(
       color: CmTheme.transparent,
       child: showLabels ? content : Tooltip(message: userName, child: content),
-    );
-  }
-
-  Widget _header(_Tk tk, bool showLabels) {
-    final toggle = collapsible
-        ? IconButton(
-            tooltip: collapsed ? 'Expand sidebar' : 'Collapse sidebar',
-            icon: Icon(Icons.menu, color: CmTheme.mutedOnNavy),
-            onPressed: onToggle,
-          )
-        : null;
-
-    final close = onClose != null
-        ? IconButton(
-            tooltip: 'Close navigation menu',
-            icon: Icon(Icons.close, color: CmTheme.mutedOnNavy),
-            onPressed: onClose,
-          )
-        : null;
-
-    if (!showLabels) {
-      // Icon-only rail: circular logo (+ toggle when this page has none).
-      return Column(
-        children: [
-          Image.asset(
-            'assets/logo_circle.png',
-            width: 52,
-            height: 52,
-            fit: BoxFit.contain,
-            errorBuilder: (context, error, stackTrace) =>
-                Icon(Icons.fact_check_rounded, color: CmTheme.navy, size: 32),
-          ),
-          if (toggle != null) ...[const SizedBox(height: 8), toggle],
-        ],
-      );
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: SizedBox(
-                height: 60,
-                child: Image.asset(
-                  'assets/dashboard_logo.png',
-                  fit: BoxFit.contain,
-                  alignment: Alignment.centerLeft,
-                  cacheWidth: 600,
-                  errorBuilder: (context, error, stackTrace) => Row(
-                    children: [
-                      Icon(Icons.fact_check_rounded, color: CmTheme.navy),
-                      const SizedBox(width: 8),
-                      const Flexible(
-                        child: Text(
-                          'CheckMate',
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: CmTheme.surfaceWhite,
-                            fontSize: 18,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            ?toggle,
-            ?close,
-          ],
-        ),
-        const SizedBox(height: 8),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-          decoration: BoxDecoration(
-            color: CmTheme.sidebarSelectionOverlay,
-            borderRadius: BorderRadius.circular(6),
-          ),
-          child: const Text(
-            'ADMIN PORTAL',
-            style: TextStyle(
-              color: CmTheme.surfaceWhite,
-              fontSize: 10,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.2,
-            ),
-          ),
-        ),
-      ],
     );
   }
 }
@@ -929,17 +832,6 @@ class _DesktopTopBar extends StatelessWidget {
       ),
       child: Row(
         children: [
-          ValueListenableBuilder<bool>(
-            valueListenable: _sidebarCollapsed,
-            builder: (context, collapsed, _) {
-              return IconButton(
-                tooltip: collapsed ? 'Expand sidebar' : 'Collapse sidebar',
-                icon: Icon(Icons.menu, color: tk.muted),
-                onPressed: () => _sidebarCollapsed.value = !collapsed,
-              );
-            },
-          ),
-          const SizedBox(width: 8),
           Expanded(
             child: Align(
               alignment: Alignment.centerLeft,

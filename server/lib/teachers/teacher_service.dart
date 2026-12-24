@@ -113,7 +113,7 @@ class TeacherService {
     for (final row in result) {
       if (row[1] == true) {
         throw TeacherException(
-          'The generated email $email is already in use.',
+          'The STI email $email is already in use.',
           statusCode: 409,
         );
       }
@@ -121,9 +121,11 @@ class TeacherService {
   }
 
   static void _validateSchoolDetails(String email, String branch) {
-    if (email.length > 254 || email.toLowerCase().endsWith('@sti.checkmate.com') ||
-        !RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email)) {
-      throw TeacherException('Enter a separate STI email address.');
+    if (email.split('@').first.length > 64 ||
+        !RegExp(
+          r'^[a-z]+([a-z-]*[a-z])?\.[a-z]+([a-z-]*[a-z])?@malolos\.sti\.edu\.ph$',
+        ).hasMatch(email.toLowerCase())) {
+      throw TeacherException('Enter a teacher address at malolos.sti.edu.ph.');
     }
     if (branch.isEmpty || branch.length > 120) {
       throw TeacherException('Enter an STI branch of up to 120 characters.');
@@ -471,7 +473,10 @@ class TeacherService {
       final constraint = e.constraintName ?? '';
 
       if (constraint == 'users_teacher_sti_email_014') {
-        return TeacherException('This STI email belongs to another teacher.', statusCode: 409);
+        return TeacherException(
+          'This STI email belongs to another teacher.',
+          statusCode: 409,
+        );
       }
 
       if (constraint.contains('classes')) {
@@ -569,7 +574,11 @@ class TeacherService {
                u.must_change_password, u.created_at,
                u.first_name, u.middle_name, u.last_name,
                u.teacher_id_no, u.department, u.sti_email, u.sti_branch,
-               u.registered_name_corrected_at IS NOT NULL
+               u.registered_name_corrected_at IS NOT NULL, u.is_test_account,
+               CASE WHEN u.bulk_status IN ('failed','verify address') THEN u.bulk_status
+                 WHEN u.bulk_until<=now() AND u.bulk_status IS NOT NULL THEN 'expired'
+                 WHEN u.bulk_status='sending' AND u.bulk_checked<now()-interval '1 minute'
+                   THEN 'unconfirmed' ELSE u.bulk_status END
         FROM users u
         WHERE u.role = 'teacher'
         ${id == null ? '' : 'AND u.id = @id'}
@@ -664,6 +673,8 @@ class TeacherService {
         'sti_email': row[12],
         'sti_branch': row[13],
         'name_corrected': row[14],
+        'is_test_account': row[15],
+        'invite_status': row[16],
       };
     }).toList();
   }
@@ -782,17 +793,11 @@ class TeacherService {
     required String department,
     required String stiEmail,
     required String stiBranch,
-    required String temporaryPassword,
     List<AssignmentInput> assignments = const [],
   }) async {
     _validateSchoolDetails(stiEmail.trim(), stiBranch.trim());
-    if (temporaryPassword.length < 8) {
-      throw TeacherException(
-        'Temporary password must be at least 8 characters.',
-      );
-    }
-
-    final passwordHash = Password.hash(temporaryPassword);
+    final login = stiEmail.trim().toLowerCase();
+    final passwordHash = Password.hash(generatePassword(length: 40));
 
     try {
       final id = await Database.pool.runTx((tx) async {
@@ -807,7 +812,7 @@ class TeacherService {
         await _assertUnique(
           tx,
           teacherIdNo: who.teacherIdNo,
-          email: who.email,
+          email: login,
         );
 
         // The institutional email is also the login username.
@@ -834,9 +839,9 @@ class TeacherService {
             'last_name': who.lastName,
             'teacher_id_no': who.teacherIdNo,
             'department': who.department,
-            'sti_email': stiEmail.trim(),
+            'sti_email': login,
             'sti_branch': stiBranch.trim(),
-            'email': who.email,
+            'email': login,
             'hash': passwordHash,
           },
         );
@@ -868,20 +873,25 @@ class TeacherService {
     required String stiEmail,
     required String stiBranch,
     required String expectedName,
+    required String expectedEmail,
     bool? isActive,
     List<AssignmentInput>? assignments,
   }) async {
-    _validateSchoolDetails(stiEmail.trim(), stiBranch.trim());
     try {
       await Database.pool.runTx((tx) async {
         await _requireTeacher(tx, id);
         final existing = await tx.execute(
-          Sql.named('SELECT teacher_id_no, name, email, username FROM users WHERE id = @id'),
+          Sql.named(
+            'SELECT teacher_id_no, name, email, username, is_test_account FROM users WHERE id = @id',
+          ),
           parameters: {'id': id},
         );
         // _requireTeacher holds a row lock until this transaction ends.
         if (existing.first[1].toString().trim() != expectedName.trim()) {
-          throw TeacherException('Name changed. Refresh Teachers and reopen Edit.', statusCode: 409);
+          throw TeacherException(
+            'Name changed. Refresh Teachers and reopen Edit.',
+            statusCode: 409,
+          );
         }
         final oldId = existing.first[0] as String?;
         final teacherIdNo = oldId == null || oldId.isEmpty
@@ -894,9 +904,27 @@ class TeacherService {
           lastName: lastName,
           department: department,
         );
-        final regenerate = teacherIdNo != oldId || who.fullName != existing.first[1];
-        final login = regenerate ? who.email : existing.first[2]! as String;
-        final username = regenerate ? login : existing.first[3]! as String;
+        final test = existing.first[4] == true;
+        final previous = existing.first[2]! as String;
+        if (test) {
+          if (stiBranch.trim().isEmpty ||
+              stiBranch.trim().length > 120 ||
+              (stiEmail.trim().isNotEmpty && stiEmail.trim() != previous)) {
+            throw TeacherException(
+              'Keep the test login unchanged and enter a valid branch.',
+            );
+          }
+        } else {
+          _validateSchoolDetails(stiEmail.trim(), stiBranch.trim());
+        }
+        final login = test ? previous : stiEmail.trim().toLowerCase();
+        final username = test ? existing.first[3]! as String : login;
+        if (previous.toLowerCase() != expectedEmail.trim().toLowerCase()) {
+          throw TeacherException(
+            'STI email changed. Refresh Teachers and reopen Edit.',
+            statusCode: 409,
+          );
+        }
         await _assertUnique(
           tx,
           teacherIdNo: who.teacherIdNo,
@@ -929,7 +957,7 @@ class TeacherService {
             'last_name': who.lastName,
             'teacher_id_no': who.teacherIdNo,
             'department': who.department,
-            'sti_email': stiEmail.trim(),
+            'sti_email': test ? null : login,
             'sti_branch': stiBranch.trim(),
             'email': login,
             'username': username,
@@ -968,32 +996,6 @@ class TeacherService {
     } on ServerException catch (e) {
       throw _mapDbError(e);
     }
-  }
-
-  // ---------------------------------------------------------------
-  // Reset password -> returns the new temporary password ONCE
-  // ---------------------------------------------------------------
-
-  static Future<String> resetPassword(int id) async {
-    final password = generatePassword();
-    final hash = Password.hash(password);
-
-    await Database.pool.runTx((tx) async {
-      await _requireTeacher(tx, id);
-
-      await tx.execute(
-        Sql.named('''
-          UPDATE users
-          SET password_hash = @hash,
-              must_change_password = TRUE,
-              updated_at = NOW()
-          WHERE id = @id
-        '''),
-        parameters: {'hash': hash, 'id': id},
-      );
-    });
-
-    return password;
   }
 
   // ---------------------------------------------------------------

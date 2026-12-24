@@ -1,5 +1,11 @@
 import 'dart:async';
-import 'dart:math';
+import 'dart:convert';
+
+import 'package:file_selector/file_selector.dart';
+import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform;
+import 'package:share_plus/share_plus.dart' show SharePlus, ShareParams;
+import '../services/teacher_import.dart';
+import '../services/teacher_excel.dart';
 
 import 'package:checkmate/theme/cm_theme.dart';
 import 'package:flutter/material.dart';
@@ -8,6 +14,8 @@ import 'package:flutter/services.dart';
 import '../services/academic_api_service.dart';
 import '../services/api_service.dart';
 import '../services/auth_storage.dart';
+
+part 'bulk_teachers.dart';
 
 // =============================================================
 // Teachers — built on the same patterns as students_screen
@@ -206,78 +214,12 @@ String _clean(Object e) => e.toString().replaceFirst('Exception: ', '');
 class _Identity {
   _Identity._();
 
-  static const emailDomain = 'sti.checkmate.com';
-
   // Latin letters (accents allowed), spaces, hyphens, apostrophes, periods.
   static const _letter = 'A-Za-zÀ-ÖØ-öø-ÿĀ-ſ';
   static final _nameChars = RegExp("^[$_letter][$_letter .'’-]*\$");
   static final _lettersOnly = RegExp('[^$_letter]');
   static final _teacherId = RegExp(r'^(?:CM-\d{4}-\d{4}|\d{3,20})$');
 
-  static const _fold = <String, String>{
-    'à': 'a',
-    'á': 'a',
-    'â': 'a',
-    'ã': 'a',
-    'ä': 'a',
-    'å': 'a',
-    'ā': 'a',
-    'ă': 'a',
-    'ą': 'a',
-    'æ': 'ae',
-    'ç': 'c',
-    'ć': 'c',
-    'č': 'c',
-    'ď': 'd',
-    'đ': 'd',
-    'è': 'e',
-    'é': 'e',
-    'ê': 'e',
-    'ë': 'e',
-    'ē': 'e',
-    'ę': 'e',
-    'ě': 'e',
-    'ì': 'i',
-    'í': 'i',
-    'î': 'i',
-    'ï': 'i',
-    'ī': 'i',
-    'ł': 'l',
-    'ñ': 'n',
-    'ń': 'n',
-    'ň': 'n',
-    'ò': 'o',
-    'ó': 'o',
-    'ô': 'o',
-    'õ': 'o',
-    'ö': 'o',
-    'ø': 'o',
-    'ō': 'o',
-    'œ': 'oe',
-    'ř': 'r',
-    'ś': 's',
-    'š': 's',
-    'ş': 's',
-    'ß': 'ss',
-    'ť': 't',
-    'ù': 'u',
-    'ú': 'u',
-    'û': 'u',
-    'ü': 'u',
-    'ū': 'u',
-    'ů': 'u',
-    'ý': 'y',
-    'ÿ': 'y',
-    'ź': 'z',
-    'ż': 'z',
-    'ž': 'z',
-  };
-
-  // ------------------------------------------------------------------
-  // Name helpers
-  // ------------------------------------------------------------------
-
-  /// Trims and collapses repeated whitespace.
   static String collapse(String raw) =>
       raw.trim().replaceAll(RegExp(r'\s+'), ' ');
 
@@ -352,52 +294,6 @@ class _Identity {
   }
 
   // ------------------------------------------------------------------
-  // Email
-  // ------------------------------------------------------------------
-
-  /// Lowercase a-z / 0-9 only; accents are folded (ñ -> n); everything
-  /// else (spaces, hyphens, apostrophes, periods) is dropped.
-  static String slug(String input) {
-    final out = StringBuffer();
-
-    for (final rune in input.toLowerCase().runes) {
-      final ch = String.fromCharCode(rune);
-      final code = rune;
-
-      final isLower = code >= 0x61 && code <= 0x7A;
-      final isDigit = code >= 0x30 && code <= 0x39;
-
-      if (isLower || isDigit) {
-        out.write(ch);
-      } else {
-        final folded = _fold[ch];
-        if (folded != null) out.write(folded);
-      }
-    }
-
-    return out.toString();
-  }
-
-  /// surname.numericid@sti.checkmate.com
-  /// The first and middle names are not included in the email.
-  /// Returns null if a usable email cannot be generated.
-  static String? buildEmail({
-    required String firstName,
-    required String middleName,
-    required String lastName,
-    required String teacherIdNo,
-  }) {
-    final surname = slug(lastName);
-    final rawId = teacherIdNo.trim();
-
-    final numericId = rawId.startsWith('CM-')
-        ? rawId.substring(3).replaceAll('-', '')
-        : rawId;
-
-    if (surname.isEmpty || numericId.isEmpty) return null;
-
-    return '$surname.$numericId@$emailDomain';
-  }
 }
 
 // ---------- Shared form styling (same look as the Students dialogs) ----------
@@ -522,8 +418,15 @@ class _TeachersScreenState extends State<TeachersScreen> {
   int _revision = 0;
 
   Future<void> _refreshDirectory() async {
-    if (!mounted || _loading || _refreshing || _busy.isNotEmpty ||
-        ModalRoute.of(context)?.isCurrent == false || !TickerMode.of(context)) return;
+    if (!mounted ||
+        _loading ||
+        _refreshing ||
+        _busy.isNotEmpty ||
+        ModalRoute.of(context)?.isCurrent == false ||
+        !TickerMode.valuesOf(context).enabled) {
+      return;
+    }
+
     _refreshing = true;
     final revision = _revision;
     try {
@@ -536,7 +439,6 @@ class _TeachersScreenState extends State<TeachersScreen> {
       _refreshing = false;
     }
   }
-
 
   final _searchController = TextEditingController();
   String _query = '';
@@ -551,7 +453,10 @@ class _TeachersScreenState extends State<TeachersScreen> {
   void initState() {
     super.initState();
     _load();
-    _refreshTimer = Timer.periodic(const Duration(seconds: 15), (_) => _refreshDirectory());
+    _refreshTimer = Timer.periodic(
+      const Duration(seconds: 15),
+      (_) => _refreshDirectory(),
+    );
   }
 
   @override
@@ -643,8 +548,52 @@ class _TeachersScreenState extends State<TeachersScreen> {
   // ADD
   // =========================
 
+  Future<void> _chooseTeacher() async {
+    final bulk=await showModalBottomSheet<bool>(
+      context:context,showDragHandle:true,useSafeArea:true,
+      constraints:const BoxConstraints(maxWidth:600),
+      backgroundColor:CmTheme.cardSurface(context),
+      builder:(c)=>SingleChildScrollView(child:SafeArea(child:Padding(
+        padding:const EdgeInsets.fromLTRB(18,0,18,22),
+        child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Text('Add Teacher',style:Theme.of(c).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.bold)),
+          const SizedBox(height:12),
+          ListTile(leading:const Icon(Icons.person_add_alt_1_outlined),
+            title:const Text('Add one teacher'),subtitle:const Text('Enter details and assign sections individually.'),
+            onTap:()=>Navigator.pop(c,false)),
+          ListTile(leading:const Icon(Icons.group_add_outlined),
+            title:const Text('Bulk create teachers'),subtitle:const Text('Upload an Excel workbook or CSV and review teacher accounts.'),
+            onTap:()=>Navigator.pop(c,true)),
+        ]),
+      ))),
+    );
+    if(!mounted||bulk==null)return;
+    if(!bulk){await _showAddDialog();return;}
+    if(_departments.isEmpty){_snack('Load departments before importing.',error:true);return;}
+    await showDialog<void>(context:context,barrierDismissible:false,builder:(_)=>_BulkTeachers(
+      departments:_departments.toSet().toList(),
+      existing:()=>_teachers,
+      create:(row)async{
+        final token=await _token();
+        return ApiService.createTeacher(token:token,bulkInvite:true,
+          firstName:_Identity.normalizeName(row.first),lastName:_Identity.normalizeName(row.last),
+          department:row.department,stiEmail:row.login,stiBranch:teacherBranch)
+          .timeout(const Duration(seconds:40));
+      },
+      refresh:()async{if(mounted)await _load(silent:true);},
+      assign:_showAssignDialog,correct:_correctInvite,
+    ));
+    if(mounted)await _load(silent:true);
+  }
+
+  Future<void> _correctInvite(Map<String,dynamic> teacher)async{
+    final id=_tId(teacher);
+    if(id==null||_busy.contains(id)||teacher['is_test_account']==true)return;
+    await _showEditDialog(teacher,resend:true);
+  }
+
   Future<void> _showAddDialog() async {
-    _Credentials? creds;
+    bool sent = false;
 
     final ok = await showDialog<bool>(
       context: context,
@@ -664,33 +613,27 @@ class _TeachersScreenState extends State<TeachersScreen> {
             department: input.department,
             stiEmail: input.stiEmail,
             stiBranch: input.branch,
-            temporaryPassword: input.password!,
             assignments: _assignmentPayload(input.assignments),
           );
 
-          creds = _Credentials(
-            name: _tName(created),
-            username: _tEmail(created).isEmpty ? input.email : _tEmail(created),
-            password: input.password!,
-          );
+          sent = created['link_sent'] == true;
         },
       ),
     );
-
-    if (ok != true || creds == null) return;
-
+    if (ok != true || !mounted) return;
     await _load(silent: true);
     if (!mounted) return;
-
-    await _showCredentials(creds!, title: 'Teacher account created');
-
+    _snack(
+      sent ? 'Teacher created. Activation email submitted.' : 'Teacher created. Check email settings and use Send setup link to retry.',
+      error: !sent,
+    );
   }
 
   // =========================
   // EDIT
   // =========================
 
-  Future<void> _showEditDialog(Map<String, dynamic> teacher) async {
+  Future<void> _showEditDialog(Map<String, dynamic> teacher, {bool resend=false}) async {
     final id = _tId(teacher);
     if (id == null || _busy.contains(id)) return;
 
@@ -710,8 +653,7 @@ class _TeachersScreenState extends State<TeachersScreen> {
           final token = await _token();
 
           // Profile, status and assignments are saved in ONE server
-          // transaction, so a conflict saves nothing. The server regenerates
-          // the institutional email when a name part changed.
+          // transaction, so a conflict saves nothing.
           final updated = await ApiService.updateTeacher(
             token: token,
             teacherId: id,
@@ -721,6 +663,7 @@ class _TeachersScreenState extends State<TeachersScreen> {
             department: input.department,
             stiEmail: input.stiEmail,
             stiBranch: input.branch,
+            expectedEmail: oldEmail,
             expectedName: _tRawName(teacher),
             isActive: input.isActive != _tActive(teacher)
                 ? input.isActive
@@ -740,6 +683,19 @@ class _TeachersScreenState extends State<TeachersScreen> {
     await _load(silent: true);
     if (!mounted) return;
 
+    if(resend && newEmail!=null && newEmail!.isNotEmpty){
+      final approved=await _confirm(title:'Send a new temporary password?',
+        message:'Verify $newEmail against the faculty roster. This invalidates the previous invitation.',
+        confirmLabel:'Send invitation');
+      if(!mounted||approved!=true)return;
+      try{
+        final sent=await ApiService.resendTeacherInvite(token:await _token(),id:id,email:newEmail!);
+        if(!mounted)return;
+        _snack(sent?'Invitation submitted.':'Could not submit. Check mail settings and account status, then wait a minute before retrying.',error:!sent);
+      }catch(_){if(mounted)_snack('Submission unconfirmed. Refresh the teacher list.',error:true);}
+      if(mounted)await _load(silent:true);
+      return;
+    }
     final changed =
         newEmail != null &&
         newEmail!.isNotEmpty &&
@@ -747,7 +703,7 @@ class _TeachersScreenState extends State<TeachersScreen> {
 
     _snack(
       changed
-          ? 'Teacher updated. Login email is now $newEmail.'
+          ? 'Login changed to $newEmail. Verify the address before sending a setup link.'
           : 'Teacher updated.',
     );
   }
@@ -795,11 +751,11 @@ class _TeachersScreenState extends State<TeachersScreen> {
     if (id == null || _busy.contains(id)) return;
 
     final confirmed = await _confirm(
-      title: 'Reset password?',
+      title: 'Send setup link?',
       message:
-          'A new temporary password will replace ${_tName(teacher)}\'s '
-          'current password. They must change it the next time they sign in.',
-      confirmLabel: 'Reset Password',
+          'Send a single-use password setup link to ${_tEmail(teacher)}? '
+          'The link expires in 30 minutes.',
+      confirmLabel: 'Send link',
     );
     if (confirmed != true) return;
 
@@ -807,26 +763,13 @@ class _TeachersScreenState extends State<TeachersScreen> {
 
     try {
       final token = await _token();
-      final password = await ApiService.resetTeacherPassword(
-        token: token,
-        teacherId: id,
-      );
+      await ApiService.resetTeacherPassword(token: token, teacherId: id);
 
       if (!mounted) return;
 
       setState(() => _busy.remove(id));
 
-      await _showCredentials(
-        _Credentials(
-          name: _tName(teacher),
-          username: _tEmail(teacher).isEmpty
-              ? _tUsername(teacher)
-              : _tEmail(teacher),
-          password: password,
-        ),
-        title: 'Password reset',
-      );
-
+      _snack('Setup email submitted to the mail provider.');
       await _load(silent: true);
     } catch (e) {
       if (!mounted) return;
@@ -964,14 +907,6 @@ class _TeachersScreenState extends State<TeachersScreen> {
     );
   }
 
-  Future<void> _showCredentials(_Credentials creds, {required String title}) {
-    return showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => _CredentialsDialog(creds: creds, title: title),
-    );
-  }
-
   void _onAction(String action, Map<String, dynamic> teacher) {
     switch (action) {
       case 'edit':
@@ -997,7 +932,7 @@ class _TeachersScreenState extends State<TeachersScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Teachers')),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: _showAddDialog,
+        onPressed: _chooseTeacher,
         backgroundColor: CmTheme.navy,
         foregroundColor: CmTheme.surfaceWhite,
         icon: const Icon(Icons.person_add_alt_1_outlined),
@@ -1124,12 +1059,6 @@ class _TeachersScreenState extends State<TeachersScreen> {
                       'Add a teacher account to get started.',
                       textAlign: TextAlign.center,
                     ),
-                    const SizedBox(height: 20),
-                    FilledButton.icon(
-                      onPressed: _showAddDialog,
-                      icon: const Icon(Icons.add),
-                      label: const Text('Add Teacher'),
-                    ),
                   ],
                 ],
               ),
@@ -1164,6 +1093,7 @@ class _TeachersScreenState extends State<TeachersScreen> {
   Widget _teacherCard(Map<String, dynamic> teacher) {
     final id = _tId(teacher);
     final busy = id != null && _busy.contains(id);
+    final invite=teacher['invite_status']?.toString();
     final active = _tActive(teacher);
     final name = _tName(teacher);
     final email = _tEmail(teacher);
@@ -1173,10 +1103,14 @@ class _TeachersScreenState extends State<TeachersScreen> {
     final department = _tDepartment(teacher);
     final branch = (teacher['sti_branch'] ?? '').toString();
     final sti = (teacher['sti_email'] ?? '').toString();
-    final incomplete = teacherNo.isEmpty || department.isEmpty || branch.isEmpty || sti.isEmpty;
+    final test = teacher['is_test_account'] == true;
+    final incomplete =
+        teacherNo.isEmpty ||
+        department.isEmpty ||
+        branch.isEmpty ||
+        (!test && sti.isEmpty);
 
     final meta = [
-      if (teacherNo.isNotEmpty) 'ID $teacherNo',
       if (department.isNotEmpty) department,
       if (branch.isNotEmpty) branch,
     ].join('  •  ');
@@ -1233,7 +1167,9 @@ class _TeachersScreenState extends State<TeachersScreen> {
                                 ),
                               )
                             : _chip('Disabled'),
-                        if (teacher['name_corrected'] == true) _chip('Name corrected'),
+                        if (test) _chip('Test account'),
+                        if (teacher['name_corrected'] == true)
+                          _chip('Name corrected'),
                         if (incomplete)
                           _chip(
                             'Profile incomplete',
@@ -1252,7 +1188,6 @@ class _TeachersScreenState extends State<TeachersScreen> {
                           style: TextStyle(color: CmTheme.activeMuted),
                         ),
                       ),
-                    if (sti.isNotEmpty) Text(sti, style: TextStyle(color: CmTheme.activeMuted)),
                     if (meta.isNotEmpty)
                       Padding(
                         padding: const EdgeInsets.only(top: 2),
@@ -1265,6 +1200,13 @@ class _TeachersScreenState extends State<TeachersScreen> {
                         ),
                       ),
                     const SizedBox(height: 8),
+                    if(active && !test && invite!=null) Wrap(
+                      crossAxisAlignment:WrapCrossAlignment.center,spacing:8,children:[
+                        _chip(_inviteLabel(invite),background:(_attention(invite)?CmTheme.amberWarning:CmTheme.activeMuted).withValues(alpha:0.15)),
+                        if(_attention(invite))TextButton.icon(
+                          icon:const Icon(Icons.mark_email_unread_outlined),label:const Text('Correct & resend'),
+                          onPressed:busy?null:()=>_correctInvite(teacher)),
+                      ]),
                     if (assignments.isEmpty)
                       Text(
                         'No assignments yet',
@@ -1327,7 +1269,8 @@ class _TeachersScreenState extends State<TeachersScreen> {
                       Icons.class_outlined,
                       'Assign Sections',
                     ),
-                    _menuItem('reset', Icons.lock_reset, 'Reset Password'),
+                    if (!test)
+                      _menuItem('reset', Icons.lock_reset, 'Send setup link'),
                     _menuItem(
                       'toggle',
                       active
@@ -1379,24 +1322,20 @@ class _TeacherInput {
     required this.firstName,
     required this.middleName,
     required this.lastName,
-    required this.email,
     required this.stiEmail,
     required this.branch,
     required this.department,
     required this.assignments,
     required this.isActive,
-    this.password,
   });
 
   final String firstName;
   final String middleName;
   final String lastName;
-  final String email; // generated; shown to the admin, regenerated server-side
   final String stiEmail, branch;
   final String department;
   final List<_SubjectAssignment> assignments;
   final bool isActive;
-  final String? password; // only set when creating
 }
 
 class _TeacherFormDialog extends StatefulWidget {
@@ -1425,7 +1364,6 @@ class _TeacherFormDialogState extends State<_TeacherFormDialog> {
   final _first = TextEditingController();
   final _middle = TextEditingController();
   final _last = TextEditingController();
-  final _password = TextEditingController();
 
   final _editorKey = GlobalKey<_AssignmentEditorState>();
 
@@ -1435,6 +1373,7 @@ class _TeacherFormDialogState extends State<_TeacherFormDialog> {
   String? _error;
 
   bool get _isEdit => widget.teacher != null;
+  bool get _testLogin => widget.teacher?['is_test_account'] == true;
   int? get _editId => widget.teacher == null ? null : _tId(widget.teacher!);
 
   /// An account created before Teacher IDs / split names existed.
@@ -1449,7 +1388,7 @@ class _TeacherFormDialogState extends State<_TeacherFormDialog> {
 
     final t = widget.teacher;
     if (t != null) {
-      _sti.text = (t['sti_email'] ?? '').toString();
+      _sti.text = _testLogin ? _tEmail(t) : (t['sti_email'] ?? '').toString();
       _branch.text = (t['sti_branch'] ?? '').toString();
       _teacherNo.text = _tTeacherId(t);
       _first.text = _tFirst(t);
@@ -1470,7 +1409,6 @@ class _TeacherFormDialogState extends State<_TeacherFormDialog> {
     _first.dispose();
     _middle.dispose();
     _last.dispose();
-    _password.dispose();
     super.dispose();
   }
 
@@ -1504,77 +1442,6 @@ class _TeacherFormDialogState extends State<_TeacherFormDialog> {
 
   String? _lastError(String raw) =>
       _Identity.nameError(raw, label: 'Last name', isRequired: true);
-
-  String? _passwordError(String raw) {
-    if (_isEdit) return null;
-    if (raw.isEmpty) return 'Temporary password is required.';
-    if (raw.length < 8) return 'Use at least 8 characters.';
-    return null;
-  }
-
-  String? _generatedEmail() {
-    if (!_isEdit || _teacherNo.text.trim().isEmpty) return null;
-    if (_teacherNoError(_teacherNo.text) != null ||
-        _firstError(_first.text) != null ||
-        _middleError(_middle.text) != null ||
-        _lastError(_last.text) != null) {
-      return null;
-    }
-
-    final t = widget.teacher;
-    if (t != null && _first.text.trim() == _tFirst(t) &&
-        _middle.text.trim() == _tMiddle(t) && _last.text.trim() == _tLast(t)) {
-      return _tEmail(t);
-    }
-    final email = _Identity.buildEmail(
-      firstName: _Identity.normalizeName(_first.text),
-      middleName: _Identity.normalizeName(_middle.text),
-      lastName: _Identity.normalizeName(_last.text),
-      teacherIdNo: _teacherNo.text,
-    );
-
-    if (email == null || email.split('@').first.length > 64) return null;
-
-    return email;
-  }
-
-  String? _emailError(String? email) {
-    if (email == null) return null;
-
-    final taken = widget.teachers.any(
-      (t) =>
-          _tId(t) != _editId &&
-          (_tEmail(t).toLowerCase() == email ||
-              _tUsername(t).toLowerCase() == email),
-    );
-
-    return taken
-        ? 'The generated email is already used by another account.'
-        : null;
-  }
-
-  // ---------- helpers ----------
-
-  static String _generatePassword() {
-    const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
-    const lower = 'abcdefghijkmnopqrstuvwxyz';
-    const digits = '23456789';
-    const symbols = '!@#\$%&*?';
-    final all = upper + lower + digits + symbols;
-    final rnd = Random.secure();
-
-    String pick(String s) => s[rnd.nextInt(s.length)];
-
-    final chars = [
-      pick(upper),
-      pick(lower),
-      pick(digits),
-      pick(symbols),
-      for (var i = 0; i < 8; i++) pick(all),
-    ]..shuffle(rnd);
-
-    return chars.join();
-  }
 
   /// Name fields tidy themselves (capitalisation, spaces) when you leave them.
   Widget _nameField(TextEditingController controller, String? error) {
@@ -1618,13 +1485,11 @@ class _TeacherFormDialogState extends State<_TeacherFormDialog> {
           firstName: _Identity.normalizeName(_first.text),
           middleName: _Identity.normalizeName(_middle.text),
           lastName: _Identity.normalizeName(_last.text),
-          email: _isEdit ? (_generatedEmail() ?? '') : '',
           stiEmail: _sti.text.trim(),
           branch: _branch.text.trim(),
           department: _department!,
           assignments: editor?.assignments ?? const [],
           isActive: _active,
-          password: _isEdit ? null : _password.text,
         ),
       );
 
@@ -1645,31 +1510,23 @@ class _TeacherFormDialogState extends State<_TeacherFormDialog> {
     final firstError = _firstError(_first.text);
     final middleError = _middleError(_middle.text);
     final lastError = _lastError(_last.text);
-    final passwordError = _passwordError(_password.text);
-
-    final email = _generatedEmail();
-    final emailError = _emailError(email);
-
-
-    final oldEmail = _isEdit ? _tEmail(widget.teacher!).toLowerCase() : '';
-    final emailWillChange =
-        _isEdit && email != null && oldEmail.isNotEmpty && email != oldEmail;
-
-    final sti = _sti.text.trim();
-    final validSti = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(sti) &&
-        !sti.toLowerCase().endsWith('@sti.checkmate.com') &&
-        sti.toLowerCase() != email?.toLowerCase();
+    final sti = _sti.text.trim().toLowerCase();
+    final validSti =
+        sti.split('@').first.length <= 64 &&
+        RegExp(
+          r'^[a-z]+([a-z-]*[a-z])?\.[a-z]+([a-z-]*[a-z])?@malolos\.sti\.edu\.ph$',
+        ).hasMatch(sti);
+    final duplicate = widget.teachers.any(
+      (t) => _tId(t) != _editId && _tEmail(t).toLowerCase() == sti,
+    );
     final valid =
-        validSti && _branch.text.trim().isNotEmpty &&
+        (_testLogin || (validSti && !duplicate)) &&
+        _branch.text.trim().isNotEmpty &&
+        _teacherNoError(_teacherNo.text) == null &&
         firstError == null &&
         middleError == null &&
         lastError == null &&
-        (_isEdit
-            ? (_teacherNo.text.trim().isEmpty ||
-                  (email != null && emailError == null))
-            : true) &&
-        _department != null &&
-        passwordError == null;
+        _department != null;
 
     return _dialogShell(
       child: Column(
@@ -1691,8 +1548,7 @@ class _TeacherFormDialogState extends State<_TeacherFormDialog> {
               child: Text(
                 'This account (${_tName(widget.teacher!)}) was created before '
                 'Teacher IDs and separate name fields existed. Enter the '
-                'details below to complete the profile. Saving will change '
-                'the login email to the generated institutional address.',
+                'details below to complete the profile.',
                 style: TextStyle(
                   fontSize: 12.5,
                   color: CmTheme.primaryInk(context),
@@ -1701,100 +1557,43 @@ class _TeacherFormDialogState extends State<_TeacherFormDialog> {
             ),
           ],
           const SizedBox(height: 12),
-          _labeled(
-            'Teacher ID No. (automatic)',
-            InputDecorator(
-              decoration: _fieldDecoration(),
-              child: Text(
-                _isEdit
-                    ? (_teacherNo.text.isEmpty
-                          ? 'Assigned when profile is saved'
-                          : _teacherNo.text)
-                    : 'Generated when the account is created',
-                style: TextStyle(color: CmTheme.mutedInk(context)),
-              ),
-            ),
-          ),
-          const SizedBox(height: 14),
           _labeled('First Name', _nameField(_first, firstError)),
           const SizedBox(height: 14),
-          _labeled('Middle Name (optional)', _nameField(_middle, middleError)),
-          const SizedBox(height: 14),
+          if (_isEdit && _tMiddle(widget.teacher!).isNotEmpty) ...[
+            _labeled('Middle Name (optional)', _nameField(_middle, middleError)),
+            const SizedBox(height:14),
+          ],
           _labeled('Last Name', _nameField(_last, lastError)),
           const SizedBox(height: 14),
           _labeled(
-            'STI Email',
-            TextField(controller: _sti, enabled: !_saving, maxLength: 254,
+            _testLogin ? 'Test account login' : 'STI Email (teacher login)',
+            TextField(
+              controller: _sti,
+              readOnly: _testLogin,
+              enabled: !_saving,
+              maxLength: 254,
               keyboardType: TextInputType.emailAddress,
               onChanged: (_) => setState(() {}),
-              decoration: _fieldDecoration(errorText: sti.isEmpty || validSti ? null :
-                'Enter a separate STI email address.').copyWith(counterText: '')),
+              decoration: _fieldDecoration(
+                errorText: _testLogin || sti.isEmpty
+                    ? null
+                    : !validSti
+                    ? 'Use the teacher address at malolos.sti.edu.ph.'
+                    : duplicate
+                    ? 'STI email already assigned.'
+                    : null,
+              ).copyWith(counterText: ''),
+            ),
           ),
           const SizedBox(height: 14),
-          _labeled('STI Branch',
-            TextField(controller: _branch, enabled: !_saving, maxLength: 120,
-              onChanged: (_) => setState(() {}),
-              decoration: _fieldDecoration().copyWith(counterText: ''))),
-          const SizedBox(height: 14),
           _labeled(
-            'CheckMate Email (generated)',
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 14,
-                  ),
-                  decoration: BoxDecoration(
-                    color: CmTheme.pageBackground(context),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: emailError == null
-                          ? CmTheme.hairline(context)
-                          : CmTheme.redDanger,
-                    ),
-                  ),
-                  child: SelectableText(
-                    email ??
-                        (_isEdit
-                            ? 'Complete the teacher profile to generate email'
-                            : 'Generated automatically when the account is created'),
-                    style: TextStyle(
-                      color: email == null
-                          ? CmTheme.mutedInk(context)
-                          : CmTheme.primaryInk(context),
-                      fontWeight: email == null
-                          ? FontWeight.w400
-                          : FontWeight.w600,
-                    ),
-                  ),
-                ),
-                if (emailError != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 6, left: 4),
-                    child: Text(
-                      emailError,
-                      style: const TextStyle(
-                        color: CmTheme.redDanger,
-                        fontSize: 12,
-                      ),
-                    ),
-                  )
-                else if (emailWillChange)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 6, left: 4),
-                    child: Text(
-                      'The login email will change from '
-                      '${_tEmail(widget.teacher!)}. Tell the teacher.',
-                      style: TextStyle(
-                        color: CmTheme.primaryInk(context),
-                        fontSize: 12,
-                      ),
-                    ),
-                  ),
-              ],
+            'STI Branch',
+            TextField(
+              controller: _branch,
+              enabled: !_saving,
+              maxLength: 120,
+              onChanged: (_) => setState(() {}),
+              decoration: _fieldDecoration().copyWith(counterText: ''),
             ),
           ),
           const SizedBox(height: 14),
@@ -1832,45 +1631,10 @@ class _TeacherFormDialogState extends State<_TeacherFormDialog> {
           ),
           if (!_isEdit) ...[
             const SizedBox(height: 14),
-            _labeled(
-              'Temporary Password',
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _password,
-                      enabled: !_saving,
-                      onChanged: (_) => setState(() {}),
-                      decoration: _fieldDecoration(
-                        errorText: _password.text.trim().isEmpty
-                            ? null
-                            : passwordError,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  SizedBox(
-                    height: 48,
-                    child: OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: CmTheme.primaryInk(context),
-                        side: BorderSide(color: CmTheme.hairline(context)),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                      onPressed: _saving
-                          ? null
-                          : () => setState(
-                              () => _password.text = _generatePassword(),
-                            ),
-                      icon: const Icon(Icons.autorenew, size: 18),
-                      label: const Text('Generate'),
-                    ),
-                  ),
-                ],
-              ),
+            Text(
+              'Verify this address against the faculty roster. CheckMate will send a '
+              'single-use activation link to this STI inbox.',
+              style: TextStyle(color: CmTheme.mutedInk(context)),
             ),
           ],
           if (_isEdit) ...[
@@ -2971,144 +2735,6 @@ class _AssignSectionsDialogState extends State<_AssignSectionsDialog> {
                           'Save',
                           style: TextStyle(fontWeight: FontWeight.w700),
                         ),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// =============================================================
-// ONE-TIME CREDENTIALS
-// =============================================================
-
-class _Credentials {
-  const _Credentials({
-    required this.name,
-    required this.username,
-    required this.password,
-  });
-
-  final String name;
-  final String username;
-  final String password;
-}
-
-class _CredentialsDialog extends StatefulWidget {
-  const _CredentialsDialog({required this.creds, required this.title});
-
-  final _Credentials creds;
-  final String title;
-
-  @override
-  State<_CredentialsDialog> createState() => _CredentialsDialogState();
-}
-
-class _CredentialsDialogState extends State<_CredentialsDialog> {
-  bool _copied = false;
-
-  Future<void> _copy() async {
-    final c = widget.creds;
-    await Clipboard.setData(
-      ClipboardData(
-        text: 'Login: ${c.username}\nTemporary password: ${c.password}',
-      ),
-    );
-    if (!mounted) return;
-    setState(() => _copied = true);
-  }
-
-  Widget _row(String label, String value) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: TextStyle(fontSize: 12, color: CmTheme.activeMuted),
-          ),
-          const SizedBox(height: 4),
-          SelectableText(
-            value,
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
-              color: CmTheme.activeInk,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    Theme.of(context); // Refresh context-free styles on theme changes.
-    final c = widget.creds;
-
-    return _dialogShell(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            widget.title,
-            style: TextStyle(
-              fontSize: 19,
-              fontWeight: FontWeight.w700,
-              color: CmTheme.primaryInk(context),
-            ),
-          ),
-          const SizedBox(height: 16),
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: CmTheme.pageBackground(context),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: CmTheme.hairline(context)),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _row('Teacher', c.name),
-                _row('Login (email)', c.username.isEmpty ? '—' : c.username),
-                _row('Temporary password', c.password),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-          Text(
-            'Copy this now. The password will not be shown again, and the '
-            'teacher must change it on first sign-in.',
-            style: TextStyle(fontSize: 13, color: CmTheme.mutedInk(context)),
-          ),
-          const SizedBox(height: 20),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  style: _secondaryButtonStyle,
-                  onPressed: _copy,
-                  icon: Icon(
-                    _copied ? Icons.check : Icons.copy_outlined,
-                    size: 18,
-                  ),
-                  label: Text(_copied ? 'Copied' : 'Copy'),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: FilledButton(
-                  style: _primaryButtonStyle,
-                  onPressed: () => Navigator.pop(context),
-                  child: const Text(
-                    'Done',
-                    style: TextStyle(fontWeight: FontWeight.w700),
-                  ),
                 ),
               ),
             ],

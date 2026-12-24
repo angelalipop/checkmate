@@ -26,16 +26,19 @@ class AuthService {
         SELECT id, name, email, password_hash, role,
                username, is_active, must_change_password
         FROM users
-        WHERE LOWER(email) = LOWER(@identifier)
-           OR LOWER(username) = LOWER(@identifier)
-        LIMIT 1
+        WHERE (role = 'teacher' AND is_active AND lower(email) = lower(@identifier)
+               AND (is_test_account OR email=sti_email)
+               AND (bulk_until IS NULL OR bulk_until>now()))
+           OR (role <> 'teacher' AND
+               (lower(email) = lower(@identifier) OR lower(username) = lower(@identifier)))
+        LIMIT 2
       '''),
       parameters: {
         'identifier': identifier.trim(),
       },
     );
 
-    if (result.isEmpty) {
+    if (result.length != 1) {
       return null;
     }
 
@@ -78,7 +81,7 @@ class AuthService {
       parameters: {'id': userId},
     );
 
-    if (result.isEmpty) {
+    if (result.length != 1) {
       throw AuthException('Account not found.', statusCode: 404);
     }
 
@@ -95,6 +98,7 @@ class AuthService {
             must_change_password = FALSE,
             updated_at = NOW()
         WHERE id = @id AND is_active AND password_hash = @previous
+          AND (bulk_until IS NULL OR bulk_until>now())
         RETURNING id
       '''),
       parameters: {
