@@ -1870,9 +1870,13 @@ class _AssignmentEditorState extends State<_AssignmentEditor> {
     return null;
   }
 
-  String _termLabel(int? term) => term == 1
-      ? '1st Sem'
-      : (term == 2 ? '2nd Sem' : (term == null ? '' : 'Term $term'));
+  String _termLabel(int? term) {
+    if (term == null) return '';
+    if (_programIsShs && term >= 1 && term <= 3) {
+      return const ['1st Term', '2nd Term', '3rd Term'][term - 1];
+    }
+    return term == 1 ? '1st Sem' : (term == 2 ? '2nd Sem' : 'Term $term');
+  }
 
   /// Draft key of the chosen subject: its subjects row when it has one (so it
   /// merges with what the teacher already teaches), else the academic id.

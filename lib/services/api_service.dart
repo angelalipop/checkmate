@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'school_period.dart';
+
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
@@ -1122,14 +1124,19 @@ class ApiService {
   }
 
   static Future<bool> resendTeacherInvite({
-    required String token, required int id, required String email,
+    required String token,
+    required int id,
+    required String email,
   }) async {
-    final response = await http.post(
-      Uri.parse('$baseUrl/teachers/$id/invite'),
-      headers: _authHeaders(token),
-      body: jsonEncode({'email':email}),
-    ).timeout(const Duration(seconds:30));
-    return response.statusCode == 200 && _decodeBody(response)['submitted'] == true;
+    final response = await http
+        .post(
+          Uri.parse('$baseUrl/teachers/$id/invite'),
+          headers: _authHeaders(token),
+          body: jsonEncode({'email': email}),
+        )
+        .timeout(const Duration(seconds: 30));
+    return response.statusCode == 200 &&
+        _decodeBody(response)['submitted'] == true;
   }
 
   static Future<Map<String, dynamic>> updateTeacher({
@@ -1232,12 +1239,14 @@ class ApiService {
     int? term,
     String? schoolYear,
   }) async {
+    schoolYear ??= SchoolPeriod.year;
+    term ??= SchoolPeriod.term;
     final response = await http.get(
       Uri.parse(
         '$baseUrl/teaching-options'
         '?academic_subject_id=$academicSubjectId&program_id=$programId'
         '${yearLevel != null ? '&year_level=$yearLevel' : ''}'
-        '${term != null ? '&term=$term' : ''}'
+        '&term=$term'
         '${schoolYear != null ? '&school_year=${Uri.encodeQueryComponent(schoolYear)}' : ''}',
       ),
       headers: _authHeaders(token),
@@ -1263,7 +1272,14 @@ class ApiService {
     int programId,
   ) async {
     final response = await http.get(
-      Uri.parse('$baseUrl/teaching-options/subjects?program_id=$programId'),
+      Uri.parse('$baseUrl/teaching-options/subjects').replace(
+        queryParameters: {
+          'program_id': '$programId',
+          if (SchoolPeriod.year != null) 'school_year': SchoolPeriod.year!,
+          'semester': '${SchoolPeriod.forProgram(false)}',
+          'shs_term': '${SchoolPeriod.forProgram(true)}',
+        },
+      ),
       headers: _authHeaders(token),
     );
 

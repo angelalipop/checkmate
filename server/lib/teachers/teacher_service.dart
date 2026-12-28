@@ -5,6 +5,7 @@ import 'package:server/auth/password.dart';
 import 'package:server/database.dart';
 import 'package:server/teachers/teacher_exception.dart';
 import 'package:server/teachers/teacher_identity.dart';
+import 'package:server/teachers/subject_link.dart';
 
 export 'package:server/teachers/teacher_exception.dart';
 
@@ -146,79 +147,6 @@ class TeacherService {
     }
   }
 
-  /// The subjects row (what classes point at) for an Academic Management
-  /// subject. An existing row is reused (already linked, else the same code,
-  /// else the same name); a row is created only when none exists, so no
-  /// duplicate subject is made. With [create] false nothing is written.
-  static Future<int?> _legacySubjectFor(
-    Session session,
-    int academicSubjectId, {
-    required bool create,
-  }) async {
-    final acad = await session.execute(
-      Sql.named('''
-        SELECT code, name FROM academic_subjects
-        WHERE id = @id AND is_deleted = FALSE
-      '''),
-      parameters: {'id': academicSubjectId},
-    );
-
-    if (acad.isEmpty) {
-      throw TeacherException('The selected subject does not exist.');
-    }
-
-    final code = acad.first[0] as String?;
-    final name = acad.first[1]! as String;
-
-    final found = await session.execute(
-      Sql.named('''
-        SELECT id FROM subjects
-        WHERE academic_subject_id = @a
-           OR (
-             academic_subject_id IS NULL
-             AND (
-               (@code::text IS NOT NULL AND LOWER(code) = LOWER(@code::text))
-               OR LOWER(name) = LOWER(@name)
-             )
-           )
-        ORDER BY (academic_subject_id IS NOT NULL) DESC, id
-        LIMIT 1
-      '''),
-      parameters: {'a': academicSubjectId, 'code': code, 'name': name},
-    );
-
-    if (found.isNotEmpty) {
-      final id = found.first[0]! as int;
-      if (create) {
-        await session.execute(
-          Sql.named('''
-            UPDATE subjects SET academic_subject_id = @a
-            WHERE id = @id AND academic_subject_id IS NULL
-          '''),
-          parameters: {'a': academicSubjectId, 'id': id},
-        );
-      }
-      return id;
-    }
-
-    if (!create) return null;
-
-    final inserted = await session.execute(
-      Sql.named('''
-        INSERT INTO subjects (name, code, academic_subject_id)
-        VALUES (@name, @code, @a)
-        RETURNING id
-      '''),
-      parameters: {
-        'name': name.length > 150 ? name.substring(0, 150) : name,
-        'code': code,
-        'a': academicSubjectId,
-      },
-    );
-
-    return inserted.first[0]! as int;
-  }
-
   /// Subjects of a program's published curriculum with the year level and
   /// term each is taught in, from Academic Management. An elective slot is
   /// replaced by the elective finalized for each school year (the row then
@@ -226,49 +154,22 @@ class TeacherService {
   /// 'needs_finalization' true so the app can ask for it to be finalized. 'legacy_subject_id' is the
   /// subjects row classes use for it, when one already exists.
   static Future<List<Map<String, dynamic>>> getProgramSubjects(
-    int programId,
-  ) async {
+    int programId, {
+    String? schoolYear,
+    int? semester,
+    int? shsTerm,
+  }) async {
     final result = await Database.pool.execute(
       Sql.named('''
-        WITH base AS (
-          SELECT cs.id AS slot_id, cs.subject_id, cs.year_level, cs.term,
-                 cs.is_elective_slot
-          FROM curricula c
-          JOIN curriculum_subjects cs
-            ON cs.curriculum_id = c.id AND cs.is_deleted = FALSE
-          WHERE c.program_id = @program_id
-            AND c.is_deleted = FALSE AND c.status = 'published'
-        ),
-        finalized AS (
-          SELECT b.slot_id, ce.subject_id, es.school_year
-          FROM base b
-          JOIN elective_selections es
-            ON es.curriculum_subject_id = b.slot_id AND es.is_deleted = FALSE
-          JOIN curriculum_electives ce
-            ON ce.id = es.elective_id AND ce.is_deleted = FALSE
-          WHERE b.is_elective_slot
-        ),
-        program_subjects AS (
-          -- regular subjects
-          SELECT b.subject_id, b.year_level, b.term,
-                 NULL::varchar AS school_year, FALSE AS needs_finalization
-          FROM base b
-          WHERE NOT b.is_elective_slot
-          UNION ALL
-          -- an elective slot shows the elective finalized for each school year
-          SELECT f.subject_id, b.year_level, b.term,
-                 f.school_year::varchar, FALSE
-          FROM finalized f
-          JOIN base b ON b.slot_id = f.slot_id
-          UNION ALL
-          -- a slot with no finalized elective yet: kept, but flagged
-          SELECT b.subject_id, b.year_level, b.term,
-                 NULL::varchar, TRUE
-          FROM base b
-          WHERE b.is_elective_slot
-            AND NOT EXISTS (
-              SELECT 1 FROM finalized f WHERE f.slot_id = b.slot_id
-            )
+        WITH program_subjects AS (
+          SELECT b.academic_id AS subject_id, b.year_level, b.term,
+             CASE WHEN cs.is_elective_slot AND NOT b.pending THEN b.school_year END AS school_year,
+             b.pending AS needs_finalization
+          FROM cm_slots b JOIN curriculum_subjects cs ON cs.id=b.slot_id
+          JOIN academic_programs p ON p.id=b.program_id
+          JOIN cm_terms scheduled ON scheduled.school_year=b.school_year
+            AND scheduled.level=p.level AND scheduled.term_no=b.term
+          WHERE b.program_id=@program_id AND b.school_year=@sy AND b.term=CASE WHEN p.level='shs' THEN @shs::int ELSE @sem::int END
         )
         SELECT a.id, a.code, a.name, a.units, ls.id, ps.year_level, ps.term,
                ps.school_year, ps.needs_finalization
@@ -292,7 +193,12 @@ class TeacherService {
         ORDER BY ps.year_level, ps.term, LOWER(a.name), a.code,
                  ps.school_year
       '''),
-      parameters: {'program_id': programId},
+      parameters: {
+        'program_id': programId,
+        'sy': schoolYear,
+        'sem': semester,
+        'shs': shsTerm ?? semester,
+      },
     );
 
     return result
@@ -333,7 +239,7 @@ class TeacherService {
       // on teacher + subject + section + term.
       final subjectId =
           item.subjectId ??
-          (await _legacySubjectFor(
+          (await legacySubjectFor(
             session,
             item.academicSubjectId!,
             create: true,
@@ -361,7 +267,7 @@ class TeacherService {
           WHERE c.subject_id = @subject_id
             AND LOWER(c.section) = LOWER(@section)
             AND COALESCE(c.school_year, '') = @school_year
-            AND COALESCE(c.semester, '') = @semester
+            AND (COALESCE(c.semester, '') = @semester OR cm_semester(c.semester)=cm_semester(@semester))
           FOR UPDATE OF c
         '''),
         parameters: {
@@ -461,14 +367,17 @@ class TeacherService {
 
       if (!keep.contains(classId)) {
         await session.execute(
-          Sql.named('UPDATE classes SET teacher_id = NULL WHERE id = @id'),
-          parameters: {'id': classId},
+          Sql.named(
+            'UPDATE classes SET teacher_id = NULL WHERE id = @id AND teacher_id = @owner',
+          ),
+          parameters: {'id': classId, 'owner': teacherId},
         );
       }
     }
   }
 
   static Object _mapDbError(ServerException e) {
+    if (e.code == 'P0001') return TeacherException(e.message, statusCode: 409);
     if (e.code == '23505') {
       final constraint = e.constraintName ?? '';
 
@@ -603,10 +512,7 @@ class TeacherService {
           WHERE LOWER(sec.name) = LOWER(c.section)
             AND (c.school_year IS NULL OR sec.school_year = c.school_year)
           ORDER BY (
-                     c.semester IS NOT DISTINCT FROM CASE sec.semester
-                       WHEN 1 THEN '1st Semester'
-                       WHEN 2 THEN '2nd Semester'
-                     END
+                     cm_semester(c.semester) IS NOT DISTINCT FROM sec.semester
                    ) DESC,
                    sec.school_year DESC, sec.semester DESC
           LIMIT 1
@@ -710,7 +616,7 @@ class TeacherService {
   }) async {
     var legacySubjectId = subjectId;
     if (legacySubjectId == null && academicSubjectId != null) {
-      legacySubjectId = await _legacySubjectFor(
+      legacySubjectId = await legacySubjectFor(
         Database.pool,
         academicSubjectId,
         create: false,
@@ -718,18 +624,14 @@ class TeacherService {
     }
 
     // Options come from the Sections catalog (the `sections` table managed
-    // in the Sections screen), never from free-text class names. Semester is
-    // shown as "1st Semester" / "2nd Semester", the format classes store.
+    // in the Sections screen). Use the program's period name even when
+    // older SHS classes still have their original semester labels.
     final result = await Database.pool.execute(
       Sql.named('''
         WITH catalog AS (
           SELECT s.name AS section,
                  s.school_year,
-                 CASE s.semester
-                   WHEN 1 THEN '1st Semester'
-                   WHEN 2 THEN '2nd Semester'
-                   ELSE s.semester::text
-                 END AS semester,
+                 cm_period_name(p.level,s.semester) AS semester,
                  s.year_level,
                  s.semester AS term_no,
                  s.program_id,
@@ -747,7 +649,7 @@ class TeacherService {
                ON c.subject_id = @subject_id
               AND LOWER(c.section) = LOWER(s.section)
               AND COALESCE(c.school_year, '') = s.school_year
-              AND COALESCE(c.semester, '') = s.semester
+              AND cm_semester(c.semester) = s.term_no
         LEFT JOIN users u ON u.id = c.teacher_id
         WHERE (@program_id::bigint IS NULL OR s.program_id = @program_id)
           AND (@year_level::int IS NULL OR s.year_level = @year_level)
@@ -1030,23 +932,27 @@ class TeacherService {
   /// Sections, students and exams are never deleted: the sections simply
   /// become unassigned (teacher_id = NULL) and can be given to someone else.
   static Future<int> delete(int id) async {
-    return Database.pool.runTx((tx) async {
-      await _requireTeacher(tx, id);
+    try {
+      return await Database.pool.runTx((tx) async {
+        await _requireTeacher(tx, id);
 
-      final released = await tx.execute(
-        Sql.named(
-          'UPDATE classes SET teacher_id = NULL WHERE teacher_id = @id '
-          'RETURNING id',
-        ),
-        parameters: {'id': id},
-      );
+        final released = await tx.execute(
+          Sql.named(
+            'UPDATE classes SET teacher_id = NULL WHERE teacher_id = @id '
+            'RETURNING id',
+          ),
+          parameters: {'id': id},
+        );
 
-      await tx.execute(
-        Sql.named("DELETE FROM users WHERE id = @id AND role = 'teacher'"),
-        parameters: {'id': id},
-      );
+        await tx.execute(
+          Sql.named("DELETE FROM users WHERE id = @id AND role = 'teacher'"),
+          parameters: {'id': id},
+        );
 
-      return released.length;
-    });
+        return released.length;
+      });
+    } on ServerException catch (e) {
+      throw _mapDbError(e);
+    }
   }
 }

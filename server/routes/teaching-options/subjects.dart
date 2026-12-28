@@ -20,7 +20,16 @@ Future<Response> onRequest(RequestContext context) async {
   }
 
   try {
-    final subjects = await TeacherService.getProgramSubjects(programId);
+    final subjects = await TeacherService.getProgramSubjects(
+      programId,
+      schoolYear: context.request.uri.queryParameters['school_year'],
+      shsTerm: int.tryParse(
+        context.request.uri.queryParameters['shs_term'] ?? '',
+      ),
+      semester: int.tryParse(
+        context.request.uri.queryParameters['semester'] ?? '',
+      ),
+    );
 
     return Response.json(
       body: {'status': 'ok', 'subjects': subjects},

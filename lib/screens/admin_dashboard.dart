@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 
@@ -6,7 +7,9 @@ import 'package:checkmate/widgets/cm_sidebar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../services/api_service.dart';
+import '../services/school_calendar.dart';
+import '../services/school_period.dart';
+import 'school_dashboard.dart';
 import '../services/auth_storage.dart';
 import 'academic_management_screen.dart';
 import 'sections_screen.dart';
@@ -27,7 +30,6 @@ import 'teachers_admin_screen.dart';
 // Module screens (Teachers, Classes, ...) are NOT modified. They are
 // simply wrapped by AdminShell when pushed.
 const double _kDesktop = 900;
-const double _kTablet = 600;
 
 /// Persists the sidebar collapse state across admin screens.
 final ValueNotifier<bool> _sidebarCollapsed = ValueNotifier<bool>(false);
@@ -116,13 +118,10 @@ class _Tk {
   Color get surface => dark ? CmTheme.surfaceDark : CmTheme.surfaceWhite;
   Color get border => dark ? CmTheme.hairlineDividerDark : CmTheme.lineBorder;
   Color get text => dark ? CmTheme.background : CmTheme.navy;
-  Color get muted => dark ? CmTheme.textSecondaryDark : CmTheme.slateText;
 
   /// Deep navy for the sidebar / top bar.
   Color get navy => CmTheme.navy;
-  Color get emerald => CmTheme.emeraldSuccess;
   Color get amber => CmTheme.amberWarning;
-  Color get shadow => dark ? CmTheme.darkPanelShadow : CmTheme.panelShadow;
 }
 
 // =============================================================
@@ -709,10 +708,9 @@ class AdminDashboard extends StatefulWidget {
   State<AdminDashboard> createState() => _AdminDashboardState();
 }
 
-class _AdminDashboardState extends State<AdminDashboard> {
-  bool _loading = true;
-  String? _error;
-  int _classes = 0, _students = 0, _exams = 0;
+class _AdminDashboardState extends State<AdminDashboard> with WidgetsBindingObserver {
+  final _calendar = CalendarController();
+  Timer? _timer;
   Route<dynamic>? _route;
 
   @override
@@ -721,6 +719,13 @@ class _AdminDashboardState extends State<AdminDashboard> {
     if (widget.adminEmail != null && widget.adminEmail!.isNotEmpty) {
       _AdminIdentity.email = widget.adminEmail;
     }
+    SchoolPeriod.clear();
+    WidgetsBinding.instance.addObserver(this);
+    _timer = Timer.periodic(const Duration(minutes: 1), (_) {
+      if (_route?.isCurrent == true && !_calendar.busy) {
+        _calendar.refresh(silent: true);
+      }
+    });
     _refreshDashboard = _loadData;
     _loadData();
   }
@@ -734,45 +739,22 @@ class _AdminDashboardState extends State<AdminDashboard> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _timer?.cancel();
+    _calendar.dispose();
     if (_adminDashboardRoute == _route) _adminDashboardRoute = null;
     if (_refreshDashboard == _loadData) _refreshDashboard = null;
     super.dispose();
   }
 
-  Future<void> _loadData() async {
-    if (!mounted) return;
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-
-    try {
-      final token = await AuthStorage.getToken();
-      if (token == null || token.isEmpty) {
-        throw Exception('Your session has expired. Please log in again.');
-      }
-
-      final results = await Future.wait([
-        ApiService.getClasses(token),
-        ApiService.getStudents(token),
-        ApiService.getExams(token),
-      ]);
-
-      if (!mounted) return;
-      setState(() {
-        _classes = results[0].length;
-        _students = results[1].length;
-        _exams = results[2].length;
-        _loading = false;
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _error = e.toString().replaceFirst('Exception: ', '');
-        _loading = false;
-      });
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _route?.isCurrent == true) {
+      _calendar.refresh(silent: true);
     }
   }
+
+  Future<void> _loadData() => _calendar.refresh();
 
   Future<void> _logout() => _performLogout(context);
 
@@ -792,80 +774,18 @@ class _AdminDashboardState extends State<AdminDashboard> {
 
   @override
   Widget build(BuildContext context) {
-    return AdminShell(
-      current: AdminPage.dashboard,
-      onSelect: _open,
-      onLogout: _logout,
-      desktopHeader: const _DesktopTopBar(),
-      mobileActions: const [_NotificationBell(onDark: true)],
-      child: _DashboardContent(
-        adminName: widget.adminName,
-        loading: _loading,
-        error: _error,
-        onRetry: _loadData,
-        onOpen: _open,
-        classes: _classes,
-        students: _students,
-        exams: _exams,
-      ),
-    );
-  }
-}
-
-// =============================================================
-// TOP BAR (desktop) + shared bits
-// =============================================================
-
-class _DesktopTopBar extends StatelessWidget {
-  const _DesktopTopBar();
-
-  @override
-  Widget build(BuildContext context) {
-    final tk = _Tk.of(context);
-
-    return Container(
-      height: 64,
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      decoration: BoxDecoration(
-        color: tk.surface,
-        border: Border(bottom: BorderSide(color: tk.border)),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 480),
-                child: TextField(
-                  style: TextStyle(color: tk.text),
-                  decoration: InputDecoration(
-                    hintText: 'Search teachers, classes, exams, students',
-                    hintStyle: TextStyle(color: tk.muted, fontSize: 14),
-                    prefixIcon: Icon(Icons.search, color: tk.muted),
-                    isDense: true,
-                    filled: true,
-                    fillColor: tk.bg,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                      borderSide: BorderSide(color: tk.border),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                      borderSide: BorderSide(color: tk.border),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                      borderSide: BorderSide(color: tk.navy, width: 1.5),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          const _NotificationBell(),
-          const SizedBox(width: 8),
+    return ListenableBuilder(
+      listenable: _calendar,
+      builder: (context, _) => AdminShell(
+        current: AdminPage.dashboard,
+        onSelect: _open,
+        onLogout: _logout,
+        desktopHeader: SchoolHeader(_calendar, bell: const _NotificationBell()),
+        mobileActions: const [
+          AppearanceButton(onDark: true),
+          _NotificationBell(onDark: true),
         ],
+        child: SchoolDashboard(_calendar),
       ),
     );
   }
@@ -906,406 +826,6 @@ class _NotificationBell extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-// =============================================================
-// DASHBOARD CONTENT
-// =============================================================
-
-class _DashboardContent extends StatelessWidget {
-  const _DashboardContent({
-    required this.adminName,
-    required this.loading,
-    required this.error,
-    required this.onRetry,
-    required this.onOpen,
-    required this.classes,
-    required this.students,
-    required this.exams,
-  });
-
-  final String adminName;
-  final bool loading;
-  final String? error;
-  final VoidCallback onRetry;
-  final ValueChanged<AdminPage> onOpen;
-  final int classes, students, exams;
-
-  static const _months = [
-    'January',
-    'February',
-    'March',
-    'April',
-    'May',
-    'June',
-    'July',
-    'August',
-    'September',
-    'October',
-    'November',
-    'December',
-  ];
-  static const _days = [
-    'Monday',
-    'Tuesday',
-    'Wednesday',
-    'Thursday',
-    'Friday',
-    'Saturday',
-    'Sunday',
-  ];
-
-  String _today() {
-    final d = DateTime.now();
-    return '${_days[d.weekday - 1]}, ${_months[d.month - 1]} ${d.day}, ${d.year}';
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final tk = _Tk.of(context);
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final pad = constraints.maxWidth >= _kTablet ? 36.0 : 16.0;
-
-        return SingleChildScrollView(
-          padding: EdgeInsets.all(pad),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1200),
-              child: LayoutBuilder(
-                builder: (context, inner) {
-                  final w = inner.maxWidth;
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Welcome Back, $adminName',
-                        style: TextStyle(
-                          fontSize: 28,
-                          fontWeight: FontWeight.w700,
-                          color: tk.text,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(_today(), style: TextStyle(color: tk.muted)),
-                      const SizedBox(height: 24),
-                      if (loading)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 48),
-                          child: Center(
-                            child: CircularProgressIndicator(color: tk.text),
-                          ),
-                        )
-                      else if (error != null)
-                        _ErrorPanel(message: error!, onRetry: onRetry)
-                      else ...[
-                        _stats(w),
-                        const SizedBox(height: 32),
-                        Text(
-                          'Manage',
-                          style: TextStyle(
-                            fontSize: 19,
-                            fontWeight: FontWeight.w700,
-                            color: tk.text,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          'Quick access to school records',
-                          style: TextStyle(fontSize: 13, color: tk.muted),
-                        ),
-                        const SizedBox(height: 14),
-                        _modules(w),
-                        const SizedBox(height: 16),
-                      ],
-                    ],
-                  );
-                },
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  // ---------- Stats: 3 across on desktop, 2 across otherwise ----------
-
-  Widget _stats(double w) {
-    final cols = w >= _kDesktop - 250 ? 3 : 2;
-    return _grid(w, cols, [
-      _StatCard(
-        icon: Icons.menu_book_outlined,
-        value: '$classes',
-        label: 'Classes',
-        note: 'Class codes',
-      ),
-      _StatCard(
-        icon: Icons.school_outlined,
-        value: '$students',
-        label: 'Students',
-        note: 'Enrolled',
-        tone: _Tone.green,
-      ),
-      _StatCard(
-        icon: Icons.assignment_outlined,
-        value: '$exams',
-        label: 'Exams',
-        note: 'All examinations',
-        tone: _Tone.amber,
-      ),
-    ]);
-  }
-
-  // ---------- Manage shortcuts ----------
-
-  Widget _modules(double w) {
-    const modules = [AdminPage.teachers, AdminPage.classes, AdminPage.academic];
-    final gridWidth = w;
-    final cols = gridWidth >= 800 ? 3 : (gridWidth >= _kTablet ? 2 : 1);
-    return SizedBox(
-      width: gridWidth,
-      child: _grid(gridWidth, cols, [
-        for (final m in modules) _ModuleCard(page: m, onTap: () => onOpen(m)),
-      ], gap: 18),
-    );
-  }
-
-  Widget _grid(double w, int cols, List<Widget> children, {double gap = 16}) {
-    final itemW = (w - gap * (cols - 1)) / cols;
-    return Wrap(
-      spacing: gap,
-      runSpacing: gap,
-      children: [for (final c in children) SizedBox(width: itemW, child: c)],
-    );
-  }
-}
-
-// =============================================================
-// CARDS
-// =============================================================
-
-enum _Tone { neutral, green, amber }
-
-class _Panel extends StatelessWidget {
-  const _Panel({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final tk = _Tk.of(context);
-
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: tk.surface,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: tk.border),
-        boxShadow: [
-          BoxShadow(
-            color: tk.shadow,
-            blurRadius: 12,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: child,
-    );
-  }
-}
-
-class _StatCard extends StatelessWidget {
-  const _StatCard({
-    required this.icon,
-    required this.value,
-    required this.label,
-    required this.note,
-    this.tone = _Tone.neutral,
-  });
-
-  final IconData icon;
-  final String value, label, note;
-  final _Tone tone;
-
-  @override
-  Widget build(BuildContext context) {
-    final tk = _Tk.of(context);
-
-    final Color boxColor;
-    final Color iconColor;
-    switch (tone) {
-      case _Tone.green:
-        boxColor = tk.emerald.withValues(alpha: 0.16);
-        iconColor = tk.emerald;
-      case _Tone.amber:
-        boxColor = tk.amber.withValues(alpha: 0.18);
-        iconColor = tk.amber;
-      case _Tone.neutral:
-        boxColor = tk.muted.withValues(alpha: 0.14);
-        iconColor = tk.text;
-    }
-
-    return Semantics(
-      label: '$label: $value',
-      child: _Panel(
-        child: Stack(
-          children: [
-            SizedBox(
-              width: double.infinity,
-              child: Padding(
-                padding: const EdgeInsets.only(top: 22),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      value,
-                      style: TextStyle(
-                        fontSize: 30,
-                        fontWeight: FontWeight.w700,
-                        color: tk.text,
-                        height: 1.1,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      label,
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: tk.text,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(note, style: TextStyle(fontSize: 12, color: tk.muted)),
-                  ],
-                ),
-              ),
-            ),
-            Positioned(
-              top: 0,
-              right: 0,
-              child: Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: boxColor,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(icon, color: iconColor, size: 22),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ModuleCard extends StatelessWidget {
-  const _ModuleCard({required this.page, required this.onTap});
-
-  final AdminPage page;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final tk = _Tk.of(context);
-
-    return Semantics(
-      button: true,
-      label: 'Open ${page.label}',
-      excludeSemantics: true,
-      child: Material(
-        color: CmTheme.cardSurface(context),
-        surfaceTintColor: CmTheme.transparent,
-        elevation: 2,
-        shadowColor: CmTheme.moduleCardShadow,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(10),
-          side: BorderSide(color: CmTheme.hairline(context)),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: SizedBox(
-            height: 80,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Row(
-                children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: CmTheme.pageBackground(context),
-                      borderRadius: BorderRadius.circular(11),
-                    ),
-                    child: Icon(
-                      page.icon,
-                      color: CmTheme.primaryInk(context),
-                      size: 22,
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Text(
-                      page.label,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 16,
-                        height: 1.2,
-                        fontWeight: FontWeight.w400,
-                        color: CmTheme.primaryInk(context),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Icon(Icons.chevron_right, color: tk.muted, size: 22),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _ErrorPanel extends StatelessWidget {
-  const _ErrorPanel({required this.message, required this.onRetry});
-  final String message;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    final tk = _Tk.of(context);
-
-    return _Panel(
-      child: SizedBox(
-        width: double.infinity,
-        child: Column(
-          children: [
-            Icon(Icons.error_outline, size: 40, color: tk.amber),
-            const SizedBox(height: 12),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: TextStyle(color: tk.text),
-            ),
-            const SizedBox(height: 12),
-            FilledButton(
-              onPressed: onRetry,
-              style: FilledButton.styleFrom(backgroundColor: tk.navy),
-              child: const Text('Try again'),
-            ),
-          ],
-        ),
       ),
     );
   }

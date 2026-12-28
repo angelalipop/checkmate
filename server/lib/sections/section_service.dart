@@ -42,9 +42,6 @@ class SectionService {
     if (!RegExp(r'^\d{4}-\d{4}$').hasMatch(schoolYear)) {
       throw ArgumentError('School year must look like 2026-2027.');
     }
-    if (semester != 1 && semester != 2) {
-      throw ArgumentError('Semester must be 1 or 2.');
-    }
 
     final program = await Database.pool.execute(
       Sql.named('''
@@ -55,7 +52,13 @@ class SectionService {
     );
     if (program.isEmpty) throw ArgumentError('Program or strand not found.');
 
-    final maxYear = program.first[0] == 'shs' ? 2 : 4;
+    final shs = program.first[0] == 'shs';
+    if (semester < 1 || semester > (shs ? 3 : 2)) {
+      throw ArgumentError(
+        shs ? 'Select a term from 1 to 3.' : 'College has only two semesters.',
+      );
+    }
+    final maxYear = shs ? 2 : 4;
     if (yearLevel < 1 || yearLevel > maxYear) {
       throw ArgumentError('Year level must be between 1 and $maxYear.');
     }
@@ -101,9 +104,6 @@ class SectionService {
     if (!RegExp(r'^\d{4}-\d{4}$').hasMatch(schoolYear)) {
       throw ArgumentError('School year must look like 2026-2027.');
     }
-    if (semester != 1 && semester != 2) {
-      throw ArgumentError('Semester must be 1 or 2.');
-    }
 
     final program = await Database.pool.execute(
       Sql.named('''
@@ -114,7 +114,13 @@ class SectionService {
     );
     if (program.isEmpty) throw ArgumentError('Program or strand not found.');
 
-    final maxYear = program.first[0] == 'shs' ? 2 : 4;
+    final shs = program.first[0] == 'shs';
+    if (semester < 1 || semester > (shs ? 3 : 2)) {
+      throw ArgumentError(
+        shs ? 'Select a term from 1 to 3.' : 'College has only two semesters.',
+      );
+    }
+    final maxYear = shs ? 2 : 4;
     if (yearLevel < 1 || yearLevel > maxYear) {
       throw ArgumentError('Year level must be between 1 and $maxYear.');
     }

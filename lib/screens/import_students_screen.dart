@@ -114,17 +114,20 @@ class _ImportStudentsScreenState extends State<ImportStudentsScreen> {
   static String? _semesterLabel(Object? value) {
     final text = value?.toString().trim().toLowerCase() ?? '';
     if (text.isEmpty) return null;
+    if (text.startsWith('3') || text.startsWith('third') || text == 'term 3') {
+      return '3rd Term';
+    }
     if (text.startsWith('1') ||
         text.startsWith('first') ||
         text.contains('1st') ||
         text.endsWith(' 1')) {
-      return _semesters[0];
+      return text.contains('term') ? '1st Term' : _semesters[0];
     }
     if (text.startsWith('2') ||
         text.startsWith('second') ||
         text.contains('2nd') ||
         text.endsWith(' 2')) {
-      return _semesters[1];
+      return text.contains('term') ? '2nd Term' : _semesters[1];
     }
     return null;
   }
@@ -233,7 +236,9 @@ class _ImportStudentsScreenState extends State<ImportStudentsScreen> {
     final semFromClass = _semesterLabel(
       matchingClass?['semester'] ?? subject['semester'],
     );
-    if (semFromCatalog != null) {
+    if (semFromClass != null && semFromClass.endsWith('Term')) {
+      _semester = semFromClass;
+    } else if (semFromCatalog != null) {
       _semester = semFromCatalog;
     } else if (semFromClass != null) {
       _semester = semFromClass;
@@ -376,6 +381,7 @@ class _ImportStudentsScreenState extends State<ImportStudentsScreen> {
       for (final p in places)
         if (int.tryParse('${p['term']}') != null) int.parse('${p['term']}'),
     };
+    if (terms.length == 1 && terms.first == 3) return '3rd Term';
     if (terms.length == 1 && (terms.first == 1 || terms.first == 2)) {
       return _semesters[terms.first - 1];
     }
@@ -1904,7 +1910,7 @@ class _ImportStudentsScreenState extends State<ImportStudentsScreen> {
             ),
             const SizedBox(height: 14),
             _readOnlyField(
-              label: 'Semester',
+              label: _semester.endsWith('Term') ? 'Term' : 'Semester',
               icon: Icons.calendar_month_outlined,
               value: _semester,
             ),

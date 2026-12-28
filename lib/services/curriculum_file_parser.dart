@@ -120,11 +120,11 @@ class _Builder {
     caseSensitive: false,
   );
   static final RegExp _termAfterYear = RegExp(
-    r'\b(first|second|1st|2nd|summer)\b',
+    r'\b(first|second|third|1st|2nd|3rd|summer)\b',
     caseSensitive: false,
   );
   static final RegExp _termRe = RegExp(
-    r'\b(first|second|1st|2nd)\s+(semester|sem|term)\b|\bsummer\b',
+    r'\b(first|second|third|1st|2nd|3rd)\s+(semester|sem|term)\b|\bsummer\b',
     caseSensitive: false,
   );
   static final RegExp _electivesRe = RegExp(
@@ -519,7 +519,7 @@ ParsedCurriculumFile _parseFlat(
     final year = grade != null
         ? (grade.group(1) == '11' ? 1 : 2)
         : ordinal(yearRaw, 4);
-    final term = ordinal(termRaw, 2);
+    final term = ordinal(termRaw, grade == null ? 2 : 3);
 
     if (year == null) {
       b.problems.add('Row ${r + 1}: year level "$yearRaw" is not recognised.');
@@ -1062,7 +1062,7 @@ ParsedCurriculumFile _parseShsPdf(Uint8List bytes) {
   final problems = <String>[];
 
   final heading = RegExp(
-    r'GRADE\s*(11|12)\s*[-–—]?\s*(FIRST|SECOND|1ST|2ND)\s*TERM',
+    r'GRADE\s*(11|12)\s*[-–—]?\s*(FIRST|SECOND|THIRD|1ST|2ND|3RD)\s*TERM',
     caseSensitive: false,
   );
   final categoryHeading = RegExp(
@@ -1117,6 +1117,8 @@ ParsedCurriculumFile _parseShsPdf(Uint8List bytes) {
         '1ST': 1,
         'SECOND': 2,
         '2ND': 2,
+        'THIRD': 3,
+        '3RD': 3,
       }[h.group(2)!.toUpperCase()];
 
       category = null;
@@ -1186,11 +1188,19 @@ ParsedCurriculumFile _parseShsPdf(Uint8List bytes) {
 
   finishTerm();
 
-  for (final key in ['1-1', '1-2', '2-1', '2-2']) {
+  final hasThirdTerm = found.contains('1-3') || found.contains('2-3');
+  for (final key in [
+    '1-1',
+    '1-2',
+    if (hasThirdTerm) '1-3',
+    '2-1',
+    '2-2',
+    if (hasThirdTerm) '2-3',
+  ]) {
     if (!found.contains(key)) {
       problems.add(
         'Missing Grade ${key.startsWith('1') ? 11 : 12}, '
-        'Term ${key.endsWith('1') ? 1 : 2}.',
+        'Term ${key.split('-').last}.',
       );
     }
   }

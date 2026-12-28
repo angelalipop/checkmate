@@ -1622,7 +1622,8 @@ class _StudentsScreenState extends State<StudentsScreen> {
                   ].elementAtOrNull(year - 1) ??
                   'Year $year'),
       section.schoolYear,
-      if (section.semester != null) 'Semester ${section.semester}',
+      if (section.semester != null)
+        '${shs ? "Term" : "Semester"} ${section.semester}',
     ].where((part) => part.isNotEmpty).join(' · ');
   }
 

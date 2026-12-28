@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:dart_frog/dart_frog.dart';
 
 import 'package:server/auth/admin_only.dart';
@@ -26,6 +27,9 @@ Handler middleware(Handler handler) {
     final teacherRead =
         request.method == HttpMethod.get && _teacherReadable.contains(path);
 
-    return teacherRead ? handler(context) : adminHandler(context);
+    return runZoned(
+      () => teacherRead ? handler(context) : adminHandler(context),
+      zoneValues: {#checkMateYear: request.uri.queryParameters['calendar_year']},
+    );
   });
 }

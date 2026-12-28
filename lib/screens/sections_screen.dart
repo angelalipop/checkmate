@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import '../services/academic_api_service.dart';
 import '../services/auth_storage.dart';
 import '../services/section_api_service.dart';
+import '../services/school_period.dart';
 
 // =============================================================
 // Sections — catalog of sections per program / strand.
@@ -30,16 +31,14 @@ String _yearLabel(bool shs, int y) {
   return (y >= 1 && y <= labels.length) ? labels[y - 1] : 'Year $y';
 }
 
-String _semLabel(int t) => t == 1 ? '1st Semester' : '2nd Semester';
+String _semLabel(int t, {bool shs = false}) => shs || t == 3
+    ? const ['1st Term', '2nd Term', '3rd Term'][t - 1]
+    : t == 1
+    ? '1st Semester'
+    : '2nd Semester';
 
-String _currentSchoolYear() {
-  final now = DateTime.now();
-  final start = now.month >= 6 ? now.year : now.year - 1;
-  return '$start-${start + 1}';
-}
-
-/// Aug–Dec = 1st semester, otherwise 2nd.
-int _currentSemester() => DateTime.now().month >= 8 ? 1 : 2;
+String _currentSchoolYear() => SchoolPeriod.year ?? 'Not configured';
+int _currentSemester() => SchoolPeriod.term;
 
 Color _colorFor(String code) =>
     _palette[code.codeUnits.fold<int>(0, (a, b) => a + b) % _palette.length];
@@ -328,8 +327,8 @@ class _SectionsScreenState extends State<SectionsScreen> {
   final _search = TextEditingController();
   String? _fProgram; // program code
   String? _fYear; // label, e.g. "1st Year" / "Grade 11"
-  String? _fSchoolYear = _currentSchoolYear();
-  int? _fSemester = _currentSemester();
+  String? _fSchoolYear = SchoolPeriod.year;
+  int? _fSemester = SchoolPeriod.year == null ? null : _currentSemester();
 
   @override
   void initState() {
@@ -381,6 +380,9 @@ class _SectionsScreenState extends State<SectionsScreen> {
   // ---------- derived ----------
 
   /// True when [code] belongs to an SHS strand (false for college / null).
+  bool get _showTerms => _fProgram == null
+      ? SchoolPeriod.level == 'shs' || _fSemester == 3
+      : _programIsShs(_fProgram);
   bool _programIsShs(String? code) =>
       _programs.any((p) => _s(p['code']) == code && _isShs(p));
 
@@ -406,9 +408,8 @@ class _SectionsScreenState extends State<SectionsScreen> {
   }
 
   List<String> get _schoolYears {
-    final cur = int.parse(_currentSchoolYear().substring(0, 4));
     final set = <String>{
-      for (var y = cur - 1; y <= cur + 1; y++) '$y-${y + 1}',
+      ...SchoolPeriod.options,
       ..._sections.map((s) => _s(s['school_year'])).where((e) => e.isNotEmpty),
     };
     return set.toList()..sort();
@@ -425,6 +426,14 @@ class _SectionsScreenState extends State<SectionsScreen> {
   // ---------- add section ----------
 
   Future<void> _addSection() async {
+    if (SchoolPeriod.year == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Set the school year dates on the Dashboard first.'),
+        ),
+      );
+      return;
+    }
     if (_programs.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -660,6 +669,9 @@ class _SectionsScreenState extends State<SectionsScreen> {
           _fProgram = value;
           // Keep the year filter valid for the newly chosen program.
           final shs = _programIsShs(value);
+          if (value != null && _fSemester != null) {
+            _fSemester = SchoolPeriod.forProgram(shs);
+          }
           if (value != null &&
               _fYear != null &&
               _fYear!.startsWith('Grade') != shs) {
@@ -710,9 +722,9 @@ class _SectionsScreenState extends State<SectionsScreen> {
 
     Widget semesterField() => dropdown<int>(
       value: _fSemester,
-      hint: 'All semesters',
-      items: const [1, 2],
-      label: _semLabel,
+      hint: _showTerms ? 'All terms' : 'All semesters',
+      items: [1, 2, if (_fProgram == null || _programIsShs(_fProgram)) 3],
+      label: (n) => _semLabel(n, shs: _showTerms),
       onChanged: (v) => setState(() => _fSemester = v),
     );
 
@@ -784,7 +796,13 @@ class _SectionsScreenState extends State<SectionsScreen> {
                     child: lab('School year', schoolYearField()),
                   ),
                   const SizedBox(width: 14),
-                  Expanded(flex: 2, child: lab('Semester', semesterField())),
+                  Expanded(
+                    flex: 2,
+                    child: lab(
+                      _showTerms ? 'Term' : 'Semester',
+                      semesterField(),
+                    ),
+                  ),
                   const SizedBox(width: 6),
                   resetButton(),
                 ],
@@ -810,7 +828,10 @@ class _SectionsScreenState extends State<SectionsScreen> {
                   width: 210,
                   child: lab('School year', schoolYearField()),
                 ),
-                SizedBox(width: 210, child: lab('Semester', semesterField())),
+                SizedBox(
+                  width: 210,
+                  child: lab(_showTerms ? 'Term' : 'Semester', semesterField()),
+                ),
                 resetButton(),
               ],
             );
@@ -875,15 +896,24 @@ class _SectionsScreenState extends State<SectionsScreen> {
                   Icon(
                     Icons.circle,
                     size: 6,
-                    color: _fSemester == _currentSemester()
+                    color:
+                        SchoolPeriod.active(
+                          _fSchoolYear,
+                          _fSemester,
+                          shs: _showTerms,
+                        )
                         ? CmTheme.emeraldSuccess
                         : CmTheme.activeMuted,
                   ),
                   const SizedBox(width: 6),
                   Text(
-                    _fSemester == _currentSemester()
-                        ? '${_semLabel(_fSemester!)} · Active'
-                        : _semLabel(_fSemester!),
+                    SchoolPeriod.active(
+                          _fSchoolYear,
+                          _fSemester,
+                          shs: _showTerms,
+                        )
+                        ? '${_semLabel(_fSemester!, shs: _showTerms)} · Active'
+                        : _semLabel(_fSemester!, shs: _showTerms),
                     style: TextStyle(fontSize: 12, color: CmTheme.activeMuted),
                   ),
                 ],
@@ -951,7 +981,7 @@ class _SectionsScreenState extends State<SectionsScreen> {
       'Program / Strand',
       'Year level',
       'School year',
-      'Semester',
+      'Period',
     ];
     return Container(
       color: CmTheme.activePage,
@@ -1042,7 +1072,10 @@ class _SectionsScreenState extends State<SectionsScreen> {
           ),
           Expanded(
             flex: _flex[4],
-            child: Text(_semLabel(_i(s['semester'])), style: cell),
+            child: Text(
+              _semLabel(_i(s['semester']), shs: s['program_level'] == 'shs'),
+              style: cell,
+            ),
           ),
         ],
       ),
@@ -1075,7 +1108,7 @@ class _SectionsScreenState extends State<SectionsScreen> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  '${_yearOf(s)} · ${_s(s['school_year'])} · ${_semLabel(_i(s['semester']))}',
+                  '${_yearOf(s)} · ${_s(s['school_year'])} · ${_semLabel(_i(s['semester']), shs: s['program_level'] == 'shs')}',
                   style: TextStyle(fontSize: 13, color: CmTheme.activeMuted),
                 ),
               ],
@@ -1118,9 +1151,14 @@ class _AddSectionPanelState extends State<_AddSectionPanel> {
       widget.schoolYears.contains(widget.initialSchoolYear)
       ? widget.initialSchoolYear
       : widget.schoolYears.first;
-  late _M _program = _ordered.first;
+  late _M _program = _ordered.firstWhere(
+    (p) => _isShs(p) == (SchoolPeriod.level == 'shs'),
+    orElse: () => _ordered.first,
+  );
   int _year = 1;
-  late int _semester = widget.initialSemester;
+  late int _semester = !_isShs(_program) && widget.initialSemester == 3
+      ? SchoolPeriod.forProgram(false)
+      : widget.initialSemester;
 
   int? _quantity = 1;
   final _quantityController = TextEditingController(text: '1');
@@ -1189,12 +1227,15 @@ class _AddSectionPanelState extends State<_AddSectionPanel> {
   }
 
   Future<void> _save() async {
-    final match = RegExp(r'^(\d{4})-(\d{4})$').firstMatch(_schoolYear);
-
-    if (match == null ||
-        int.parse(match.group(2)!) != int.parse(match.group(1)!) + 1) {
+    if (!SchoolPeriod.validYear(_schoolYear)) {
       setState(() {
-        _error = 'Enter consecutive school years, for example 2027-2028.';
+        _error = 'Choose a school year such as 2026-2026 or 2026-2027.';
+      });
+      return;
+    }
+    if (!SchoolPeriod.scheduled(_schoolYear, _isShs(_program), _semester)) {
+      setState(() {
+        _error = 'Set dates for this period on the Dashboard first.';
       });
       return;
     }
@@ -1397,6 +1438,9 @@ class _AddSectionPanelState extends State<_AddSectionPanel> {
                                 (p) => _s(p['code']) == value,
                               );
                               if (_year > _maxYear) _year = 1;
+                              _semester = SchoolPeriod.forProgram(
+                                _isShs(_program),
+                              );
                             });
                           },
                         ),
@@ -1442,7 +1486,7 @@ class _AddSectionPanelState extends State<_AddSectionPanel> {
                   children: [
                     Expanded(
                       child: _labeled(
-                        'Semester',
+                        shs ? 'Term' : 'Semester',
                         DropdownButtonFormField<int>(
                           key: ValueKey('semester-$_semester'),
                           initialValue: _semester,
@@ -1450,10 +1494,15 @@ class _AddSectionPanelState extends State<_AddSectionPanel> {
                           icon: const Icon(Icons.keyboard_arrow_down, size: 20),
                           decoration: _fieldDecoration(),
                           items: [
-                            for (final t in const [1, 2])
+                            for (final t in [1, 2, if (shs) 3])
                               DropdownMenuItem(
                                 value: t,
-                                child: Text(_semLabel(t)),
+                                enabled: SchoolPeriod.scheduled(
+                                  _schoolYear,
+                                  shs,
+                                  t,
+                                ),
+                                child: Text(_semLabel(t, shs: shs)),
                               ),
                           ],
                           onChanged: _saving
@@ -1591,7 +1640,7 @@ class _AddSectionPanelState extends State<_AddSectionPanel> {
                 const SizedBox(height: 12),
                 Text(
                   '${shs ? 'Senior High School' : 'College'} · '
-                  '${_addYearLabel(_year)} · ${_semLabel(_semester)}',
+                  '${_addYearLabel(_year)} · ${_semLabel(_semester, shs: _isShs(_program))}',
                   style: TextStyle(
                     fontSize: 12.5,
                     color: CmTheme.mutedInk(context),

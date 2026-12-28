@@ -958,6 +958,9 @@ class StudentImportService {
 
   static int? _semNum(Object? v) {
     final text = _n(v);
+    if (text.startsWith('3') || text.startsWith('third') || text == 'term 3') {
+      return 3;
+    }
     if (text.startsWith('1') ||
         text.startsWith('first') ||
         text.contains('1')) {

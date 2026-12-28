@@ -6,6 +6,7 @@ import 'package:checkmate/theme/cm_theme.dart';
 import 'package:flutter/material.dart';
 
 import '../services/academic_api_service.dart';
+import '../services/school_period.dart';
 import '../services/auth_storage.dart';
 import '../services/curriculum_file_parser.dart';
 import '../services/curriculum_template.dart';
@@ -30,20 +31,19 @@ String _yearLabel(bool shs, int y) {
 }
 
 String _termLabel(bool shs, int t) {
-  if (shs) return t == 1 ? '1st Term' : '2nd Term';
+  if (shs) return const ['1st Term', '2nd Term', '3rd Term'][t - 1];
   return t == 1 ? '1st Semester' : '2nd Semester';
 }
 
-String _currentSchoolYear() {
-  final now = DateTime.now();
-  final start = now.month >= 6 ? now.year : now.year - 1;
-  return '$start-${start + 1}';
-}
+String _currentSchoolYear() =>
+    SchoolPeriod.year ??
+    (SchoolPeriod.options.isEmpty
+        ? 'Not configured'
+        : SchoolPeriod.options.last);
 
-List<String> _schoolYearOptions() {
-  final current = int.parse(_currentSchoolYear().substring(0, 4));
-  return [for (var y = current - 2; y <= current + 2; y++) '$y-${y + 1}'];
-}
+List<String> _schoolYearOptions() => SchoolPeriod.options.isEmpty
+    ? [_currentSchoolYear()]
+    : SchoolPeriod.options;
 
 String _cleanError(Object e) => e.toString().replaceFirst('Exception: ', '');
 
@@ -696,7 +696,7 @@ class _CurriculumDialogState extends State<_CurriculumDialog> {
               _shs
                   ? '·  Fill in the Excel Sample Guide and use your strand name '
                         '(for example STEM_SHS.xlsx).\n'
-                        '·  Grade 11 / Grade 12  >  1st Term / 2nd Term  >  Course Name, '
+                        '·  Grade 11 / Grade 12  >  1st / 2nd / 3rd Term  >  Course Name, '
                         'Core / Applied / Specialized, and Hours.'
                   : '·  The Excel Sample Guide, filled in and named Program_Curriculum '
                         '(for example BSIT_2601.xlsx).\n'
@@ -1276,7 +1276,7 @@ class _SubjectDialogState extends State<_SubjectDialog> {
                       initialValue: _term,
                       decoration: _fieldDecoration(),
                       items: [
-                        for (var t = 1; t <= 2; t++)
+                        for (var t = 1; t <= (widget.shs ? 3 : 2); t++)
                           DropdownMenuItem(
                             value: t,
                             child: Text(_termLabel(widget.shs, t)),
@@ -1539,7 +1539,16 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
     return null;
   }
 
-  bool get _isDraft => _curriculum?['status'] == 'draft';
+  bool get _bothLocked =>
+      SchoolPeriod.lockedFor(true) && SchoolPeriod.lockedFor(false);
+
+  bool get _readOnlyYear =>
+      SchoolPeriod.lockedFor(
+        _program == null ? SchoolPeriod.level == "shs" : _shs,
+      ) ||
+      _schoolYear != SchoolPeriod.year;
+
+  bool get _isDraft => !_readOnlyYear && _curriculum?['status'] == 'draft';
 
   String _label(_M c) => '${_program?['code']} ${c['code']}';
 
@@ -1701,10 +1710,18 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
       for (final p in programs) {
         if (_idOf(p) == wanted) chosen = p;
       }
-      chosen ??= programs.isEmpty ? null : programs.first;
+      chosen ??= programs.isEmpty
+          ? null
+          : programs.firstWhere(
+              (p) => _isShs(p) == (SchoolPeriod.level == 'shs'),
+              orElse: () => programs.first,
+            );
 
       setState(() {
         _programs = programs;
+        if (_program == null || _idOf(_program!) != _idOf(chosen ?? {})) {
+          _term = SchoolPeriod.forProgram(_isShs(chosen));
+        }
         _program = chosen;
         _loadingPrograms = false;
       });
@@ -1727,7 +1744,7 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
       _subjects = [];
       _electives = [];
       _year = 1;
-      _term = 1;
+      _term = SchoolPeriod.forProgram(_shs);
       _statusFilter = 'All';
       _subjectQuery = '';
       _subjectSearch.clear();
@@ -1808,7 +1825,7 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
           id,
           yearLevel: _year,
           term: _term,
-          schoolYear: _schoolYear,
+          schoolYear: _schoolYear == 'Not configured' ? null : _schoolYear,
         ),
         AcademicApi.electives(token, id),
       ]);
@@ -1976,7 +1993,7 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
     }, success: 'Draft curriculum created.');
     if (ok) {
       _year = 1;
-      _term = 1;
+      _term = SchoolPeriod.forProgram(_shs);
       await _loadCurricula(prefer: createdId);
       await _refreshProgramCounts();
     }
@@ -2057,7 +2074,7 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
     setState(() {
       _curriculumId = _idOf(c);
       _year = 1;
-      _term = 1;
+      _term = SchoolPeriod.forProgram(_shs);
       if (view) _tab = 1;
       if (!view && !stay) _tab = 0;
     });
@@ -2464,7 +2481,7 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
               width: double.infinity,
               child: FilledButton.icon(
                 style: _primaryButtonStyle,
-                onPressed: _busy ? null : _addProgram,
+                onPressed: _busy || _bothLocked ? null : _addProgram,
                 icon: const Icon(Icons.add, size: 20),
                 label: const Text('Add Program'),
               ),
@@ -2885,7 +2902,7 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
               // Existing Add button remains on the right.
               FilledButton.icon(
                 style: _primaryButtonStyle,
-                onPressed: _busy ? null : _addProgram,
+                onPressed: _busy || _bothLocked ? null : _addProgram,
                 icon: const Icon(Icons.add, size: 20),
                 label: const Text('Add'),
               ),
@@ -2907,7 +2924,7 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
         message: 'Add a college program or a Senior High School strand to get started.',
         action: FilledButton.icon(
           style: _primaryButtonStyle,
-          onPressed: _busy ? null : _addProgram,
+          onPressed: _busy || _bothLocked ? null : _addProgram,
           icon: const Icon(Icons.add),
           label: const Text('Add Program'),
         ),
@@ -2961,7 +2978,7 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
               ),
               PopupMenuButton<String>(
                 tooltip: 'Program actions',
-                enabled: !_busy,
+                enabled: !_busy && !_readOnlyYear,
                 onSelected: (v) {
                   if (v == 'edit') _editProgram();
                   if (v == 'delete') _deleteProgram();
@@ -3056,7 +3073,8 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
       return (c['status'] == 'draft') == (_statusFilter == 'Draft');
     }).toList();
     final selected = _curriculum;
-    final editing = selected != null && selected['status'] == 'draft';
+    final editing =
+        !_readOnlyYear && selected != null && selected['status'] == 'draft';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -3086,7 +3104,7 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
             ),
             FilledButton.icon(
               style: _primaryButtonStyle,
-              onPressed: _busy ? null : () => _newCurriculum(),
+              onPressed: _busy || _readOnlyYear ? null : () => _newCurriculum(),
               icon: const Icon(Icons.add, size: 20),
               label: const Text('New Curriculum'),
             ),
@@ -3144,7 +3162,7 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          if (c['status'] == 'published')
+                          if (c['status'] == 'published' || _readOnlyYear)
                             _rowAction(
                               'View',
                               Icons.visibility_outlined,
@@ -3657,32 +3675,23 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
           if (fillWidth)
             Row(
               children: [
-                Expanded(
-                  child: Align(
-                    alignment: Alignment.center,
-                    child: FractionallySizedBox(
-                      widthFactor: 0.9,
-                      child: choice(1),
+                for (int i = 1; i <= (grade ? 2 : 3); i++)
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.center,
+                      child: FractionallySizedBox(
+                        widthFactor: .97,
+                        child: choice(i),
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 2),
-                Expanded(
-                  child: Align(
-                    alignment: Alignment.center,
-                    child: FractionallySizedBox(
-                      widthFactor: 0.9,
-                      child: choice(2),
-                    ),
-                  ),
-                ),
               ],
             )
           else
             Wrap(
               spacing: 6.9,
               runSpacing: 6.9,
-              children: [choice(1), choice(2)],
+              children: [choice(1), choice(2), if (!grade) choice(3)],
             ),
         ],
       );
@@ -3742,7 +3751,7 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
           const SizedBox(height: 16.1),
           LayoutBuilder(
             builder: (context, constraints) {
-              final split = constraints.maxWidth >= (fillWidth ? 260 : 322);
+              final split = constraints.maxWidth >= (fillWidth ? 490 : 405);
               final groupWidth = split
                   ? (constraints.maxWidth - 13.8) / 2
                   : constraints.maxWidth;
@@ -3961,7 +3970,7 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
           const SizedBox(height: 12),
           _labeled(
             _shs ? 'Term' : 'Semester',
-            chips(2, _term, (i) => _termLabel(_shs, i), (i) {
+            chips(_shs ? 3 : 2, _term, (i) => _termLabel(_shs, i), (i) {
               setState(() => _term = i);
               _loadContext();
             }),
@@ -4012,7 +4021,7 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
               if (editable) ...[
                 FilledButton.icon(
                   style: _primaryButtonStyle,
-                  onPressed: _busy ? null : _addSubject,
+                  onPressed: _busy || _readOnlyYear ? null : _addSubject,
                   icon: const Icon(Icons.add, size: 20),
                   label: const Text('Add Subject'),
                 ),
@@ -4117,7 +4126,8 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
     // the elective's code and name, with the slot it fills (for example
     // "IT Elective 2") as small text underneath.
     final finalized = !editor && slot && selection != null;
-    final canChoose = !editor && slot && _electives.isNotEmpty;
+    final canChoose =
+        !_readOnlyYear && !editor && slot && _electives.isNotEmpty;
     final tap = canChoose ? () => _chooseElective(s) : null;
 
     final code = finalized ? _s(selection['code']) : _s(s['code']);
@@ -4249,7 +4259,7 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
               ),
               FilledButton.icon(
                 style: _primaryButtonStyle,
-                onPressed: _busy ? null : _addElective,
+                onPressed: _busy || _readOnlyYear ? null : _addElective,
                 icon: const Icon(Icons.add, size: 20),
                 label: const Text('Add Elective'),
               ),
@@ -4336,7 +4346,7 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
     bool danger = false,
   }) {
     return TextButton.icon(
-      onPressed: _busy ? null : onTap,
+      onPressed: _busy || (_readOnlyYear && label != 'View') ? null : onTap,
       icon: Icon(icon, size: 16),
       label: Text(label),
       style: TextButton.styleFrom(

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import 'api_service.dart';
+import 'school_period.dart';
 
 /// Error from the Academic Management API. [message] is safe to show;
 /// [issues] carries the detail lines of a failed publish check.
@@ -32,7 +33,9 @@ class AcademicApi {
     Map<String, dynamic>? body,
     Map<String, String?>? query,
   }) async {
-    final params = <String, String>{};
+    final params = <String, String>{
+      if (SchoolPeriod.year != null) 'calendar_year': SchoolPeriod.year!,
+    };
     query?.forEach((k, v) {
       if (v != null && v.isNotEmpty) params[k] = v;
     });

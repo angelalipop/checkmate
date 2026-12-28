@@ -65,6 +65,11 @@ Future<Response> onRequest(RequestContext context) async {
   } on ArgumentError catch (e) {
     return _error(400, '${e.message}');
   } on ServerException catch (e) {
+    if (e.code == 'P0001')
+      return Response.json(
+        statusCode: 409,
+        body: {'status': 'error', 'message': e.message},
+      );
     if (e.code == '23505') {
       return _error(409, 'This section already exists for that term.');
     }

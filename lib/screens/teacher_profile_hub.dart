@@ -147,7 +147,6 @@ enum SettingsTarget { scans, review, subjects }
 
 enum _Page {
   account('Account', 'Account settings', Icons.person_outline),
-  security('Account', 'Security and login', Icons.lock_outline),
   general('App', 'General', Icons.settings_outlined),
   appearance('App', 'Appearance', Icons.palette_outlined),
   grading('App', 'Grading preferences', Icons.menu_book_outlined),
@@ -208,7 +207,6 @@ class _SettingsState extends State<TeacherProfileHub> {
   final profile = List.generate(3, (_) => TextEditingController());
   Map<String, String> account = {};
   bool editing = false;
-  final passwords = List.generate(3, (_) => TextEditingController());
   bool fetching = false, loaded = false, busy = false;
   String? failure;
   String years = '';
@@ -222,9 +220,6 @@ class _SettingsState extends State<TeacherProfileHub> {
 
   void choosePage(_Page next) {
     if (locked || page == next) return;
-    for (final c in passwords) {
-      c.clear();
-    }
     setState(() => page = next);
     if ((next == _Page.account || next == _Page.general) &&
         !loaded &&
@@ -347,48 +342,9 @@ class _SettingsState extends State<TeacherProfileHub> {
     }
   }
 
-  Future<void> updatePassword() async {
-    if (locked) return;
-    final current = passwords[0].text;
-    final next = passwords[1].text;
-    if (current.isEmpty ||
-        next.length < 8 ||
-        current == next ||
-        passwords[2].text != next) {
-      feedback(
-        current.isEmpty
-            ? 'Enter your current password.'
-            : next.length < 8
-            ? 'Use at least 8 characters.'
-            : current == next
-            ? 'Choose a different password.'
-            : 'New passwords do not match.',
-      );
-      return;
-    }
-    FocusScope.of(context).unfocus();
-    setState(() => busy = true);
-    try {
-      await widget.api.changePassword(current, next);
-      if (!mounted) return;
-      for (final c in passwords) {
-        c.clear();
-      }
-      feedback('Password changed.');
-    } catch (_) {
-      if (mounted) {
-        feedback(
-          'Could not confirm the change. Check your current password and connection.',
-        );
-      }
-    } finally {
-      if (mounted) setState(() => busy = false);
-    }
-  }
-
   @override
   void dispose() {
-    for (final c in [search, ...profile, ...passwords]) {
+    for (final c in [search, ...profile]) {
       c.dispose();
     }
     if (widget.session == null) session.displayName.dispose();
@@ -824,25 +780,20 @@ class _SettingsState extends State<TeacherProfileHub> {
         ),
       ]);
 
-  Widget field(String label, int index, String hint, {bool password = false}) =>
-      stack([
-        Text(label, style: _title(context, 14)),
-        const SizedBox(height: 5),
-        TextField(
-          key: ValueKey(label),
-          controller: password ? passwords[index] : profile[index],
-          enabled: !locked,
-          obscureText: password,
-          autocorrect: false,
-          enableSuggestions: !password,
-          maxLength: password ? null : 50,
-          keyboardType: password
-              ? TextInputType.visiblePassword
-              : TextInputType.name,
-          style: TextStyle(color: ink),
-          decoration: input(hint).copyWith(counterText: ''),
-        ),
-      ]);
+  Widget field(String label, int index, String hint) => stack([
+    Text(label, style: _title(context, 14)),
+    const SizedBox(height: 5),
+    TextField(
+      key: ValueKey(label),
+      controller: profile[index],
+      enabled: !locked,
+      autocorrect: false,
+      maxLength: 50,
+      keyboardType: TextInputType.name,
+      style: TextStyle(color: ink),
+      decoration: input(hint).copyWith(counterText: ''),
+    ),
+  ]);
 
   Widget notice(String message, IconData icon, {Color? accent}) => tile(
     Row(
@@ -945,7 +896,7 @@ class _SettingsState extends State<TeacherProfileHub> {
         if (account['is_test_account'] == 'true') ...[
           detail('Test account login', 'email'),
           note(
-            'Email recovery is disabled for this test account. You can change your password under Security and login.',
+            'Email recovery is disabled for this test account. Contact your administrator for help signing in.',
           ),
         ] else
           detail('STI Email', 'sti_email'),
@@ -960,24 +911,6 @@ class _SettingsState extends State<TeacherProfileHub> {
 
   Widget content() => switch (page) {
     _Page.account => accountPanel(),
-    _Page.security => panel(
-      stack([
-        notice(
-          'Enter your current CheckMate password and choose a different password of at least 8 characters.',
-          Icons.lock_outline,
-        ),
-        gap,
-        field('Current password', 0, 'Enter current password', password: true),
-        gap,
-        field('New password', 1, 'Enter new password', password: true),
-        gap,
-        field('Confirm new password', 2, 'Repeat new password', password: true),
-        actions(
-          busy ? 'Please wait…' : 'Change password',
-          locked ? null : updatePassword,
-        ),
-      ]),
-    ),
     _Page.general => panel(
       stack([
         info(

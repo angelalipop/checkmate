@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'package:postgres/postgres.dart';
 
 import 'package:server/academic/academic_exception.dart';
+import 'package:server/calendar/school_year.dart';
 import 'package:server/database.dart';
 
 export 'package:server/academic/academic_exception.dart';
@@ -22,7 +24,6 @@ class AcademicService {
   static final RegExp _courseCode = RegExp(
     r'^[A-Za-z0-9][A-Za-z0-9 ._/-]{1,29}$',
   );
-  static final RegExp _schoolYear = RegExp(r'^[0-9]{4}-[0-9]{4}$');
 
   /// OJT / practicum / internship / work immersion are not added.
   static final RegExp _ojtLike = RegExp(
@@ -67,9 +68,19 @@ class AcademicService {
     return e;
   }
 
+  // Each request has a private selected year. A transaction-local setting
+  // prevents one pool borrower from inheriting another administrator's year.
+  static String? get _calendarYear => Zone.current[#checkMateYear] as String?;
+
   static Future<T> _tx<T>(Future<T> Function(TxSession tx) body) async {
     try {
-      return await Database.pool.runTx(body);
+      return await Database.pool.runTx((tx) async {
+        await tx.execute(
+          Sql.named('SELECT cm_require_open_year(@sy::text)'),
+          parameters: {'sy': _calendarYear},
+        );
+        return body(tx);
+      });
     } catch (e) {
       final mapped = mapError(e);
       if (mapped is AcademicException) throw mapped;
@@ -97,23 +108,18 @@ class AcademicService {
 
   static int _term(Object? raw) {
     final v = int.tryParse(raw?.toString() ?? '');
-    if (v == null || v < 1 || v > 2) {
-      throw AcademicException('Semester must be 1 or 2.');
+    if (v == null || v < 1 || v > 3) {
+      throw AcademicException(
+        'Choose semester 1 or 2 for College or term 1 to 3 for SHS.',
+      );
     }
     return v;
   }
 
-  static String _validateSchoolYear(Object? raw) {
-    final v = _text(raw);
-    if (!_schoolYear.hasMatch(v)) {
-      throw AcademicException('School year must look like 2025-2026.');
+  static void _checkTermForLevel(Map<String, dynamic> plan, int term) {
+    if (term == 3 && plan['level'] != 'shs') {
+      throw AcademicException('College has only two semesters.');
     }
-    final a = int.parse(v.substring(0, 4));
-    final b = int.parse(v.substring(5));
-    if (b != a + 1) {
-      throw AcademicException('School year must span consecutive years.');
-    }
-    return v;
   }
 
   /// Archives a row while preserving it in PostgreSQL.
@@ -156,6 +162,9 @@ class AcademicService {
       (SELECT c.code FROM curricula c
         WHERE c.program_id = p.id AND c.is_deleted = FALSE
           AND c.status = 'published'
+          AND (@sy::text IS NULL OR EXISTS (
+            SELECT FROM calendar_curricula cy
+            WHERE cy.school_year=@sy AND cy.curriculum_id=c.id))
         ORDER BY c.code DESC LIMIT 1)
     FROM academic_programs p
   ''';
@@ -173,7 +182,7 @@ class AcademicService {
                OR COALESCE(p.department, '') ILIKE '%' || @q::text || '%')
         ORDER BY p.level DESC, p.department NULLS LAST, p.code
       '''),
-      parameters: {'q': term},
+      parameters: {'q': term, 'sy': _calendarYear},
     );
     return result.map(_programJson).toList();
   }
@@ -181,7 +190,7 @@ class AcademicService {
   static Future<Map<String, dynamic>> _programById(Session s, int id) async {
     final result = await s.execute(
       Sql.named('$_programSelect WHERE p.id = @id AND p.is_deleted = FALSE'),
-      parameters: {'id': id},
+      parameters: {'id': id, 'sy': _calendarYear},
     );
     if (result.isEmpty) {
       throw AcademicException('Program not found.', statusCode: 404);
@@ -527,9 +536,11 @@ class AcademicService {
         WHERE c.program_id = @pid AND c.is_deleted = FALSE
           AND p.is_deleted = FALSE
           AND (@status::text IS NULL OR c.status = @status::text)
-        ORDER BY c.code DESC
+        AND (c.setup_year IS NULL OR c.setup_year=@sy::text
+          OR (c.status='published' AND (@sy::text IS NULL OR c.setup_year<=@sy)))
+        ORDER BY EXISTS(SELECT FROM calendar_curricula cy WHERE cy.curriculum_id=c.id AND cy.school_year=@sy::text) DESC,c.code DESC
       '''),
-      parameters: {'pid': programId, 'status': filter},
+      parameters: {'pid': programId, 'status': filter, 'sy': _calendarYear},
     );
     return result.map(_curriculumJson).toList();
   }
@@ -600,12 +611,30 @@ class AcademicService {
     Session s,
     int curriculumId,
   ) async {
+    final owner = await s.execute(
+      Sql.named('SELECT setup_year FROM curricula WHERE id=@id FOR UPDATE'),
+      parameters: {'id': curriculumId},
+    );
+    if (owner.isNotEmpty &&
+        owner.first[0] != null &&
+        owner.first[0] != _calendarYear) {
+      throw AcademicException(
+        'This curriculum belongs to another school year.',
+        statusCode: 409,
+      );
+    }
     final c = await _curriculumById(s, curriculumId);
     if (c['status'] != 'draft') {
       throw AcademicException(
         'A published curriculum is read-only. Copy it to a draft '
         'to make changes.',
         statusCode: 409,
+      );
+    }
+    if (owner.first[0] == null) {
+      await s.execute(
+        Sql.named('UPDATE curricula SET setup_year=@sy WHERE id=@id'),
+        parameters: {'sy': _calendarYear, 'id': curriculumId},
       );
     }
     return c;
@@ -727,6 +756,7 @@ class AcademicService {
               );
             }
             final term = _term(row['term']);
+            _checkTermForLevel(program, term);
             final subjectId = await _resolveSubject(tx, row);
             order++;
             await tx.execute(
@@ -988,7 +1018,8 @@ class AcademicService {
       final term = _int(r[1]);
       final code = r[2] as String?;
       final name = r[3]! as String;
-      final where = '${_yearLabel(c['level'] as String, year)}, Sem $term';
+      final where =
+          '${_yearLabel(c['level'] as String, year)}, ${shs ? 'Term' : 'Semester'} $term';
 
       if (year > maxYear) {
         issues.add('$name is placed in an invalid year level ($where).');
@@ -1106,12 +1137,13 @@ class AcademicService {
     String? q,
     String? schoolYear,
   }) async {
-    await _curriculumById(Database.pool, curriculumId);
+    final plan = await _curriculumById(Database.pool, curriculumId);
+    _checkTermForLevel(plan, term);
     final year = _year(yearLevel);
     final sem = _term(term);
     final sy = schoolYear == null || schoolYear.trim().isEmpty
         ? null
-        : _validateSchoolYear(schoolYear);
+        : validatedSchoolYear(schoolYear);
 
     final result = await Database.pool.execute(
       Sql.named('''
@@ -1205,6 +1237,7 @@ class AcademicService {
     return _tx((tx) async {
       final c = await _requireDraft(tx, curriculumId);
       _checkYearForLevel(c, year);
+      _checkTermForLevel(c, term);
       final subjectId = await _resolveSubject(tx, body);
 
       final dup = await tx.execute(
@@ -1270,6 +1303,7 @@ class AcademicService {
           ? _term(body['term'])
           : current['term'] as int;
       _checkYearForLevel(c, year);
+      _checkTermForLevel(c, term);
 
       final category = body.containsKey('category')
           ? _category(body['category'])
@@ -1381,7 +1415,8 @@ class AcademicService {
     final sem = _term(term);
 
     return _tx((tx) async {
-      await _requireDraft(tx, curriculumId);
+      final plan = await _requireDraft(tx, curriculumId);
+      _checkTermForLevel(plan, sem);
 
       final count = await tx.execute(
         Sql.named('''
@@ -1633,7 +1668,7 @@ curriculum_subject_id IN (
     required String schoolYear,
   }) async {
     await _curriculumById(Database.pool, curriculumId);
-    final sy = _validateSchoolYear(schoolYear);
+    final sy = validatedSchoolYear(schoolYear);
 
     final result = await Database.pool.execute(
       Sql.named('''
@@ -1674,7 +1709,7 @@ curriculum_subject_id IN (
     if (csId == null || electiveId == null) {
       throw AcademicException('Choose the subject slot and the elective.');
     }
-    final sy = _validateSchoolYear(body['school_year']);
+    final sy = validatedSchoolYear(body['school_year']);
 
     return _tx((tx) async {
       await _curriculumById(tx, curriculumId);
@@ -1725,7 +1760,7 @@ curriculum_subject_id IN (
     required String schoolYear,
     int? actor,
   }) async {
-    final sy = _validateSchoolYear(schoolYear);
+    final sy = validatedSchoolYear(schoolYear);
     await _tx((tx) async {
       await _curriculumById(tx, curriculumId);
       await _requireMember(tx, curriculumId, curriculumSubjectId);

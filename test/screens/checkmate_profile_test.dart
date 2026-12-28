@@ -8,7 +8,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 class _Api extends TeacherSettingsApi {
   int writes = 0;
-  int changes = 0;
   int requests = 0, resets = 0;
   @override
   Future<void> requestCode(String email) async {
@@ -50,11 +49,6 @@ class _Api extends TeacherSettingsApi {
     }
     return record;
   }
-
-  @override
-  Future<void> changePassword(String current, String next) async {
-    changes++;
-  }
 }
 
 void main() {
@@ -63,8 +57,10 @@ void main() {
   Future<void> open(WidgetTester t, {double width = 1280}) async {
     api = _Api();
     account = SettingsSession();
-    await t.binding.setSurfaceSize(Size(width, 1000));
-    addTearDown(() => t.binding.setSurfaceSize(null));
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = Size(width, 1000);
+    addTearDown(t.view.resetPhysicalSize);
+    addTearDown(t.view.resetDevicePixelRatio);
     await t.pumpWidget(
       MaterialApp(
         theme: CmTheme.light,
@@ -75,40 +71,48 @@ void main() {
   }
 
   Future<void> tap(WidgetTester t, String label) async {
+    await t.pumpAndSettle();
     final f = find.text(label).first;
     await t.ensureVisible(f);
+    await t.pumpAndSettle();
     await t.tap(f);
     await t.pumpAndSettle();
   }
 
-  testWidgets('Test teacher sees the legacy login and can change password', (
-    t,
-  ) async {
-    api = _Api();
-    api.record.addAll({
-      'is_test_account': 'true',
-      'sti_email': '',
-      'email': 'binene.20260001@sti.checkmate.com',
-    });
-    await t.binding.setSurfaceSize(const Size(1280, 1000));
-    addTearDown(() => t.binding.setSurfaceSize(null));
-    await t.pumpWidget(
-      MaterialApp(
-        theme: CmTheme.light,
-        home: TeacherProfileHub(
-          name: 'Teacher',
-          api: api,
-          session: SettingsSession(),
+  testWidgets(
+    'Test accounts show their login and correct recovery instructions',
+    (t) async {
+      api = _Api();
+      api.record.addAll({
+        'is_test_account': 'true',
+        'sti_email': '',
+        'email': 'binene.20260001@sti.checkmate.com',
+      });
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = const Size(1280, 1000);
+      addTearDown(t.view.resetPhysicalSize);
+      addTearDown(t.view.resetDevicePixelRatio);
+      await t.pumpWidget(
+        MaterialApp(
+          theme: CmTheme.light,
+          home: TeacherProfileHub(
+            name: 'Teacher',
+            api: api,
+            session: SettingsSession(),
+          ),
         ),
-      ),
-    );
-    await t.pumpAndSettle();
-    expect(find.text('Test account login'), findsOneWidget);
-    expect(find.text('binene.20260001@sti.checkmate.com'), findsOneWidget);
-    expect(find.text('STI Email'), findsNothing);
-    await tap(t, 'Security and login');
-    expect(find.text('Change password'), findsOneWidget);
-  });
+      );
+      await t.pumpAndSettle();
+      expect(find.text('Test account login'), findsOneWidget);
+      expect(find.text('binene.20260001@sti.checkmate.com'), findsOneWidget);
+      expect(find.text('STI Email'), findsNothing);
+      expect(
+        find.textContaining('Contact your administrator for help signing in.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Security and login'), findsNothing);
+    },
+  );
   testWidgets('Only confirmed corrections use the edit', (t) async {
     await open(t);
     expect(account.displayName.value, 'Alec Cruz');
@@ -129,41 +133,25 @@ void main() {
     expect(account.displayName.value, 'Alex Cruz');
     expect(find.text('Edit once'), findsNothing);
   });
-  testWidgets(
-    'Password mismatch is rejected and successful change clears fields',
-    (t) async {
-      await open(t);
-      await tap(t, 'Security and login');
-      await t.enterText(
-        find.byKey(const ValueKey('Current password')),
-        'test-password-A',
-      );
-      await t.enterText(
-        find.byKey(const ValueKey('New password')),
-        'test-password-B',
-      );
-      await tap(t, 'Change password');
-      expect(api.changes, 0);
-      await t.enterText(
-        find.byKey(const ValueKey('Confirm new password')),
-        'test-password-B',
-      );
-      await tap(t, 'Change password');
-      expect(api.changes, 1);
-      expect(
-        t
-            .widget<TextField>(find.byKey(const ValueKey('Current password')))
-            .controller!
-            .text,
-        isEmpty,
-      );
-    },
-  );
-  testWidgets('Recovery appears only at teacher login', (t) async {
+  testWidgets('Settings exclude password controls and search results', (
+    t,
+  ) async {
     await open(t);
-    await tap(t, 'Security and login');
+    expect(find.text('General'), findsOneWidget);
+    expect(find.text('Security and login'), findsNothing);
+    expect(find.text('Change password'), findsNothing);
+    expect(find.byKey(const ValueKey('Current password')), findsNothing);
     expect(find.text('Forgot password?'), findsNothing);
-    expect(find.text('Change password'), findsOneWidget);
+    final search = find.widgetWithText(TextField, 'Search settings');
+    await t.enterText(search, 'security');
+    await t.pumpAndSettle();
+    expect(find.text('No matching settings'), findsOneWidget);
+    await t.enterText(search, 'general');
+    await t.pumpAndSettle();
+    await tap(t, 'General');
+    expect(find.text('Academic defaults'), findsOneWidget);
+  });
+  testWidgets('Recovery stays available at teacher sign-in', (t) async {
     await t.pumpWidget(
       MaterialApp(
         key: UniqueKey(),
@@ -172,6 +160,7 @@ void main() {
       ),
     );
     await t.pumpAndSettle();
+    expect(find.text('Password requirements'), findsNothing);
     await tap(t, 'Forgot password?');
     expect(find.byType(ForgotPasswordScreen), findsOneWidget);
   });
@@ -203,16 +192,17 @@ void main() {
     expect(api.requests, 1);
     await t.enterText(
       find.byKey(const ValueKey('New password')),
-      'test-password-C',
+      'Teacher@Reset123',
     );
     await t.enterText(
       find.byKey(const ValueKey('Confirm new password')),
-      'test-password-C',
+      'Teacher@Reset123',
     );
     await t.enterText(
       find.byKey(const ValueKey('Verification code')),
       '12345678',
     );
+    await t.pump();
     await tap(t, 'Reset password');
     expect(api.resets, 0);
     expect(find.text('Invalid code'), findsOneWidget);
@@ -220,15 +210,17 @@ void main() {
       find.byKey(const ValueKey('Verification code')),
       '01234567',
     );
+    await t.pump();
     await tap(t, 'Reset password');
     expect(api.resets, 1);
-    expect(api.changes, 0);
     expect(find.text('Start'), findsOneWidget);
   });
   testWidgets('Drawer and appearance work at mobile width', (t) async {
     await open(t, width: 375);
     await t.tap(find.byTooltip('Toggle settings menu'));
     await t.pumpAndSettle();
+    expect(find.text('Security and login'), findsNothing);
+    expect(find.text('Change password'), findsNothing);
     await tap(t, 'Appearance');
     await tap(t, 'Dark');
     expect(find.byIcon(Icons.check), findsOneWidget);

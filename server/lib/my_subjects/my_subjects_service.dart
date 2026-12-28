@@ -79,10 +79,7 @@ class MySubjectsService {
           WHERE LOWER(sec.name) = LOWER(c.section)
             AND (c.school_year IS NULL OR sec.school_year = c.school_year)
           ORDER BY (
-                     c.semester IS NOT DISTINCT FROM CASE sec.semester
-                       WHEN 1 THEN '1st Semester'
-                       WHEN 2 THEN '2nd Semester'
-                     END
+                     cm_semester(c.semester) IS NOT DISTINCT FROM sec.semester
                    ) DESC,
                    sec.school_year DESC, sec.semester DESC
           LIMIT 1

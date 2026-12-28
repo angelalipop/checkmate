@@ -120,22 +120,9 @@ class ExamAccess {
         '''
         SELECT 1
         FROM exam_attempts t
-        JOIN exams e ON e.id = t.exam_id
-        LEFT JOIN classes c ON c.id = e.class_id
-        LEFT JOIN students st ON st.id = t.student_id
-        LEFT JOIN classes sc ON sc.id = st.class_id
-        WHERE t.id = @id
-          AND (
-            c.teacher_id = @user_id
-            OR sc.teacher_id = @user_id
-            OR EXISTS (
-              SELECT 1
-              FROM exam_class_assignments x
-              JOIN classes c2 ON c2.id = x.class_id
-              WHERE x.exam_id = e.id
-                AND c2.teacher_id = @user_id
-            )
-          )
+        JOIN students st ON st.id = t.student_id
+        JOIN classes sc ON sc.id = st.class_id
+        WHERE t.id = @id AND sc.teacher_id = @user_id
         ''',
         attemptId,
         a.id,

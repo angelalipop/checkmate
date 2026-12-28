@@ -187,6 +187,10 @@ class _Subject {
   }
 
   String get semesterLabel {
+    final n = semester;
+    if (department == 'shs' && n != null && n >= 1 && n <= 3) {
+      return const ['1st Term', '2nd Term', '3rd Term'][n - 1];
+    }
     switch (semester) {
       case 1:
         return '1st Semester';
@@ -631,6 +635,7 @@ class _MySubjectsScreenState extends State<MySubjectsScreen> {
         ],
         onChanged: (v) => setState(() {
           _dept = v;
+          if (v == 'college' && _semester == '3') _semester = 'all';
           _program = 'all';
           _year = 'all';
         }),
@@ -657,12 +662,31 @@ class _MySubjectsScreenState extends State<MySubjectsScreen> {
         onChanged: (v) => setState(() => _year = v),
       ),
       _FilterField(
-        label: 'Semester',
+        label: _dept == 'shs'
+            ? 'Term'
+            : _dept == 'college'
+            ? 'Semester'
+            : 'Period',
         value: _semester,
-        options: const [
-          MapEntry('all', 'All'),
-          MapEntry('1', 'First Semester'),
-          MapEntry('2', 'Second Semester'),
+        options: [
+          const MapEntry('all', 'All'),
+          MapEntry(
+            '1',
+            _dept == 'shs'
+                ? 'First Term'
+                : _dept == 'college'
+                ? 'First Semester'
+                : 'First',
+          ),
+          MapEntry(
+            '2',
+            _dept == 'shs'
+                ? 'Second Term'
+                : _dept == 'college'
+                ? 'Second Semester'
+                : 'Second',
+          ),
+          if (_dept != 'college') const MapEntry('3', 'Third Term'),
         ],
         onChanged: (v) => setState(() => _semester = v),
       ),

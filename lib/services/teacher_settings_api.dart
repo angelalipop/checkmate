@@ -79,12 +79,4 @@ class TeacherSettingsApi {
       );
     }
   }
-
-  Future<void> changePassword(String current, String next) async {
-    await ApiService.changePassword(
-      token: await _token(),
-      currentPassword: current,
-      newPassword: next,
-    );
-  }
 }

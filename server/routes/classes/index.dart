@@ -118,6 +118,11 @@ Future<Response> onRequest(RequestContext context) async {
         );
     }
   } on ServerException catch (e) {
+    if (e.code == 'P0001')
+      return Response.json(
+        statusCode: 409,
+        body: {'status': 'error', 'message': e.message},
+      );
     if (e.code == '23505') {
       return Response.json(
         statusCode: 409,
