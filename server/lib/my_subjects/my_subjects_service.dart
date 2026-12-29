@@ -781,6 +781,7 @@ class MySubjectsService {
     return {
       'assessments': assessments,
       'students': students,
+      'grading_scope': 'subject_v1',
       'preferences': preferences,
     };
   }
@@ -1034,18 +1035,21 @@ class MySubjectsService {
     int teacherId,
     int classId,
   ) async {
-    await _ownedClassSubjects(teacherId, [classId]);
     final rows = await Database.pool.execute(
-      Sql.named(
-        'SELECT pt,quiz,exam,prelims,midterm,pre_finals,finals FROM class_grading_preferences WHERE class_id=@id',
-      ),
-      parameters: {'id': classId},
+      Sql.named('''
+        SELECT g.pt,g.quiz,g.exam,g.prelims,g.midterm,g.pre_finals,g.finals
+        FROM checkmate_grading_scope s LEFT JOIN subject_grading_preferences g
+        USING(teacher_id,subject_id,academic_year,term_key)
+        WHERE s.class_id=@id AND s.teacher_id=@teacher
+      '''),
+      parameters: {'id': classId, 'teacher': teacherId},
     );
-    if (rows.isEmpty) return Map<String, num>.of(GradingCalculator.defaults);
-    final keys = GradingCalculator.defaults.keys.toList();
-    return {
-      for (var i = 0; i < keys.length; i++) keys[i]: _num(rows.first[i])!,
-    };
+    if (rows.isEmpty) {
+      throw MySubjectsException('Subject not found.', statusCode: 404);
+    }
+    if (rows.first[0] == null) return Map<String,num>.of(GradingCalculator.defaults);
+    const keys = ['pt','quiz','exam','prelims','midterm','pre_finals','finals'];
+    return {for (var i=0;i<keys.length;i++) keys[i]: _num(rows.first[i])!};
   }
 
   static Future<Map<String, num>> saveGradingPreferences(
@@ -1053,22 +1057,30 @@ class MySubjectsService {
     int classId,
     Map<String, dynamic> input,
   ) async {
-    await _ownedClassSubjects(teacherId, [classId]);
-    final Map<String, num> weights;
+    final Map<String,num> weights;
     try {
       weights = GradingCalculator.validatePreferences(input);
     } on ArgumentError catch (e) {
       throw MySubjectsException(e.message.toString());
     }
-    await Database.pool.execute(
+    // One owned class resolves the offering. No class ID is persisted.
+    final rows = await Database.pool.execute(
       Sql.named('''
-        INSERT INTO class_grading_preferences(class_id,pt,quiz,exam,prelims,midterm,pre_finals,finals,updated_by)
-        VALUES(@id,@pt,@quiz,@exam,@prelims,@midterm,@pre_finals,@finals,@teacher)
-        ON CONFLICT(class_id) DO UPDATE SET pt=EXCLUDED.pt,quiz=EXCLUDED.quiz,exam=EXCLUDED.exam,
-         prelims=EXCLUDED.prelims,midterm=EXCLUDED.midterm,pre_finals=EXCLUDED.pre_finals,finals=EXCLUDED.finals,updated_by=EXCLUDED.updated_by,updated_at=NOW()
+        INSERT INTO subject_grading_preferences
+        (teacher_id,subject_id,academic_year,term_key,pt,quiz,exam,prelims,midterm,pre_finals,finals)
+        SELECT teacher_id,subject_id,academic_year,term_key,
+               @pt,@quiz,@exam,@prelims,@midterm,@pre_finals,@finals
+        FROM checkmate_grading_scope WHERE class_id=@id AND teacher_id=@teacher
+        ON CONFLICT (teacher_id,subject_id,academic_year,term_key) DO UPDATE
+        SET pt=excluded.pt,quiz=excluded.quiz,exam=excluded.exam,prelims=excluded.prelims,
+        midterm=excluded.midterm,pre_finals=excluded.pre_finals,finals=excluded.finals,updated_at=now()
+        RETURNING subject_id
       '''),
       parameters: {...weights, 'id': classId, 'teacher': teacherId},
     );
+    if (rows.isEmpty) {
+      throw MySubjectsException('Subject not found.', statusCode: 404);
+    }
     return weights;
   }
 }

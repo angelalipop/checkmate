@@ -1,3 +1,5 @@
+import '../services/auth_storage.dart' as termAuth;
+import '../services/my_subjects_api_service.dart' as termApi;
 import '../services/teacher_settings_api.dart';
 import 'my_subjects_screen.dart' show GradingPreferencesPanel;
 
@@ -210,6 +212,45 @@ class _SettingsState extends State<TeacherProfileHub> {
   bool fetching = false, loaded = false, busy = false;
   String? failure;
   String years = '';
+  String _schoolTerm = '—';
+  bool _termLoading = false;
+  bool _termFailed = false;
+  int _termRequest = 0;
+
+  Future<void> _loadAssignedTerms() async {
+    final request = ++_termRequest;
+    setState(() {
+      _termLoading = true;
+      _termFailed = false;
+    });
+    try {
+      final token = await termAuth.AuthStorage.getToken();
+      if (token == null || token.isEmpty) throw StateError('Sign in again.');
+      final subjects = await termApi.MySubjectsApi.subjects(token);
+      if (!mounted || request != _termRequest) return;
+      final levels = <String>{};
+      for (final subject in subjects) {
+        final sections = subject['sections'];
+        if (sections is! List || !sections.any((s) =>
+            s is Map && (int.tryParse('${s['class_id']}') ?? 0) > 0)) continue;
+        final period = subject['semester']?.toString().trim() ?? '';
+        if (period.isNotEmpty && !RegExp(r'^1(?!\d)').hasMatch(period)) continue;
+        final level = subject['department']?.toString().trim().toLowerCase();
+        if (level != null) levels.add(level);
+      }
+      final labels = [
+        if (levels.contains('college')) '1st Semester',
+        if (levels.contains('shs')) '1st Term',
+      ];
+      _schoolTerm = labels.isEmpty ? '—' : labels.join(' · ');
+    } catch (_) {
+      if (!mounted || request != _termRequest) return;
+      _termFailed = true;
+      _schoolTerm = 'Unable to load school term';
+    } finally {
+      if (mounted && request == _termRequest) setState(() => _termLoading = false);
+    }
+  }
   bool get locked => saving || busy;
 
   @override
@@ -221,6 +262,7 @@ class _SettingsState extends State<TeacherProfileHub> {
   void choosePage(_Page next) {
     if (locked || page == next) return;
     setState(() => page = next);
+    if (next == _Page.general) _loadAssignedTerms();
     if ((next == _Page.account || next == _Page.general) &&
         !loaded &&
         !fetching) {
@@ -835,7 +877,7 @@ class _SettingsState extends State<TeacherProfileHub> {
       const SizedBox(height: 6),
       tile(
         SelectableText(
-          value.isEmpty ? 'Not provided by admin' : value,
+          value.isEmpty ? (key == 'teacher_id_no' ? 'Not assigned yet' : 'Not provided by admin') : value,
           style: TextStyle(
             color: value.isEmpty ? CmTheme.mutedInk(context) : ink,
           ),
@@ -864,19 +906,23 @@ class _SettingsState extends State<TeacherProfileHub> {
           allowed ? Icons.info_outline : Icons.lock_outline,
         ),
         gap,
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(child: detail('Registered Name', 'name')),
-            if (allowed && !editing) ...[
-              space,
-              TextButton.icon(
-                onPressed: locked ? null : () => setState(() => editing = true),
-                icon: const Icon(Icons.edit_outlined, size: 17),
-                label: const Text('Edit once'),
-              ),
+        pair(
+          detail('Teacher ID No. (automatic)', 'teacher_id_no'),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: detail('Registered Name', 'name')),
+              if (allowed && !editing) ...[
+                space,
+                TextButton.icon(
+                  onPressed: locked ? null : () => setState(() => editing = true),
+                  icon: const Icon(Icons.edit_outlined, size: 17),
+                  label: const Text('Edit once'),
+                ),
+              ],
             ],
-          ],
+          ),
+          min: 760,
         ),
         if (editing) ...[
           gap,
@@ -916,7 +962,7 @@ class _SettingsState extends State<TeacherProfileHub> {
         info(
           Icons.settings_outlined,
           'Academic defaults',
-          'School years come from your assigned classes. The term follows the subject selected for an assessment.',
+          'School years and terms come from your assigned classes.',
         ),
         if (failure != null) ...[
           gap,
@@ -940,7 +986,9 @@ class _SettingsState extends State<TeacherProfileHub> {
             tile(
               stack([
                 note('School term'),
-                heading('Set by the selected subject'),
+                heading(_termLoading ? 'Loading…' : _schoolTerm),
+                if (_termFailed)
+                  TextButton(onPressed: _loadAssignedTerms, child: const Text('Retry')),
               ]),
             ),
           ),

@@ -1557,6 +1557,23 @@ class _TeacherFormDialogState extends State<_TeacherFormDialog> {
             ),
           ],
           const SizedBox(height: 12),
+          _labeled(
+            'Teacher ID No. (automatic)',
+            InputDecorator(
+              decoration: _fieldDecoration().copyWith(
+                suffixIcon: const Icon(Icons.lock_outline, size: 18),
+              ),
+              child: SelectableText(
+                !_isEdit
+                    ? 'Generated when the account is created'
+                    : _teacherNo.text.trim().isEmpty
+                        ? 'Assigned when this profile is saved'
+                        : _teacherNo.text,
+                style: TextStyle(color: CmTheme.primaryInk(context)),
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
           _labeled('First Name', _nameField(_first, firstError)),
           const SizedBox(height: 14),
           if (_isEdit && _tMiddle(widget.teacher!).isNotEmpty) ...[

@@ -1,3 +1,4 @@
+import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 
 import '../services/school_calendar.dart';
@@ -230,8 +231,11 @@ class SchoolHeader extends StatelessWidget {
   }
 }
 
+enum CalendarDestination { teachers, sections, academic }
+
 class SchoolDashboard extends StatelessWidget {
-  const SchoolDashboard(this.model, {super.key});
+  const SchoolDashboard(this.model, {super.key, this.onOpen});
+  final ValueChanged<CalendarDestination>? onOpen;
   final CalendarController model;
   @override
   Widget build(BuildContext context) {
@@ -407,7 +411,7 @@ class SchoolDashboard extends StatelessWidget {
       ),
     ];
     final view = OutlinedButton.icon(
-      onPressed: () => _assignments(c, m),
+      onPressed: () => _assignments(c, m, onOpen),
       icon: const Icon(Icons.people_outline, size: 17),
       label: const Text('View assignments'),
       style: OutlinedButton.styleFrom(

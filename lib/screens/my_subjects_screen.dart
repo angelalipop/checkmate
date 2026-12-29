@@ -4918,8 +4918,7 @@ class _ScoreCell extends StatelessWidget {
   }
 }
 
-// The settings route can cover a mounted scorebook. Keep its section selected
-// and refresh only that book after a successful save.
+// Refresh open scorebooks for the selected subject after saving.
 final _openBooks = <_SectionPageState>[];
 
 class GradingPreferencesPanel extends StatefulWidget {
@@ -4934,15 +4933,21 @@ class GradingPreferencesPanel extends StatefulWidget {
 class _GradingPreferencesPanelState extends State<GradingPreferencesPanel> {
   static const _categories = _SectionPageState._categoryNames;
   final _fields = {
-    for (final key in [..._categories.keys, ...gradingPeriodLabels.keys])
-      key: TextEditingController(),
+    for (final k in [..._categories.keys, ...gradingPeriodLabels.keys])
+      k: TextEditingController(text: '0'),
   };
   List<_Subject> _subjects = [];
   _Subject? _subject;
-  _Section? _section;
   bool _loading = true, _saving = false, _ready = false;
   String? _failure, _message;
-  Map<String, String> _saved = {};
+  Map<String,int> _stored = {};
+  final _groups = <String,List<int>>{};
+  String _key(_Subject s) => '${s.subjectId}|${s.schoolYear?.trim() ?? ""}|${s.semester ?? ""}';
+  bool get _locked => _loading || _saving;
+  List<_Section> _targets(_Subject s) {
+    final seen = <int>{};
+    return s.sections.where((v) => v.classId > 0 && seen.add(v.classId)).toList();
+  }
 
   @override
   void initState() {
@@ -4952,114 +4957,56 @@ class _GradingPreferencesPanelState extends State<GradingPreferencesPanel> {
 
   @override
   void dispose() {
-    for (final controller in _fields.values) {
-      controller.dispose();
-    }
+    for (final field in _fields.values) { field.dispose(); }
     super.dispose();
   }
 
   Future<void> _loadSubjects() async {
-    setState(() {
-      _loading = true;
-      _failure = null;
-    });
+    setState(() { _loading = true; _failure = null; });
     try {
       final data = await MySubjectsApi.subjects(await _token());
       if (!mounted) return;
-      final subjects = data
-          .map(_Subject.fromJson)
-          .where((s) => s.sections.any((v) => v.classId > 0))
-          .toList();
-      final target = _openBooks.lastOrNull?._classId;
-      final subject = subjects
-          .where((s) => s.classIds.contains(target))
-          .firstOrNull;
-      final section = subject?.sections
-          .where((s) => s.classId == target)
-          .firstOrNull;
       setState(() {
-        _subjects = subjects;
-        _subject = subject;
-        _section = section;
+        _subjects = [];
+        _groups.clear();
+        for (final s in data.map(_Subject.fromJson)) {
+          if (s.subjectId == null || _targets(s).isEmpty) continue;
+          final key = _key(s);
+          if (!_groups.containsKey(key)) _subjects.add(s);
+          _groups.putIfAbsent(key, () => <int>[]).addAll(_targets(s).map((v) => v.classId));
+        }
         _loading = false;
       });
-      if (section != null) await _loadWeights(section);
     } catch (e) {
-      if (mounted) {
-        setState(() {
-          _failure = _err(e);
-          _loading = false;
-        });
-      }
+      if (mounted) setState(() { _failure = _err(e); _loading = false; });
     }
   }
 
-  Future<void> _loadWeights(_Section section) async {
+  void _clear([_Subject? subject]) {
+    FocusScope.of(context).unfocus();
+    for (final f in _fields.values) { f.text = '0'; }
     setState(() {
-      _section = section;
-      _loading = true;
+      _subject = subject;
+      _stored.clear();
       _ready = false;
-      _failure = null;
-      _message = null;
+      _loading = subject != null;
+      _failure = _message = null;
     });
-    try {
-      final result = await MySubjectsApi.scorebook(
-        await _token(),
-        section.classId,
-      );
-      if (!mounted) return;
-      final weights = result['preferences'];
-      if (weights is! Map || _fields.keys.any((k) => weights[k] == null)) {
-        throw Exception(
-          'Scorebook weights are incomplete. No changes were made.',
-        );
-      }
-      _saved = {for (final k in _fields.keys) k: '${weights[k]}'};
-      _reset();
-      setState(() {
-        _loading = false;
-        _ready = true;
-      });
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _failure = _err(e);
-          _loading = false;
-        });
-      }
-    }
   }
-
-  void _reset() {
-    for (final k in _fields.keys) {
-      _fields[k]!.text = _saved[k]!;
-    }
-    setState(() => _message = null);
-  }
-
-  bool get _dirty =>
-      _ready && _fields.keys.any((k) => _fields[k]!.text != _saved[k]);
 
   Future<bool> _canSwitch() async {
     if (!_dirty) return true;
     return await showDialog<bool>(
-          context: context,
-          builder: (c) => AlertDialog(
-            title: const Text('Discard unsaved weights?'),
-            content: const Text('Switching classes will discard your edits.'),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(c, false),
-                child: const Text('Keep editing'),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.pop(c, true),
-                child: const Text('Discard'),
-              ),
-            ],
-          ),
-        ) ==
-        true;
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Discard unsaved weights?'),
+        content: const Text('Switching subjects will discard your edits.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Keep editing')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Discard')),
+        ],
+      ),
+    ) == true;
   }
 
   int? _hundredths(String key) {
@@ -5079,50 +5026,59 @@ class _GradingPreferencesPanelState extends State<GradingPreferencesPanel> {
     return sum;
   }
 
-  Future<void> _save() async {
-    final section = _section;
-    if (section == null || !_ready || _saving || _loading) return;
-    final categories = _total(_categories.keys);
-    final periods = _total(gradingPeriodLabels.keys);
-    if (categories != 10000 || periods != 10000) {
-      setState(
-        () => _message = categories == null || periods == null
-            ? 'Enter percentages from 0 to 100 with up to two decimal places.'
-            : 'Each group must total exactly 100%.',
-      );
-      return;
+  bool get _dirty => _ready && _fields.keys.any((k) => _hundredths(k) != _stored[k]);
+  bool get _valid => _total(_categories.keys) == 10000 &&
+      _total(gradingPeriodLabels.keys) == 10000;
+
+  Future<void> _select(_Subject? subject) async {
+    if (subject == null || _locked || !await _canSwitch() || !mounted) return;
+    _clear(subject);
+    try {
+      final id = _groups[_key(subject)]!.first;
+      final data = await MySubjectsApi.scorebook(await _token(), id);
+      if (!mounted) return;
+      if (data['grading_scope'] != 'subject_v1') {
+        throw Exception('Update the CheckMate API before editing subject weights.');
+      }
+      final source = data['preferences'];
+      if (source is! Map) throw Exception('Missing subject weights.');
+      final row = <String,int>{};
+      for (final k in _fields.keys) {
+        final n = num.tryParse('${source[k]}');
+        if (n == null || !n.isFinite || n < 0 || n > 100) {
+          throw Exception('Invalid subject weights.');
+        }
+        row[k] = (n * 100).round();
+      }
+      _stored = row;
+      for (final k in row.keys) { _fields[k]!.text = _formatScore(row[k]! / 100); }
+      setState(() { _ready = true; _loading = false; });
+    } catch (e) {
+      if (mounted) setState(() { _failure = _err(e); _loading = false; });
     }
-    final values = <String, num>{
-      for (final k in _fields.keys) k: _hundredths(k)! / 100,
-    };
+  }
+
+  Future<void> _save() async {
+    final subject = _subject;
+    if (subject == null || _locked || !_dirty || !_valid) return;
+    final ids = _groups[_key(subject)]!;
+    final next = {for (final k in _fields.keys) k: _hundredths(k)!};
+    final values = <String,num>{for (final k in next.keys) k: next[k]! / 100};
     FocusScope.of(context).unfocus();
     widget.onBusy(true);
-    setState(() {
-      _saving = true;
-      _message = null;
-    });
+    setState(() { _saving = true; _message = null; });
     try {
-      await MySubjectsApi.saveGradingPreferences(
-        await _token(),
-        section.classId,
-        values,
-      );
+      await MySubjectsApi.saveGradingPreferences(await _token(), ids.first, values);
       for (final book in _openBooks.toList()) {
-        if (book.mounted && book._classId == section.classId) {
-          await book._load();
-        }
+        if (book.mounted && ids.contains(book._classId)) book._load();
       }
       if (!mounted) return;
-      _saved = {for (final k in _fields.keys) k: _fields[k]!.text};
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Saved grading preferences for ${_subject!.code} · ${section.name}.',
-          ),
-        ),
-      );
+      _stored = next;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text('Saved weights for ${subject.code} · All sections.'),
+      ));
     } catch (e) {
-      if (mounted) setState(() => _message = _err(e));
+      if (mounted) _message = _err(e);
     } finally {
       if (mounted) {
         widget.onBusy(false);
@@ -5134,280 +5090,102 @@ class _GradingPreferencesPanelState extends State<GradingPreferencesPanel> {
   Widget _card(Widget child) => Container(
     padding: const EdgeInsets.all(18),
     decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(CmTheme.radiusCard),
       color: CmTheme.cardSurface(context),
       border: Border.all(color: CmTheme.hairline(context)),
-      boxShadow: CmTheme.cardShadowFor(context),
-    ),
-    child: child,
+      borderRadius: BorderRadius.circular(CmTheme.radiusCard),
+      boxShadow: [BoxShadow(color: CmTheme.panelShadow, blurRadius: 18, offset: const Offset(0,6))],
+    ), child: child,
   );
 
-  Widget _group(String title, Map<String, String> labels) {
+  Widget _pair(Widget a, Widget b) => LayoutBuilder(builder: (context, box) {
+    if (box.maxWidth < 700) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [a,const SizedBox(height:16),b]);
+    }
+    return IntrinsicHeight(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [Expanded(child:a),const SizedBox(width:16),Expanded(child:b)]));
+  });
+
+  Widget _group(String title, Map<String,String> labels) {
     final total = _total(labels.keys);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          title,
-          style: TextStyle(
-            color: CmTheme.primaryInk(context),
-            fontSize: 16,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        for (final entry in labels.entries)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            child: Row(
-              children: [
-                Expanded(child: Text(entry.value)),
-                const SizedBox(width: 8),
-                SizedBox(
-                  width: 104,
-                  child: Semantics(
-                    label: '${entry.value} percentage',
-                    child: TextField(
-                      controller: _fields[entry.key],
-                      enabled: !_saving,
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      onChanged: (_) => setState(() => _message = null),
-                      textAlign: TextAlign.end,
-                      style: TextStyle(color: CmTheme.primaryInk(context)),
-                      decoration: InputDecoration(
-                        isDense: true,
-                        filled: true,
-                        fillColor: CmTheme.fieldFill(context),
-                        suffixText: ' %',
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(
-                            CmTheme.radiusField,
-                          ),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderSide: BorderSide(
-                            color: CmTheme.brandStroke(context),
-                          ),
-                          borderRadius: BorderRadius.circular(
-                            CmTheme.radiusField,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            decoration: BoxDecoration(
-              color:
-                  (total == 10000
-                          ? CmTheme.successColor(context)
-                          : CmTheme.amberWarning)
-                      .withValues(alpha: .18),
-              borderRadius: BorderRadius.circular(CmTheme.radiusPill),
-            ),
-            child: Text(
-              total == null
-                  ? 'Check percentages'
-                  : 'Total · ${total % 100 == 0 ? total ~/ 100 : (total / 100).toStringAsFixed(2)}%',
-              style: TextStyle(
-                fontWeight: FontWeight.w600,
-                color: CmTheme.primaryInk(context),
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
+    final valid = total == 10000;
+    final border = OutlineInputBorder(borderRadius: BorderRadius.circular(CmTheme.radiusField),
+      borderSide: BorderSide(color:CmTheme.hairline(context)));
+    return _card(Column(crossAxisAlignment: CrossAxisAlignment.start,children:[
+      Text(title,style: TextStyle(color:CmTheme.primaryInk(context),fontSize:16,fontWeight:FontWeight.w700)),
+      const SizedBox(height:8),
+      for (final e in labels.entries)
+        Padding(padding: EdgeInsets.symmetric(vertical:labels.length == 3 ? 14 : 6),
+          child:Row(children:[
+            Expanded(child:Text(e.value)),const SizedBox(width:8),
+            SizedBox(width:94,child:Semantics(label:'${e.value} percentage',child:TextField(
+              enabled:_ready && !_locked, controller:_fields[e.key],
+              onChanged:(_)=>setState(() => _message = null),
+              keyboardType:const TextInputType.numberWithOptions(decimal:true),
+              textAlign:TextAlign.end,
+              decoration:InputDecoration(isDense:true,filled:true,fillColor:CmTheme.fieldFill(context),
+                contentPadding:const EdgeInsets.symmetric(horizontal:12,vertical:11),
+                suffixText:' %',border:border,enabledBorder:border,disabledBorder:border),
+            ))),
+          ])),
+      Divider(height:24,color:CmTheme.hairline(context)),
+      Container(padding:const EdgeInsets.symmetric(horizontal:12,vertical:6),
+        decoration:BoxDecoration(borderRadius:BorderRadius.circular(CmTheme.radiusPill),
+          color:valid ? CmTheme.successSoftFill(context) : CmTheme.fieldFill(context)),
+        child: Text(total == null ? 'Check percentages' : 'Total · ${_formatScore(total / 100)}%',
+          style:TextStyle(fontWeight:FontWeight.w600,color:!_ready ? CmTheme.mutedInk(context)
+            : valid ? CmTheme.successPillInk(context) : CmTheme.dangerColor(context)))),
+    ]));
   }
 
   @override
   Widget build(BuildContext context) {
-    final locked = _saving || _loading;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _card(
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                'Choose a subject and section. Changes apply only to that scorebook.',
-                style: TextStyle(color: CmTheme.mutedInk(context)),
-              ),
-              const SizedBox(height: 18),
-              if (_subjects.isNotEmpty) ...[
-                LayoutBuilder(
-                  builder: (_, size) {
-                    final subject = DropdownButton<_Subject>(
-                      isExpanded: true,
-                      value: _subject,
-                      hint: const Text('Select subject'),
-                      items: [
-                        for (final s in _subjects)
-                          DropdownMenuItem(
-                            value: s,
-                            child: Text(
-                              [
-                                    s.code,
-                                    s.name,
-                                    s.programCode,
-                                    s.yearLabel,
-                                    s.schoolYear,
-                                    s.semesterLabel,
-                                  ]
-                                  .whereType<String>()
-                                  .where((v) => v.isNotEmpty)
-                                  .join(' · '),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                      ],
-                      itemHeight: null,
-                      onChanged: locked
-                          ? null
-                          : (s) async {
-                              if (s == null ||
-                                  s == _subject ||
-                                  !await _canSwitch() ||
-                                  !mounted) {
-                                return;
-                              }
-                              setState(() {
-                                _subject = s;
-                                _section = null;
-                                _ready = false;
-                                _failure = null;
-                                _message = null;
-                              });
-                            },
-                    );
-                    final section = DropdownButton<_Section>(
-                      isExpanded: true,
-                      value: _section,
-                      hint: const Text('Select section'),
-                      items: [
-                        for (final v
-                            in _subject?.sections ?? const <_Section>[])
-                          if (v.classId > 0)
-                            DropdownMenuItem(value: v, child: Text(v.name)),
-                      ],
-                      onChanged: locked || _subject == null
-                          ? null
-                          : (v) async {
-                              if (v == null ||
-                                  v == _section ||
-                                  !await _canSwitch() ||
-                                  !mounted) {
-                                return;
-                              }
-                              await _loadWeights(v);
-                            },
-                    );
-                    if (size.maxWidth < 620) {
-                      return Column(
-                        children: [
-                          subject,
-                          const SizedBox(height: 10),
-                          section,
-                        ],
-                      );
-                    }
-                    return Row(
-                      children: [
-                        Expanded(child: subject),
-                        const SizedBox(width: 16),
-                        Expanded(child: section),
-                      ],
-                    );
-                  },
-                ),
-              ],
-            ],
-          ),
-        ),
-        const SizedBox(height: 16),
-        if (_loading)
-          const LinearProgressIndicator()
-        else if (_failure != null) ...[
-          Text(
-            _failure!,
-            style: TextStyle(color: CmTheme.dangerColor(context)),
-          ),
-          TextButton(
-            onPressed: () =>
-                _section == null ? _loadSubjects() : _loadWeights(_section!),
-            child: const Text('Retry'),
-          ),
-        ] else if (_subjects.isEmpty)
-          const Text('No assigned sections found.')
-        else if (_ready) ...[
-          LayoutBuilder(
-            builder: (c, bounds) {
-              final categories = _card(_group('Category weights', _categories));
-              final periods = _card(
-                _group('Grading-period weights', gradingPeriodLabels),
-              );
-              if (bounds.maxWidth < 650) {
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [categories, const SizedBox(height: 24), periods],
-                );
-              }
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(child: categories),
-                  const SizedBox(width: 24),
-                  Expanded(child: periods),
-                ],
-              );
-            },
-          ),
-          const SizedBox(height: 20),
-          Text(
-            'Each group must total 100%. Saving updates grade calculations for this section.',
-            style: TextStyle(color: CmTheme.mutedInk(context)),
-          ),
-          if (_message != null)
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: CmTheme.amberWarning.withValues(alpha: .12),
-                border: Border.all(color: CmTheme.amberWarning),
-                borderRadius: BorderRadius.circular(CmTheme.radiusTile),
-              ),
-              child: Text(
-                _message!,
-                style: TextStyle(color: CmTheme.primaryInk(context)),
-              ),
-            ),
-          const SizedBox(height: 16),
-          Wrap(
-            alignment: WrapAlignment.end,
-            spacing: 12,
-            runSpacing: 8,
-            children: [
-              OutlinedButton(
-                onPressed: _saving ? null : _reset,
-                child: const Text('Cancel'),
-              ),
-              FilledButton(
-                style: CmTheme.primaryButtonStyle,
-                onPressed: _saving ? null : _save,
-                child: Text(_saving ? 'Saving…' : 'Save preferences'),
-              ),
-            ],
-          ),
-        ],
-      ],
+    final border = OutlineInputBorder(borderRadius:BorderRadius.circular(CmTheme.radiusField),
+      borderSide:BorderSide(color:CmTheme.hairline(context)));
+    final picker = InputDecorator(
+      isEmpty:false,
+      decoration:InputDecoration(labelText:'Subject',floatingLabelBehavior:FloatingLabelBehavior.always,
+        border:border,enabledBorder:border,contentPadding:const EdgeInsets.symmetric(horizontal:16,vertical:10)),
+      child:DropdownButtonHideUnderline(child:DropdownButton<_Subject>(
+        value:_subject,isExpanded:true,isDense:true,itemHeight:null,
+        hint:const Text('Select subject'),icon:const Icon(Icons.arrow_drop_down),
+        onChanged:_locked || _subjects.isEmpty ? null : _select,
+        items:[for (final s in _subjects) DropdownMenuItem(value:s,
+          child:Text([s.code,s.name,s.schoolYear,s.semesterLabel.isEmpty && s.semester != null ? 'Term ${s.semester}' : s.semesterLabel].whereType<String>()
+            .where((v)=>v.isNotEmpty).join(' · '),maxLines:1,overflow:TextOverflow.ellipsis))],
+      )),
     );
+    final info = Row(children:[
+      Icon(Icons.info_outline,size:18,color:CmTheme.mutedInk(context)),const SizedBox(width:10),
+      Expanded(child:Text(_subject == null
+        ? 'Select a subject to edit its weights. Changes apply to all sections of that subject.'
+        : 'All sections of ${_subject!.code} share these weights for the selected academic period.',
+        style:TextStyle(color:CmTheme.mutedInk(context)))),
+    ]);
+    return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+      _card(_pair(Center(child:picker),info)),
+      if (_loading) const LinearProgressIndicator(),
+      if (_failure != null) Wrap(crossAxisAlignment:WrapCrossAlignment.center,children:[
+        Text(_failure!,style:TextStyle(color:CmTheme.dangerColor(context))),
+        TextButton(onPressed:(){if (_subject==null) { _loadSubjects(); } else { _select(_subject); }},
+          child:const Text('Retry')),
+      ]) else if (!_loading && _subjects.isEmpty) const Text('No assigned subjects.'),
+      const SizedBox(height:18),
+      _pair(_group('Category weights',_categories),_group('Grading-period weights',gradingPeriodLabels)),
+      const SizedBox(height:18),
+      Wrap(alignment:WrapAlignment.spaceBetween,crossAxisAlignment:WrapCrossAlignment.center,
+        spacing:12,runSpacing:10,children:[
+          Text(_message ?? 'Each group must total 100% before saving.',
+            style:TextStyle(color:_message==null ? CmTheme.mutedInk(context) : CmTheme.dangerColor(context))),
+          Wrap(spacing:10,runSpacing:8,children:[
+            OutlinedButton(onPressed:_locked || _subject==null ? null : () => _clear(),child:const Text('Cancel')),
+            FilledButton(style:FilledButton.styleFrom(backgroundColor:CmTheme.primaryInk(context),
+              foregroundColor:CmTheme.pageBackground(context),disabledBackgroundColor:CmTheme.activeLine,
+              disabledForegroundColor:CmTheme.activeMuted),
+              onPressed:_locked || !_valid || !_dirty ? null : _save,
+              child:Text(_saving ? 'Saving…' : 'Save preferences')),
+          ]),
+      ]),
+    ]);
   }
 }

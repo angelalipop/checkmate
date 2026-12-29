@@ -785,7 +785,14 @@ class _AdminDashboardState extends State<AdminDashboard> with WidgetsBindingObse
           AppearanceButton(onDark: true),
           _NotificationBell(onDark: true),
         ],
-        child: SchoolDashboard(_calendar),
+        child: SchoolDashboard(
+          _calendar,
+          onOpen: (target) => _open(switch (target) {
+            CalendarDestination.teachers => AdminPage.teachers,
+            CalendarDestination.sections => AdminPage.classes,
+            CalendarDestination.academic => AdminPage.academic,
+          }),
+        ),
       ),
     );
   }

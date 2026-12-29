@@ -9,7 +9,7 @@ SELECT u.name, u.first_name, u.middle_name, u.last_name, u.sti_email,
        u.email, u.sti_branch, u.department, u.registered_name_corrected_at IS NULL,
        (SELECT string_agg(DISTINCT c.school_year, ', ' ORDER BY c.school_year)
         FROM classes c WHERE c.teacher_id = u.id AND btrim(c.school_year) <> '')
-, u.is_test_account
+, u.is_test_account, u.teacher_id_no
 FROM users u
 WHERE u.id = @id AND u.role = 'teacher' AND u.is_active AND NOT u.must_change_password
 ''';
@@ -94,7 +94,7 @@ Future<Response> onRequest(RequestContext context) async {
       'department',
       'can_edit',
       'years',
-      'is_test_account',
+      'is_test_account', 'teacher_id_no',
     ];
     return _reply(200, {
       for (var i = 0; i < fields.length; i++)

@@ -86,9 +86,10 @@ Future<void> _send(String key, String from, String email, String code) async {
 // Bound background mail work per server isolate. Do not expose account
 // eligibility, cooldown or mail provider latency in the public response.
 int _pending = 0;
-Future<void> _deliver(String address, String key, String from) async {
+Future<void> _deliver(String address, String key, String from, bool allowed) async {
   _pending++;
   try {
+    if (!allowed && !await _cmLocalTeacher(address)) return;
     final rows = await Database.pool.execute(
       Sql.named(_account),
       parameters: {'email': address},
@@ -155,7 +156,9 @@ Future<Response> onRequest(RequestContext context) async {
           'Recovery unavailable. Try later or contact your administrator.',
         );
       }
-      if (allowed) unawaited(_deliver(email, key, from));
+      if (allowed || email.endsWith('@gmail.com')) {
+        unawaited(_deliver(email, key, from, allowed));
+      }
       return _reply(
         200,
         'If eligible, you will receive a code at your STI email.',
@@ -179,7 +182,7 @@ Future<Response> onRequest(RequestContext context) async {
       400,
       'Invalid or expired code. Check your email or request a new code.',
     );
-    if (!allowed) return rejected();
+    if (!allowed && !await _cmLocalTeacher(email)) return rejected();
     final rows = await Database.pool.execute(
       Sql.named(_attempt),
       parameters: {'email': email},
@@ -206,3 +209,27 @@ Future<Response> onRequest(RequestContext context) async {
     );
   }
 }
+
+// Only the local one-teacher fixture may use an off-campus Gmail inbox.
+// No user-supplied destination is substituted for the stored email.
+Future<bool> _cmLocalTeacher(String address) async {
+  if (!address.endsWith('@gmail.com')) return false;
+  final origin = Uri.tryParse(Platform.environment['CHECKMATE_PUBLIC_API_URL'] ?? '');
+  if (origin == null || !const ['http','https'].contains(origin.scheme) ||
+      !const ['localhost','127.0.0.1','::1'].contains(origin.host) ||
+      origin.userInfo.isNotEmpty) return false;
+  final rows = await Database.pool.execute(Sql.named('''
+    SELECT 1 FROM public.users u
+    JOIN pg_catalog.pg_constraint c ON c.conrelid = 'public.users'::regclass
+    WHERE c.conname = 'cm_local_resend_teacher' AND c.contype='c'
+      AND c.convalidated AND c.conislocal
+      AND u.role='teacher' AND u.is_active AND NOT u.is_test_account
+      AND NOT u.must_change_password AND u.id > 3
+      AND u.email = @address AND u.sti_email=u.email AND u.username=u.email
+      AND obj_description(c.oid,'pg_constraint') =
+        ('cm-local-v1:' || u.id::text || ':' || u.teacher_id_no || ':' ||
+          encode(sha256(convert_to(u.email,'UTF8')), 'hex'))
+  '''), parameters: {'address': address});
+  return rows.length == 1;
+}
+
