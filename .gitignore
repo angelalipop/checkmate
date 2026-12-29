@@ -156,3 +156,8 @@ student_service_diff.txt
 *.bak
 *.before-*
 lib/screens/checkmate_grading_scorebook_prototype.html
+/server/.env
+# Environment variables
+.env
+.env.*
+!.env.example
