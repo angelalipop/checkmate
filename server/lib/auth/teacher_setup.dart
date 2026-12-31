@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:postgres/postgres.dart';
 import 'package:server/auth/password.dart';
 import 'package:server/database.dart';
+import 'package:server/email/resend_service.dart';
 
 class TeacherSetup {
   static const _issue = '''
@@ -49,11 +50,8 @@ WHERE setup_digest=sha256(convert_to(@secret, 'UTF8'))
   // Called only by admin routes, after the teacher transaction commits.
   static Future<bool> send(int id) async {
     final env = Platform.environment;
-    final key = env['RESEND_API_KEY'] ?? '';
-    final from = env['CHECKMATE_MAIL_FROM'] ?? '';
     final base = Uri.tryParse(env['CHECKMATE_PUBLIC_API_URL'] ?? '');
-    if (key.isEmpty ||
-        from.isEmpty ||
+    if (!ResendService.shared.configured ||
         base == null ||
         base.host.isEmpty ||
         base.userInfo.isNotEmpty ||
@@ -69,7 +67,6 @@ WHERE setup_digest=sha256(convert_to(@secret, 'UTF8'))
         .encode(List.generate(32, (_) => random.nextInt(256)))
         .replaceAll('=', '');
     final params = {'id': id, 'secret': secret};
-    final client = HttpClient();
     try {
       final rows = await Database.pool.execute(
         Sql.named(_issue),
@@ -88,32 +85,14 @@ WHERE setup_digest=sha256(convert_to(@secret, 'UTF8'))
         ],
         fragment: secret,
       );
-      Future<void> deliver() async {
-        final request = await client.postUrl(
-          Uri.https('api.resend.com', '/emails'),
-        );
-        request.followRedirects = false;
-        request.headers.set('Authorization', 'Bearer $key');
-        request.headers.set('Content-Type', 'application/json');
-        request.add(
-          utf8.encode(
-            jsonEncode({
-              'from': from,
-              'to': [email],
-              'subject': title,
-              'text':
-                  '$title\n\nTeacher login: $email\n\n'
-                  'Choose your CheckMate password within 30 minutes:\n$link\n\n'
-                  'Keep this link private. If unexpected, contact your administrator.',
-            }),
-          ),
-        );
-        final response = await request.close();
-        await response.drain<void>();
-        if (response.statusCode != 200) throw StateError('Mail rejected');
-      }
-
-      await deliver().timeout(const Duration(seconds: 12));
+      await ResendService.shared.send(
+        to: email,
+        subject: title,
+        text:
+            '$title\n\nTeacher login: $email\n\n'
+            'Choose your CheckMate password within 30 minutes:\n$link\n\n'
+            'Keep this link private. If unexpected, contact your administrator.',
+      );
       return true;
     } catch (_) {
       try {
@@ -128,8 +107,6 @@ WHERE id=@id AND setup_digest=sha256(convert_to(@secret, 'UTF8'))
         stderr.writeln('CheckMate setup cleanup failed.');
       }
       return false;
-    } finally {
-      client.close(force: true);
     }
   }
 }

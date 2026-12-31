@@ -1,10 +1,11 @@
 import 'dart:convert';
-import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
+
+import 'whole_section_pdf.dart';
 
 /// Grade reports consume the complete saved scorebook, never a filtered UI tab.
 class GradeReportService {
@@ -50,6 +51,7 @@ class GradeReportService {
 
   static Future<Uint8List> pdf({
     required Map<String, dynamic> book,
+    bool summary = false,
     required String title,
     required String section,
     Map<String, dynamic>? student,
@@ -150,118 +152,17 @@ class GradeReportService {
         ),
       );
     } else {
-      final students = _maps(book['students']);
-      for (final p in periods.entries) {
-        final items = _assessments(book, p.key);
-        // Horizontal bands preserve readable type while allowing unlimited columns.
-        const bandSize = 7;
-        final bands = math.max(1, (items.length / bandSize).ceil());
-        for (var band = 0; band < bands; band++) {
-          final chunk = items.skip(band * bandSize).take(bandSize).toList();
-          doc.addPage(
-            pw.MultiPage(
-              pageFormat: PdfPageFormat.a4.landscape,
-              margin: const pw.EdgeInsets.all(22),
-              maxPages: 10000,
-              header: (_) => pw.Column(
-                children: [
-                  heading('Whole-Section Grade Report'),
-                  pw.Container(
-                    width: double.infinity,
-                    padding: const pw.EdgeInsets.all(7),
-                    color: PdfColors.blueGrey800,
-                    child: pw.Text(
-                      '${p.value.toUpperCase()} · ${weights[p.key]}% · Assessment band ${band + 1}/$bands',
-                      style: pw.TextStyle(
-                        color: PdfColors.white,
-                        fontWeight: pw.FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                  pw.SizedBox(height: 5),
-                  pw.Text(
-                    'Performance Tasks / Laboratory ${weights['pt']}%     Quizzes ${weights['quiz']}%     Major Examination ${weights['exam']}%',
-                    style: const pw.TextStyle(fontSize: 8),
-                  ),
-                  pw.SizedBox(height: 8),
-                ],
-              ),
-              footer: (c) => pw.Align(
-                alignment: pw.Alignment.centerRight,
-                child: pw.Text(
-                  'Page ${c.pageNumber}',
-                  style: const pw.TextStyle(fontSize: 8),
-                ),
-              ),
-              build: (_) => [
-                pw.TableHelper.fromTextArray(
-                  headers: [
-                    'Student No.',
-                    'Student Name',
-                    for (final a in chunk)
-                      '${a['column_label']}\nMax ${a['total_points']}${a['grade_eligible'] == true ? '' : '\nDraft'}',
-                    'PT / LAB\n${weights['pt']}%',
-                    'Quizzes\n${weights['quiz']}%',
-                    'Exam\n${weights['exam']}%',
-                    'Period Grade',
-                  ],
-                  data: [
-                    for (final s in students)
-                      [
-                        '${s['student_number'] ?? ''}',
-                        _name(s),
-                        for (final a in chunk) _scoreText(_cell(s, a['id'])),
-                        for (final k in categories.keys)
-                          _text(
-                            _map(
-                              _map(_grade(s, p.key)['categories'])[k],
-                            )['percentage'],
-                          ),
-                        _text(_grade(s, p.key)['grade']),
-                      ],
-                  ],
-                  headerStyle: pw.TextStyle(
-                    fontSize: 7,
-                    fontWeight: pw.FontWeight.bold,
-                  ),
-                  cellStyle: const pw.TextStyle(fontSize: 7),
-                  cellPadding: const pw.EdgeInsets.all(4),
-                  headerDecoration: const pw.BoxDecoration(
-                    color: PdfColors.blue50,
-                  ),
-                  border: pw.TableBorder.all(color: PdfColors.blueGrey300),
-                  columnWidths: {
-                    0: const pw.FixedColumnWidth(63),
-                    1: const pw.FixedColumnWidth(130),
-                    for (var i = 0; i < chunk.length; i++)
-                      i + 2: const pw.FlexColumnWidth(),
-                    for (var i = 0; i < 4; i++)
-                      chunk.length + 2 + i: const pw.FixedColumnWidth(55),
-                  },
-                ),
-                pw.SizedBox(height: 10),
-                for (final a in chunk)
-                  pw.Text(
-                    '${a['column_label']}: ${a['title']} — ${a['grade_eligible'] == true ? 'included' : 'draft, excluded from grades'}',
-                    style: const pw.TextStyle(fontSize: 8),
-                  ),
-                pw.SizedBox(height: 6),
-                pw.Text(
-                  'Pending and review scores are incomplete. Recorded zero remains valid. Score/max is printed when an attempt has a different maximum.',
-                  style: const pw.TextStyle(fontSize: 8),
-                ),
-              ],
-            ),
-          );
-        }
-      }
+      return wholeSectionPdf(
+        book: book,
+        summary: summary,
+        title: title,
+        section: section,
+        periods: periods,
+        fontRegular: fontRegular,
+        fontBold: fontBold,
+      );
     }
     return doc.save();
-  }
-
-  static String _scoreText(Map<String, dynamic> c) {
-    if (c['score'] == null) return c['status'] == 'absent' ? 'Absent' : '—';
-    return '${_text(c['score'])}/${_text(c['max_score'])}${c['status'] == 'completed' ? '' : ' (review)'}';
   }
 
   /// Genuine multi-sheet OOXML workbook. Formula caches mirror saved grades;

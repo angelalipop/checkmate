@@ -1,11 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io' show HttpClient, Platform, stderr;
+import 'dart:io' show Platform, stderr;
 import 'dart:math';
 import 'package:dart_frog/dart_frog.dart';
 import 'package:postgres/postgres.dart';
 import 'package:server/auth/password.dart';
 import 'package:server/database.dart';
+import 'package:server/email/resend_service.dart';
 
 // Only the stored STI address may receive a code. Migration 014 makes
 // the normalized teacher address unique and cancels codes on account changes.
@@ -50,43 +51,20 @@ Response _reply(int status, String message) => Response.json(
   body: {'message': message},
 );
 
-Future<void> _send(String key, String from, String email, String code) async {
-  final client = HttpClient();
-  Future<void> deliver() async {
-    final request = await client.postUrl(
-      Uri.https('api.resend.com', '/emails'),
-    );
-    request.followRedirects = false;
-    request.headers.set('Authorization', 'Bearer $key');
-    request.headers.set('Content-Type', 'application/json');
-    request.add(
-      utf8.encode(
-        jsonEncode({
-          'from': from,
-          'to': [email],
-          'subject': 'CheckMate password reset',
-          'text':
-              'Your CheckMate code is $code. It expires in 10 minutes. '
-              'Do not share it. If you did not request this code, contact your administrator.',
-        }),
-      ),
-    );
-    final response = await request.close();
-    await response.drain<void>();
-    if (response.statusCode != 200) throw StateError('Delivery failed');
-  }
-
-  try {
-    await deliver().timeout(const Duration(seconds: 12));
-  } finally {
-    client.close(force: true);
-  }
+Future<void> _send(String email, String code) async {
+  await ResendService.shared.send(
+    to: email,
+    subject: 'CheckMate password reset',
+    text:
+        'Your CheckMate code is $code. It expires in 10 minutes. '
+        'Do not share it. If you did not request this code, contact your administrator.',
+  );
 }
 
 // Bound background mail work per server isolate. Do not expose account
 // eligibility, cooldown or mail provider latency in the public response.
 int _pending = 0;
-Future<void> _deliver(String address, String key, String from, bool allowed) async {
+Future<void> _deliver(String address, bool allowed) async {
   _pending++;
   try {
     if (!allowed && !await _cmLocalTeacher(address)) return;
@@ -105,7 +83,7 @@ Future<void> _deliver(String address, String key, String from, bool allowed) asy
     );
     if (issued.length != 1) return;
     try {
-      await _send(key, from, email, code);
+      await _send(email, code);
     } catch (_) {
       await Database.pool.execute(
         Sql.named(
@@ -148,16 +126,16 @@ Future<Response> onRequest(RequestContext context) async {
         .where((s) => s.isNotEmpty);
     final allowed = domains.contains(email.split('@').last);
     if (body['action'] == 'send' && body.length == 2) {
-      final key = env['RESEND_API_KEY'] ?? '';
-      final from = env['CHECKMATE_MAIL_FROM'] ?? '';
-      if (key.isEmpty || from.isEmpty || domains.isEmpty || _pending >= 16) {
+      if (!ResendService.shared.configured ||
+          domains.isEmpty ||
+          _pending >= 16) {
         return _reply(
           503,
           'Recovery unavailable. Try later or contact your administrator.',
         );
       }
       if (allowed || email.endsWith('@gmail.com')) {
-        unawaited(_deliver(email, key, from, allowed));
+        unawaited(_deliver(email, allowed));
       }
       return _reply(
         200,
@@ -214,11 +192,16 @@ Future<Response> onRequest(RequestContext context) async {
 // No user-supplied destination is substituted for the stored email.
 Future<bool> _cmLocalTeacher(String address) async {
   if (!address.endsWith('@gmail.com')) return false;
-  final origin = Uri.tryParse(Platform.environment['CHECKMATE_PUBLIC_API_URL'] ?? '');
-  if (origin == null || !const ['http','https'].contains(origin.scheme) ||
-      !const ['localhost','127.0.0.1','::1'].contains(origin.host) ||
-      origin.userInfo.isNotEmpty) return false;
-  final rows = await Database.pool.execute(Sql.named('''
+  final origin = Uri.tryParse(
+    Platform.environment['CHECKMATE_PUBLIC_API_URL'] ?? '',
+  );
+  if (origin == null ||
+      !const ['http', 'https'].contains(origin.scheme) ||
+      !const ['localhost', '127.0.0.1', '::1'].contains(origin.host) ||
+      origin.userInfo.isNotEmpty)
+    return false;
+  final rows = await Database.pool.execute(
+    Sql.named('''
     SELECT 1 FROM public.users u
     JOIN pg_catalog.pg_constraint c ON c.conrelid = 'public.users'::regclass
     WHERE c.conname = 'cm_local_resend_teacher' AND c.contype='c'
@@ -229,7 +212,8 @@ Future<bool> _cmLocalTeacher(String address) async {
       AND obj_description(c.oid,'pg_constraint') =
         ('cm-local-v1:' || u.id::text || ':' || u.teacher_id_no || ':' ||
           encode(sha256(convert_to(u.email,'UTF8')), 'hex'))
-  '''), parameters: {'address': address});
+  '''),
+    parameters: {'address': address},
+  );
   return rows.length == 1;
 }
-

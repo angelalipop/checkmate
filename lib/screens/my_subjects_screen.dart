@@ -13,6 +13,8 @@ import 'package:share_plus/share_plus.dart';
 import '../services/my_subjects_api_service.dart';
 import 'exams_tab.dart';
 import 'scorebook_review_modal.dart';
+import 'result_email_dialog.dart';
+import 'period_email_dialog.dart';
 import 'teacher_dashboard.dart' show TeacherPage, TeacherShell;
 
 // =============================================================
@@ -2531,29 +2533,6 @@ class _SectionPageState extends State<_SectionPage> {
     Theme.of(context); // Refresh context-free styles on theme changes.
     final subject = widget.subject;
     final section = widget.section;
-    final title = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'My Subjects / Section Scorebook',
-          style: TextStyle(
-            fontSize: 27,
-            fontWeight: FontWeight.w700,
-            color: CmTheme.primaryInk(context),
-          ),
-        ),
-        const SizedBox(height: 5),
-        Text(
-          [
-            subject.code,
-            subject.name,
-            section.name,
-            subject.fullContextLine,
-          ].where((s) => s.isNotEmpty).join(' · '),
-          style: TextStyle(fontSize: 13, color: CmTheme.mutedInk(context)),
-        ),
-      ],
-    );
     return _PageScroll(
       onRefresh: _load,
       child: Column(
@@ -2566,61 +2545,72 @@ class _SectionPageState extends State<_SectionPage> {
               _Crumb(section.name),
             ],
           ),
+          const SizedBox(height: 6),
+          LayoutBuilder(
+            builder: (context, box) {
+              final phone = box.maxWidth < 650;
+              final inline = box.maxWidth >= 960;
+              final actions = !_loading && _error == null;
+              final title = Text(
+                'Section Scorebook',
+                style: TextStyle(
+                  color: CmTheme.activeInk,
+                  fontSize: phone ? 20 : 25,
+                  fontWeight: FontWeight.w700,
+                ),
+              );
+              final course = [
+                subject.code,
+                subject.name,
+                subject.fullContextLine,
+              ].where((v) => v.isNotEmpty).join(' · ');
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(child: title),
+                      if (phone) _sectionSelector(compact: true),
+                      if (inline && actions) _scorebookActions(false),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Tooltip(
+                    message: course,
+                    child: Text(
+                      course,
+                      maxLines: phone ? 1 : 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: CmTheme.activeMuted,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ),
+                  if (!inline && actions) ...[
+                    const SizedBox(height: 10),
+                    _scorebookActions(phone),
+                  ],
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: _periodButtons(phone),
+                        ),
+                      ),
+                      if (!phone) ...[
+                        const SizedBox(width: 8),
+                        _sectionSelector(),
+                      ],
+                    ],
+                  ),
+                ],
+              );
+            },
+          ),
           const SizedBox(height: 12),
-          LayoutBuilder(
-            builder: (context, box) {
-              if (box.maxWidth < 1050) {
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    title,
-                    const SizedBox(height: 16),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: _loading || _error != null
-                          ? const SizedBox.shrink()
-                          : _scorebookActions(),
-                    ),
-                  ],
-                );
-              }
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(child: title),
-                  const SizedBox(width: 20),
-                  if (!_loading && _error == null) _scorebookActions(),
-                ],
-              );
-            },
-          ),
-          const SizedBox(height: 24),
-          LayoutBuilder(
-            builder: (context, box) {
-              if (box.maxWidth < 700) {
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _periodButtons(),
-                    const SizedBox(height: 12),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: _sectionSelector(),
-                    ),
-                  ],
-                );
-              }
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Expanded(child: _periodButtons()),
-                  const SizedBox(width: 24),
-                  _sectionSelector(),
-                ],
-              );
-            },
-          ),
-          const SizedBox(height: 20),
           if (_loading)
             _Centered(
               child: CircularProgressIndicator(
@@ -2650,8 +2640,8 @@ class _SectionPageState extends State<_SectionPage> {
     ),
   );
 
-  Widget _sectionSelector() => SizedBox(
-    width: 170,
+  Widget _sectionSelector({bool compact=false}) => SizedBox(
+    width: compact?110:150,
     child: _FilterField(
       label: 'Section',
       value: '${widget.section.classId}',
@@ -2671,62 +2661,168 @@ class _SectionPageState extends State<_SectionPage> {
     ),
   );
 
-  Widget _periodButtons() => Wrap(
-    spacing: 8,
-    runSpacing: 8,
-    children: [
-      for (final entry in gradingPeriodLabels.entries)
-        OutlinedButton(
-          onPressed: () => setState(() => _period = entry.key),
-          style: _scorebookOutline.copyWith(
-            backgroundColor: WidgetStatePropertyAll(
-              _period == entry.key ? CmTheme.navy : CmTheme.activeSurface,
-            ),
-            foregroundColor: WidgetStatePropertyAll(
-              _period == entry.key ? CmTheme.surfaceWhite : CmTheme.activeMuted,
-            ),
-            side: WidgetStatePropertyAll(
-              BorderSide(
-                color: _period == entry.key
-                    ? CmTheme.activeInk
-                    : CmTheme.activeLine,
-              ),
+  Widget _periodButtons(bool compact) {
+    Widget tab(MapEntry<String, String> e) {
+      final selected = _period == e.key;
+      return TextButton(
+        onPressed: () => setState(() => _period = e.key),
+        style: TextButton.styleFrom(
+          foregroundColor: selected
+              ? CmTheme.activeSurface
+              : CmTheme.activeMuted,
+          backgroundColor: selected ? CmTheme.activeInk : Colors.transparent,
+          minimumSize: const Size(0, 36),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          padding: EdgeInsets.symmetric(horizontal: compact ? 3 : 14),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        ),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            e.value,
+            style: TextStyle(
+              fontSize: compact ? 12 : 13,
+              fontWeight: FontWeight.w700,
             ),
           ),
-          child: Text(entry.value),
         ),
-    ],
-  );
+      );
+    }
 
-  Widget _scorebookActions() => Wrap(
-    spacing: 8,
-    runSpacing: 8,
-    alignment: WrapAlignment.end,
-    children: [
-      OutlinedButton(
-        onPressed: _showWholeSectionReport,
-        style: _scorebookOutline,
-        child: const Text('Whole Section Report'),
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: CmTheme.activeFill,
+        borderRadius: BorderRadius.circular(10),
       ),
-      FilledButton.icon(
-        onPressed: _createSectionAssessment,
-        style: FilledButton.styleFrom(
-          backgroundColor: CmTheme.navy,
-          foregroundColor: CmTheme.surfaceWhite,
-          minimumSize: const Size(0, 42),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
-          textStyle: const TextStyle(
-            fontFamily: CmTheme.fontFamily,
-            fontSize: 13,
-            fontWeight: FontWeight.w700,
+      child: Row(
+        mainAxisSize: compact ? MainAxisSize.max : MainAxisSize.min,
+        children: [
+          for (final e in gradingPeriodLabels.entries)
+            if (compact) Expanded(child: tab(e)) else Flexible(child: tab(e)),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _periodEmails() async {
+    final classId = widget.section.classId;
+    final roster = <GradeRecipient>[
+      for (final student in _students)
+        if (_int(student['id']) case final int id)
+          (
+            id: id,
+            name: _studentName(student),
+            number: '${student['student_number'] ?? ''}',
           ),
-        ),
-        icon: const Icon(Icons.add, size: 16),
-        label: const Text('Add Assessment'),
+    ];
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      barrierColor: CmTheme.scorebookDialogBackdrop,
+      builder: (_) => PeriodEmailDialog(
+        section: '${widget.subject.code} · ${widget.section.name}',
+        students: roster,
+        periods: gradingPeriodLabels,
+        initial: _period,
+        request: (period, studentId, all, ticket) async =>
+            MySubjectsApi.emailResults(
+              await _token(),
+              classId: classId,
+              gradingPeriod: period,
+              studentId: studentId,
+              allStudents: all,
+              previewId: ticket,
+            ),
       ),
-    ],
-  );
+    );
+  }
+
+  Future<void> _emailResults({required int? selected}) async {
+    if (selected == null) return;
+    final classId = widget.section.classId;
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      barrierColor: CmTheme.scorebookDialogBackdrop,
+      builder: (_) => ResultEmailDialog(
+        section: '${widget.subject.code} · ${widget.section.name}',
+        assessments: {
+          for (final a in _assessments)
+            if (a['grade_eligible'] == true &&
+                a['requires_classification'] != true &&
+                a['id'] is int)
+              a['id'] as int:
+                  "${gradingPeriodLabels[a['grading_period']] ?? ''} · ${a['column_label']} · ${a['title']}",
+        },
+        selected: selected,
+        request: (examId, ticket) async => MySubjectsApi.emailResults(
+          await _token(),
+          classId: classId,
+          examId: examId,
+          previewId: ticket,
+        ),
+      ),
+    );
+  }
+
+  Widget _scorebookActions(bool compact) {
+    final style = _scorebookOutline.copyWith(
+      minimumSize: const WidgetStatePropertyAll(Size(0, 40)),
+      padding: WidgetStatePropertyAll(
+        EdgeInsets.symmetric(horizontal: compact ? 6 : 12),
+      ),
+    );
+    final email = OutlinedButton.icon(
+      onPressed: _periodEmails,
+      style: style,
+      icon: const Icon(Icons.outgoing_mail, size: 17),
+      label: const FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text('Email results'),
+      ),
+    );
+    final report = OutlinedButton(
+      onPressed: _showWholeSectionReport,
+      style: style,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(compact ? 'Report' : 'Whole Section Report'),
+      ),
+    );
+    final addStyle = FilledButton.styleFrom(
+      backgroundColor: CmTheme.activeInk,
+      foregroundColor: CmTheme.activeSurface,
+      minimumSize: const Size(40, 40),
+      padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 12),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+    );
+    return Row(
+      mainAxisSize: compact ? MainAxisSize.max : MainAxisSize.min,
+      children: [
+        if (compact) Expanded(flex: 6, child: email) else email,
+        const SizedBox(width: 7),
+        if (compact) Expanded(flex: 4, child: report) else report,
+        const SizedBox(width: 7),
+        if (compact)
+          Tooltip(
+            message: 'Add Assessment',
+            child: FilledButton(
+              onPressed: _createSectionAssessment,
+              style: addStyle,
+              child: const Icon(Icons.add, size: 19),
+            ),
+          )
+        else
+          FilledButton.icon(
+            onPressed: _createSectionAssessment,
+            style: addStyle,
+            icon: const Icon(Icons.add, size: 16),
+            label: const Text('Add Assessment'),
+          ),
+      ],
+    );
+  }
 
   Future<void> _createSectionAssessment() async {
     final subject = widget.subject;
@@ -2788,7 +2884,7 @@ class _SectionPageState extends State<_SectionPage> {
   }
 
   Widget _scorebookCaption() => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 17),
+    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
     child: Wrap(
       spacing: 12,
       runSpacing: 6,
@@ -2803,7 +2899,7 @@ class _SectionPageState extends State<_SectionPage> {
           ),
         ),
         Text(
-          '·  ${_assessments.length} assessments · Click a student to open grade information',
+          MediaQuery.sizeOf(context).width<800?'· ${_assessments.length} assessments · Swipe for scores':'·  ${_assessments.length} assessments · Select a name to view grades',
           style: TextStyle(fontSize: 12, color: CmTheme.activeMuted),
         ),
       ],
@@ -3000,18 +3096,6 @@ class _SectionPageState extends State<_SectionPage> {
       foregroundColor: CmTheme.activeInk,
       backgroundColor: CmTheme.activeSurface,
       side: BorderSide(color: line),
-      minimumSize: const Size(0, 40),
-      padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
-      textStyle: const TextStyle(
-        fontFamily: CmTheme.fontFamily,
-        fontSize: 13,
-        fontWeight: FontWeight.w700,
-      ),
-    );
-    final filled = FilledButton.styleFrom(
-      foregroundColor: CmTheme.surfaceWhite,
-      backgroundColor: CmTheme.navy,
       minimumSize: const Size(0, 40),
       padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
@@ -3232,51 +3316,20 @@ class _SectionPageState extends State<_SectionPage> {
                                   ),
                                 ],
                               );
-                              final actions = Wrap(
-                                spacing: 8,
-                                runSpacing: 8,
-                                alignment: WrapAlignment.end,
-                                children: [
-                                  OutlinedButton.icon(
-                                    onPressed: () => _exportReport(
-                                      pdf: true,
-                                      student: student,
-                                    ),
-                                    style: outline,
-                                    icon: const Icon(
-                                      Icons.file_download_outlined,
-                                      size: 16,
-                                    ),
-                                    label: const Text('PDF'),
-                                  ),
-                                  FilledButton.icon(
-                                    onPressed: () => _exportReport(
-                                      pdf: false,
-                                      student: student,
-                                    ),
-                                    style: filled,
-                                    icon: const Icon(
-                                      Icons.file_download_outlined,
-                                      size: 16,
-                                    ),
-                                    label: const Text('Excel'),
-                                  ),
-                                  SizedBox(
-                                    width: 40,
-                                    child: OutlinedButton(
-                                      onPressed: () => Navigator.pop(c),
-                                      style: outline.copyWith(
-                                        padding: const WidgetStatePropertyAll(
-                                          EdgeInsets.zero,
-                                        ),
-                                      ),
-                                      child: const Tooltip(
-                                        message: 'Close',
-                                        child: Icon(Icons.close, size: 18),
-                                      ),
+                              final actions = SizedBox(
+                                width: 40,
+                                child: OutlinedButton(
+                                  onPressed: () => Navigator.pop(c),
+                                  style: outline.copyWith(
+                                    padding: const WidgetStatePropertyAll(
+                                      EdgeInsets.zero,
                                     ),
                                   ),
-                                ],
+                                  child: const Tooltip(
+                                    message: 'Close',
+                                    child: Icon(Icons.close, size: 18),
+                                  ),
+                                ),
                               );
                               if (box.maxWidth < 800) {
                                 return Column(
@@ -3909,7 +3962,7 @@ class _SectionPageState extends State<_SectionPage> {
                           runSpacing: 8,
                           children: [
                             OutlinedButton.icon(
-                              onPressed: () => _exportReport(pdf: true),
+                              onPressed: () => _chooseSectionPdf(c),
                               style: outline,
                               icon: const Icon(
                                 Icons.file_download_outlined,
@@ -4051,8 +4104,45 @@ class _SectionPageState extends State<_SectionPage> {
     }
   }
 
+  Future<void> _chooseSectionPdf(BuildContext parent) async {
+    final summary = await showDialog<bool>(
+      context: parent,
+      barrierColor: CmTheme.scorebookDialogBackdrop,
+      builder: (dialog) {
+        Widget choice(bool compact, IconData icon, String title, String description) =>
+            ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10), side: BorderSide(color: CmTheme.activeLine)),
+              onTap: () => Navigator.pop(dialog, compact),
+              leading: Icon(icon, color: CmTheme.activeInk),
+              title: Text(title, style: TextStyle(color: CmTheme.activeInk, fontWeight: FontWeight.w700, fontSize: 15)),
+              subtitle: Text(description, style: TextStyle(color: CmTheme.activeMuted, fontSize: 13, height: 1.4)),
+            );
+        return AlertDialog(
+          scrollable: true,
+          insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+          backgroundColor: CmTheme.activeSurface,
+          surfaceTintColor: CmTheme.transparent,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: Text('Export section PDF', style: TextStyle(color: CmTheme.activeInk, fontWeight: FontWeight.w700, fontSize: 20)),
+          content: SizedBox(width: 390, child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Student numbers only · Up to 15 students per page', style: TextStyle(color: CmTheme.activeMuted, fontSize: 13)),
+            const SizedBox(height: 16),
+            choice(true, Icons.view_list_outlined, 'Summary', 'Period grades, equivalents, final grade, class rank and remarks'),
+            const SizedBox(height: 10),
+            choice(false, Icons.table_chart_outlined, 'Expanded', 'Assessment scores, category totals and grades for all four periods'),
+          ])),
+          actions: [TextButton(onPressed: () => Navigator.pop(dialog), child: Text('Cancel', style: TextStyle(color: CmTheme.activeInk)))],
+        );
+      },
+    );
+    if (summary == null || !mounted || !parent.mounted) return;
+    await _exportReport(pdf: true, summary: summary);
+  }
+
   Future<void> _exportReport({
     required bool pdf,
+    bool summary = false,
     Map<String, dynamic>? student,
   }) async {
     try {
@@ -4062,8 +4152,21 @@ class _SectionPageState extends State<_SectionPage> {
       if (pdf) {
         final bytes = await GradeReportService.pdf(
           book: _book,
-          title: title,
-          section: section,
+          summary: summary,
+          title: student == null
+              ? [
+                  widget.subject.code,
+                  widget.section.name,
+                  widget.subject.schoolYear ?? '',
+                ].where((value) => value.isNotEmpty).join(' · ')
+              : title,
+          section: student == null
+              ? [
+                  widget.subject.name,
+                  widget.subject.semesterLabel,
+                  'All four grading periods',
+                ].where((value) => value.isNotEmpty).join(' · ')
+              : section,
           student: student,
           fontRegular: (await rootBundle.load(
             'assets/fonts/CheckMateGrades-Regular.ttf',
@@ -4075,7 +4178,7 @@ class _SectionPageState extends State<_SectionPage> {
         await Printing.sharePdf(
           bytes: bytes,
           filename: student == null
-              ? 'section_grades.pdf'
+              ? (summary ? 'section_summary.pdf' : 'section_expanded.pdf')
               : 'student_grades_${student['id']}.pdf',
         );
       } else {
@@ -4145,74 +4248,80 @@ class _SectionPageState extends State<_SectionPage> {
     }
 
     final rows = _visible;
-    final bool isMobileView = MediaQuery.sizeOf(context).width < _kTablet;
+    final bool isMobileView = MediaQuery.sizeOf(context).width < 310 || MediaQuery.textScalerOf(context).scale(12)>18;
 
     return [
-      // Search & Filter Bar
       LayoutBuilder(
         builder: (context, box) {
-          final searchWidget = _SearchField(
+          final phone = box.maxWidth < 650;
+          final search = _SearchField(
             controller: _studentSearchC,
-            hintText: 'Search student by name or student number...',
+            hintText: 'Search by name or student no.',
             onChanged: (v) => setState(() => _studentQuery = v),
           );
-
-          final filterChips = Wrap(
-            spacing: 8,
-            runSpacing: 8,
+          final tags = Row(
+            mainAxisSize: phone ? MainAxisSize.max : MainAxisSize.min,
             children: [
               for (final f in const [
                 ('all', 'All'),
                 ('completed', 'Completed'),
                 ('pending', 'Pending'),
-                ('needs_review', 'Needs Review'),
+                ('needs_review', 'Needs review'),
               ])
-                ChoiceChip(
-                  materialTapTargetSize: MaterialTapTargetSize.padded,
-                  label: Text('${f.$2} (${_countFor(f.$1)})'),
-                  selected: _filter == f.$1,
-                  selectedColor: CmTheme.navy,
-                  backgroundColor: CmTheme.activeSurface,
-                  side: BorderSide(color: CmTheme.activeLine),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
+                Flexible(
+                  flex: phone
+                      ? (f.$1 == 'all'
+                            ? 6
+                            : f.$1 == 'completed'
+                            ? 12
+                            : 10)
+                      : 1,
+                  fit: phone ? FlexFit.tight : FlexFit.loose,
+                  child: TextButton(
+                    style: TextButton.styleFrom(
+                      foregroundColor: _filter == f.$1
+                          ? CmTheme.activeInk
+                          : CmTheme.activeMuted,
+                      backgroundColor: _filter == f.$1
+                          ? CmTheme.activeFill
+                          : null,
+                      padding: EdgeInsets.symmetric(horizontal: phone ? 3 : 10),
+                      minimumSize: const Size(0, 36),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
+                    onPressed: () => setState(() => _filter = f.$1),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        "${phone && f.$1 == 'needs_review' ? 'Review' : f.$2} ${_countFor(f.$1)}",
+                        style: TextStyle(
+                          fontSize: phone ? 12 : 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
                   ),
-                  labelStyle: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: _filter == f.$1
-                        ? CmTheme.surfaceWhite
-                        : CmTheme.activeInk,
-                  ),
-                  checkmarkColor: CmTheme.surfaceWhite,
-                  onSelected: (_) => setState(() => _filter = f.$1),
                 ),
             ],
           );
-
-          if (box.maxWidth >= 760) {
+          if (box.maxWidth >= 800)
             return Row(
               children: [
-                Expanded(flex: 5, child: searchWidget),
-                const SizedBox(width: 16),
-                Expanded(
-                  flex: 6,
-                  child: Align(
-                    alignment: Alignment.centerRight,
-                    child: filterChips,
-                  ),
-                ),
+                Expanded(child: search),
+                const SizedBox(width: 12),
+                SizedBox(width: 460, child: tags),
               ],
             );
-          }
-
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [searchWidget, const SizedBox(height: 12), filterChips],
+            children: [search, const SizedBox(height: 6), tags],
           );
         },
       ),
-      const SizedBox(height: 16),
+      const SizedBox(height: 10),
       if (rows.isEmpty)
         const _EmptyBox(
           icon: Icons.filter_alt_off_outlined,
@@ -4372,9 +4481,10 @@ class _SectionPageState extends State<_SectionPage> {
   // ------------------------------------------------------------
 
   Widget _table(List<Map<String, dynamic>> rows) {
-    const numberWidth = 116.0;
-    const nameWidth = 264.0;
-    const leftWidth = numberWidth + nameWidth;
+    final narrow=MediaQuery.sizeOf(context).width<800;
+    final numberWidth=narrow?0.0:116.0;
+    final nameWidth=narrow?122.0:232.0;
+    final leftWidth=numberWidth+nameWidth;
     const groupHeight = 38.0;
     const labelHeight = _headH - groupHeight;
     final groups = _categoryNames.keys;
@@ -4452,7 +4562,7 @@ class _SectionPageState extends State<_SectionPage> {
                   children: [
                     Row(
                       children: [
-                        cell(
+                        if(!narrow) cell(
                           text('Student No.', bold: true),
                           numberWidth,
                           _headH,
@@ -4484,7 +4594,7 @@ class _SectionPageState extends State<_SectionPage> {
                             duration: const Duration(milliseconds: 350),
                             child: Row(
                               children: [
-                                cell(
+                                if(!narrow) cell(
                                   text('${student['student_number'] ?? ''}'),
                                   numberWidth,
                                   _rowH,
@@ -4496,7 +4606,10 @@ class _SectionPageState extends State<_SectionPage> {
                                     message: _studentName(student),
                                     child: InkWell(
                                       onTap: () => _showStudentGrades(student),
-                                      child: Text(
+                                      child: narrow?Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
+                                        Text(_studentName(student),maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:CmTheme.activeInk,fontSize:11,fontWeight:FontWeight.bold,decoration:TextDecoration.underline)),
+                                        Text("${student['student_number']??''}",maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:CmTheme.activeMuted,fontSize:10)),
+                                      ]):Text(
                                         _studentName(student),
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
@@ -4598,26 +4711,43 @@ class _SectionPageState extends State<_SectionPage> {
                                             ),
                                           for (final assessment in items[key]!)
                                             cell(
-                                              Tooltip(
-                                                message:
-                                                    '${assessment['title']} · ${_typeLabel(assessment['assessment_type']?.toString())}${assessment['grade_eligible'] == true ? '' : ' · Draft, excluded from grade'}',
-                                                child: Column(
-                                                  mainAxisSize:
-                                                      MainAxisSize.min,
-                                                  children: [
-                                                    text(
-                                                      '${assessment['column_label']}',
-                                                      bold: true,
-                                                    ),
-                                                    Text(
-                                                      '/${_formatScore(assessment['total_points'] as num?)}',
-                                                      style: TextStyle(
-                                                        fontSize: 10,
-                                                        color:
-                                                            CmTheme.activeMuted,
+                                              InkWell(
+                                                onTap:
+                                                    assessment['grade_eligible'] ==
+                                                        true
+                                                    ? () => _emailResults(
+                                                        selected: _int(
+                                                          assessment['id'],
+                                                        ),
+                                                      )
+                                                    : null,
+                                                child: Tooltip(
+                                                  message:
+                                                      '${assessment['title']} · ${_typeLabel(assessment['assessment_type']?.toString())}${assessment['grade_eligible'] == true ? ' · Email results' : ' · Draft, excluded from grade'}',
+                                                  child: Column(
+                                                    mainAxisSize:
+                                                        MainAxisSize.min,
+                                                    children: [
+                                                      text(
+                                                        '${assessment['column_label']}',
+                                                        bold: true,
                                                       ),
-                                                    ),
-                                                  ],
+                                                      if (assessment['grade_eligible'] ==
+                                                          true)
+                                                        const Icon(
+                                                          Icons.mail_outline,
+                                                          size: 12,
+                                                        ),
+                                                      Text(
+                                                        '/${_formatScore(assessment['total_points'] as num?)}',
+                                                        style: TextStyle(
+                                                          fontSize: 10,
+                                                          color: CmTheme
+                                                              .activeMuted,
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
                                                 ),
                                               ),
                                               scoreWidth,

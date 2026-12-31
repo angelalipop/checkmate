@@ -131,6 +131,57 @@ class MySubjectsApi {
     return _decode(r);
   }
 
+  /// A preview never sends mail. Only its matching confirmation can send.
+  static Future<Map<String, dynamic>> emailResults(
+    String token, {
+    required int classId,
+    int? examId,
+    String? gradingPeriod,
+    bool allStudents = false,
+    int? studentId,
+    String? previewId,
+  }) async {
+    if ((examId == null) == (gradingPeriod == null) ||
+        (gradingPeriod != null && (studentId == null) != allStudents) ||
+        (allStudents && gradingPeriod == null)) {
+      throw ArgumentError(
+        'Choose recipients and one grading period or assessment.',
+      );
+    }
+    final response = await http
+        .post(
+          Uri.parse(
+            '${ApiService.baseUrl}/my-subjects/classes/$classId/email-results',
+          ),
+          headers: _headers(token),
+          body: jsonEncode({
+            'action': previewId == null ? 'preview' : 'send',
+            'scope': studentId == null ? 'section' : 'student',
+            // Older APIs would immediately send a whole class if given exam_id.
+            'assessment_id': ?examId,
+            'grading_period': ?gradingPeriod,
+            if (allStudents) 'all_students': true,
+            'student_id': ?studentId,
+            'preview_id': ?previewId,
+          }),
+        )
+        .timeout(
+          previewId == null
+              ? const Duration(seconds: 25)
+              : const Duration(minutes: 4),
+        );
+    final result = _decode(response)['data'];
+    if (result is! Map<String, dynamic> ||
+        result['exam_id'] != examId ||
+        result['grading_period'] != gradingPeriod ||
+        (gradingPeriod != null && result['all_students'] != allStudents) ||
+        result['test_mode'] is! bool ||
+        result['eligible'] is! int) {
+      throw const FormatException('Invalid email response.');
+    }
+    return result;
+  }
+
   /// Records (or updates/upserts) a scanned answer sheet into PostgreSQL
   /// (`exam_attempts` + `student_answers`), preserving per-item
   /// `verification_status` (`'verified'` or `'needs_review'`) and clearing any
